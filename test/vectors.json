@@ -1,0 +1,17 @@
+{
+  "buckets": [
+    { "flag": "opening_csv", "key": "00000000-0000-4000-8000-000000000000", "bucket": 8 },
+    { "flag": "opening_csv", "key": "a", "bucket": 4 },
+    { "flag": "new_scanner", "key": "a", "bucket": 40 },
+    { "flag": "new_scanner", "key": "ü-ключ", "bucket": 72 }
+  ],
+  "etag": {
+    "body": "{\"flags\":{\"new_scanner\":false,\"opening_csv\":true},\"revision\":\"0123456789abcdef0123456789abcdef01234567\"}",
+    "etag": "W/\"5a2859516c40b91b05309d2f14581bbd\""
+  },
+  "tokenHash": {
+    "comment": "Test fixture only. Not a real token and not a valid swt_ token format.",
+    "token": "swt_test_only_not_a_real_token",
+    "sha256": "51ab5acda6939c1e1284cd7a97bce0859d008c248a732000181c2f3b75cb2648"
+  }
+}

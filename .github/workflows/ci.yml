@@ -1,0 +1,16 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    # Pinned to a reviewed commit of plu-nz/ops.workflows (pnpm-ci.yml).
+    uses: plu-nz/ops.workflows/.github/workflows/pnpm-ci.yml@faf3ecd588128859fa66c6de24364174bf6e574c
+    with:
+      verify-script: check

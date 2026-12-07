@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/plu-nz/lib.switch/schema/flags.schema.json",
+  "title": "Switch flags file",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["project", "environments", "flags"],
+  "properties": {
+    "project": { "type": "string", "pattern": "^[a-z][a-z0-9]{0,30}$" },
+    "environments": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]{0,30}$",
+        "not": { "const": "description" }
+      }
+    },
+    "flags": {
+      "type": "object",
+      "maxProperties": 200,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,62}$" },
+      "additionalProperties": { "$ref": "#/$defs/flag" }
+    }
+  },
+  "$defs": {
+    "flag": {
+      "type": "object",
+      "required": ["description"],
+      "properties": {
+        "description": { "type": "string", "minLength": 1, "maxLength": 300 }
+      },
+      "patternProperties": {
+        "^(?!description$)[a-z][a-z0-9]{0,30}$": { "$ref": "#/$defs/state" }
+      },
+      "additionalProperties": false
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["on"],
+      "properties": {
+        "on": { "type": "boolean" },
+        "rollout": { "type": "integer", "minimum": 0, "maximum": 100, "default": 100 }
+      }
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "name": "@plunz/switch",
+  "version": "0.1.0",
+  "description": "Switch: GitOps feature flags engine (SDK, schema, compiler, Cloudflare Worker factory) for PLUNZ products.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/plu-nz/lib.switch.git"
+  },
+  "bin": {
+    "switch": "./dist/compiler/cli.js"
+  },
+  "exports": {
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "import": "./dist/client/index.js"
+    },
+    "./worker": {
+      "types": "./dist/worker/index.d.ts",
+      "import": "./dist/worker/index.js"
+    },
+    "./schema/flags.schema.json": "./schema/flags.schema.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "schema",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "check": "tsc --noEmit && node scripts/check-dist.mjs",
+    "test": "vitest run",
+    "build": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "esbuild": "0.28.2",
+    "hono": "4.13.23",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
+  }
+}

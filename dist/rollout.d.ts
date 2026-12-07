@@ -1,0 +1,27 @@
+/**
+ * Rollout evaluation and HTTP caching helpers, built on WebCrypto only so they
+ * run unchanged in Workers, browsers, and Node 24.
+ */
+import type { EnvironmentFlags, FlagState } from "./contract.js";
+export declare function sha256(data: string | Uint8Array): Promise<Uint8Array>;
+export declare function toHex(bytes: Uint8Array): string;
+/** Lowercase hex SHA-256 of UTF-8 text or raw bytes. Also the token hash. */
+export declare function sha256Hex(data: string | Uint8Array): Promise<string>;
+/**
+ * Stable bucket 0 to 99: first 4 bytes of SHA-256(UTF-8(flag + ":" + key)) as a
+ * big-endian uint32, modulo 100. Project and environment are not hashed.
+ */
+export declare function bucket(flag: string, key: string): Promise<number>;
+/** True iff on and (rollout is 100, or a key is present and bucket < rollout). */
+export declare function isEnabled(flag: string, state: FlagState, key?: string): Promise<boolean>;
+/** Evaluates every flag of one project and environment. Result keys are sorted. */
+export declare function evaluate(flags: EnvironmentFlags, key?: string): Promise<Record<string, boolean>>;
+/** Exact 200 body: sorted flags, then revision, no whitespace. */
+export declare function serializeBody(flags: Record<string, boolean>, revision: string): string;
+/** Weak ETag: W/"<first 32 hex of SHA-256 over the exact body bytes>". */
+export declare function etagFor(body: string | Uint8Array): Promise<string>;
+/**
+ * If-None-Match matching: split on commas, trim, strip a W/ prefix, compare to
+ * the ETag without its W/ prefix. "*" matches any ETag.
+ */
+export declare function ifNoneMatchMatches(header: string | null | undefined, etag: string): boolean;
