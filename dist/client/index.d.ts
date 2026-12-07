@@ -1,4 +1,3 @@
 import type { SwitchClient, SwitchClientOptions } from "../contract.js";
 export type { SwitchCache, SwitchClient, SwitchClientOptions } from "../contract.js";
-/** Not implemented yet; see docs/contract.md for the behaviour it must have. */
-export declare function createSwitchClient<D extends Record<string, boolean>>(_options: SwitchClientOptions<D>): SwitchClient<D>;
+export declare function createSwitchClient<D extends Record<string, boolean>>(options: SwitchClientOptions<D>): SwitchClient<D>;

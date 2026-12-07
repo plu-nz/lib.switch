@@ -7,5 +7,6 @@ Vitest suites, run with `pnpm test`.
 - [compiler.test.ts](compiler.test.ts): golden snapshot, schema violations, cross-checks, revision precedence, CLI, and `set` formatting preservation.
 - [worker.test.ts](worker.test.ts): HTTP API through `app.request`-style calls: auth, isolation, ETag and 304, keys, rollout distribution, CORS, routing, logging.
 - [fixtures/](fixtures/README.md): YAML inputs and the hand-written golden snapshot.
+- [client.test.ts](client.test.ts): SDK behaviour with a fake fetch, fake timers, and stubbed document and window events.
 
 Parent: [../README.md](../README.md)
