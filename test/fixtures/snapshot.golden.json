@@ -1,0 +1,1 @@
+{"schemaVersion":1,"revision":"0123456789abcdef0123456789abcdef01234567","projects":{"shop":{"environments":{"prod":{"beta_banner":{"on":true,"rollout":100}}}},"stock":{"environments":{"dev":{"new_scanner":{"on":true,"rollout":40},"opening_csv":{"on":true,"rollout":100}},"prod":{"new_scanner":{"on":true,"rollout":10},"opening_csv":{"on":false,"rollout":100}}}}}}

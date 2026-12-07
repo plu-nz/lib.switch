@@ -1,0 +1,12 @@
+# Stock flags (fixture).
+project: stock
+environments: [dev, prod]
+flags:
+  opening_csv:
+    description: Show the opening-stock CSV import to managers.
+    dev:  { on: true,  rollout: 100 }
+    prod: { on: false }   # rollout defaults to 100
+  new_scanner:
+    description: New barcode scanner.
+    dev:  { on: true, rollout: 40 }
+    prod: { on: true, rollout: 10 }

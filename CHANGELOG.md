@@ -7,4 +7,6 @@ All notable changes are recorded here. Versions follow the policy in [docs/contr
 ### Added
 
 - Shared contract: names, YAML format, JSON Schema, snapshot format, HTTP API, token scheme, SDK interface (types only), and rollout/ETag helpers with test vectors.
-- Stub entry points for the SDK, the Worker factory, and the compiler CLI.
+- Stub entry point for the SDK.
+- Compiler and `switch` CLI: `check`, `compile`, `token`, `set` (comment-preserving edits).
+- Worker factory `createSwitchWorker` implementing the HTTP API and token scheme.

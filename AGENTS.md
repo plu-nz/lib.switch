@@ -44,11 +44,10 @@ Zero runtime dependencies. Everything below is a devDependency, exact-pinned (no
 | hono | 4.13.23 | Router for the Worker factory (bundled into `dist/worker`). |
 | yaml | 2.9.1 | YAML parser with duplicate-key detection for the compiler (bundled into the CLI). |
 | ajv | 8.20.0 | Validates flags files against the JSON Schema (2020-12 build) in the compiler. |
+| @types/node | 24.19.4 | Node typings for the compiler and tests (referenced only from there). |
 | esbuild | 0.28.2 | Bundles the entry points into `dist/`. Needs `allowBuilds` in `pnpm-workspace.yaml`. |
 | typescript | 7.0.2 | Typecheck and declaration emit. |
 | vitest | 5.1.2 | Test runner. |
-
-`hono`, `yaml`, and `ajv` are not imported yet; the Worker and compiler fronts will use them.
 
 ## Completion checks
 

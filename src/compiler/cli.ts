@@ -1,6 +1,9 @@
-/** CLI entry point (`switch`). Not implemented yet. */
-export function main(_argv: readonly string[]): never {
-  throw new Error("not implemented");
-}
+/// <reference types="node" />
+import { run } from "./run.js";
 
-main([]);
+process.exitCode = await run(process.argv.slice(2), {
+  stdout: (text) => void process.stdout.write(text),
+  stderr: (text) => void process.stderr.write(text),
+  env: process.env,
+  cwd: process.cwd(),
+});

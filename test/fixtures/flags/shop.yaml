@@ -1,0 +1,6 @@
+project: shop
+environments: [prod]
+flags:
+  beta_banner:
+    description: Beta banner on the storefront.
+    prod: { on: true }

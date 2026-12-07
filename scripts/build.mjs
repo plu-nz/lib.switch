@@ -43,7 +43,10 @@ export async function buildDist(outdir) {
     entryPoints: ["src/compiler/cli.ts"],
     outdir,
     platform: "node",
-    banner: { js: "#!/usr/bin/env node" },
+    // Bundled CJS dependencies (yaml, ajv) call require() for Node built-ins.
+    banner: {
+      js: '#!/usr/bin/env node\nimport { createRequire as __createRequire } from "node:module";\nconst require = __createRequire(import.meta.url);',
+    },
   });
 
   const tsc = join(root, "node_modules", "typescript", "bin", "tsc");
