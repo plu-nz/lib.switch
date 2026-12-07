@@ -1874,6 +1874,7 @@ var ENVIRONMENT_RE = /^[a-z][a-z0-9]{0,30}$/;
 var FLAG_RE = /^[a-z][a-z0-9_]{0,62}$/;
 var KEY_RE = /^[\x21-\x7E]{1,128}$/;
 var TOKEN_RE = /^swt_[A-Za-z0-9_-]{43}$/;
+var REVISION_RE = /^(?:[0-9a-f]{40}|local)$/;
 var SNAPSHOT_SCHEMA_VERSION = 1;
 var FLAGS_PATH = "/v1/flags";
 var HEALTH_PATH = "/healthz";
@@ -1918,7 +1919,7 @@ async function bucket(flag, key) {
   return view.getUint32(0, false) % 100;
 }
 async function isEnabled(flag, state, key) {
-  if (!state.on) return false;
+  if (!state.enabled) return false;
   if (state.rollout === 100) return true;
   if (key === void 0) return false;
   return await bucket(flag, key) < state.rollout;
@@ -1986,18 +1987,25 @@ function timingSafeEqual(a, b) {
   for (let i = 0; i < length; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
   return diff === 0;
 }
+var HASH_RE = /^[0-9a-f]{64}$/;
+function normalizeSecret(value) {
+  const secret = value?.trim().toLowerCase();
+  return secret !== void 0 && HASH_RE.test(secret) ? secret : void 0;
+}
 function authenticate(snapshot, env, hash) {
   let found;
+  let matches = 0;
   for (const [project, p] of Object.entries(snapshot.projects)) {
     for (const [environment, flags] of Object.entries(p.environments)) {
-      const secret = env[tokenSecretName(project, environment)];
+      const secret = normalizeSecret(env[tokenSecretName(project, environment)]);
       if (secret === void 0) continue;
-      if (timingSafeEqual(secret, hash) && found === void 0) {
-        found = { project, environment, flags };
+      if (timingSafeEqual(secret, hash)) {
+        matches++;
+        found ??= { project, environment, flags };
       }
     }
   }
-  return found;
+  return matches === 1 ? found : void 0;
 }
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -2010,7 +2018,9 @@ function parseSnapshot(value) {
   if (value["schemaVersion"] !== SNAPSHOT_SCHEMA_VERSION) {
     return fail(`unsupported schemaVersion; expected ${SNAPSHOT_SCHEMA_VERSION}`);
   }
-  if (typeof value["revision"] !== "string" || value["revision"] === "") return fail("revision");
+  if (typeof value["revision"] !== "string" || !REVISION_RE.test(value["revision"])) {
+    return fail(`revision; expected a 40-character lowercase hex commit or "local"`);
+  }
   const projects = value["projects"];
   if (!isRecord(projects)) return fail("projects");
   for (const [project, p] of Object.entries(projects)) {
@@ -2021,7 +2031,7 @@ function parseSnapshot(value) {
       if (!isRecord(flags)) return fail(`flags of "${project}/${environment}"`);
       for (const [name, state] of Object.entries(flags)) {
         if (!FLAG_RE.test(name)) return fail(`flag name "${name}"`);
-        if (!isRecord(state) || typeof state["on"] !== "boolean" || !Number.isInteger(state["rollout"]) || state["rollout"] < 0 || state["rollout"] > 100) {
+        if (!isRecord(state) || typeof state["enabled"] !== "boolean" || !Number.isInteger(state["rollout"]) || state["rollout"] < 0 || state["rollout"] > 100) {
           return fail(`state of "${project}/${environment}/${name}"`);
         }
       }

@@ -14,6 +14,7 @@ import {
   HEALTH_PATH,
   KEY_RE,
   PROJECT_RE,
+  REVISION_RE,
   SNAPSHOT_SCHEMA_VERSION,
   TOKEN_RE,
   VARY,
@@ -75,19 +76,32 @@ interface Target {
   flags: EnvironmentFlags;
 }
 
-/** Finds the project and environment whose secret equals the token hash, checking every pair. */
+const HASH_RE = /^[0-9a-f]{64}$/;
+
+/** A secret is trimmed and lowercased; anything but 64 hex characters counts as missing. */
+function normalizeSecret(value: string | undefined): string | undefined {
+  const secret = value?.trim().toLowerCase();
+  return secret !== undefined && HASH_RE.test(secret) ? secret : undefined;
+}
+
+/**
+ * Finds the project and environment whose secret equals the token hash, checking
+ * every pair. A hash that matches more than one pair is ambiguous and matches none.
+ */
 function authenticate(snapshot: Snapshot, env: SwitchEnv, hash: string): Target | undefined {
   let found: Target | undefined;
+  let matches = 0;
   for (const [project, p] of Object.entries(snapshot.projects)) {
     for (const [environment, flags] of Object.entries(p.environments)) {
-      const secret = env[tokenSecretName(project, environment)];
+      const secret = normalizeSecret(env[tokenSecretName(project, environment)]);
       if (secret === undefined) continue;
-      if (timingSafeEqual(secret, hash) && found === undefined) {
-        found = { project, environment, flags };
+      if (timingSafeEqual(secret, hash)) {
+        matches++;
+        found ??= { project, environment, flags };
       }
     }
   }
-  return found;
+  return matches === 1 ? found : undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -103,7 +117,9 @@ export function parseSnapshot(value: unknown): Snapshot {
   if (value["schemaVersion"] !== SNAPSHOT_SCHEMA_VERSION) {
     return fail(`unsupported schemaVersion; expected ${SNAPSHOT_SCHEMA_VERSION}`);
   }
-  if (typeof value["revision"] !== "string" || value["revision"] === "") return fail("revision");
+  if (typeof value["revision"] !== "string" || !REVISION_RE.test(value["revision"])) {
+    return fail(`revision; expected a 40-character lowercase hex commit or "local"`);
+  }
   const projects = value["projects"];
   if (!isRecord(projects)) return fail("projects");
   for (const [project, p] of Object.entries(projects)) {
@@ -116,7 +132,7 @@ export function parseSnapshot(value: unknown): Snapshot {
         if (!FLAG_RE.test(name)) return fail(`flag name "${name}"`);
         if (
           !isRecord(state) ||
-          typeof state["on"] !== "boolean" ||
+          typeof state["enabled"] !== "boolean" ||
           !Number.isInteger(state["rollout"]) ||
           (state["rollout"] as number) < 0 ||
           (state["rollout"] as number) > 100

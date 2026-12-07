@@ -1,5 +1,6 @@
 import {
   LOCAL_REVISION,
+  REVISION_RE,
   SNAPSHOT_SCHEMA_VERSION,
   type EnvironmentFlags,
   type Snapshot,
@@ -20,8 +21,6 @@ export class CompileError extends Error {
     this.problems = problems;
   }
 }
-
-const REVISION_RE = /^(?:[0-9a-f]{40}|local)$/;
 
 export function isRevision(value: string): boolean {
   return REVISION_RE.test(value);
@@ -101,8 +100,8 @@ export function buildSnapshot(files: readonly FlagsFile[], revision: string): Sn
     for (const env of [...file.environments].sort()) {
       const flags: EnvironmentFlags = {};
       for (const name of Object.keys(file.flags).sort()) {
-        const state = file.flags[name]?.[env] as { on: boolean; rollout?: number };
-        flags[name] = { on: state.on, rollout: state.rollout ?? 100 };
+        const state = file.flags[name]?.[env] as { enabled: boolean; rollout?: number };
+        flags[name] = { enabled: state.enabled, rollout: state.rollout ?? 100 };
       }
       environments[env] = flags;
     }

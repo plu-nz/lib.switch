@@ -26,8 +26,8 @@ function valid(): Record<string, unknown> {
     flags: {
       opening_csv: {
         description: "Show the CSV import.",
-        dev: { on: true, rollout: 100 },
-        prod: { on: false },
+        dev: { enabled: true, rollout: 100 },
+        prod: { enabled: false },
       },
     },
   };
@@ -87,7 +87,7 @@ describe("golden snapshot", () => {
     const out = serializeSnapshot(compileFiles([{ name: "stock.yaml", text: stringify(valid()) }], REV));
     expect(out).not.toContain("description");
     expect(out).not.toContain("Show the CSV import");
-    expect(JSON.parse(out).projects.stock.environments.prod.opening_csv).toEqual({ on: false, rollout: 100 });
+    expect(JSON.parse(out).projects.stock.environments.prod.opening_csv).toEqual({ enabled: false, rollout: 100 });
   });
 });
 
@@ -115,13 +115,13 @@ describe("schema violations", () => {
     ["description over 300 chars", (d) => (flag(d)["description"] = "x".repeat(301))],
     ["description not a string", (d) => (flag(d)["description"] = 5)],
     ["state without on", (d) => (flag(d)["dev"] = { rollout: 10 })],
-    ["on not boolean", (d) => (flag(d)["dev"] = { on: "yes" })],
-    ["rollout above 100", (d) => (flag(d)["dev"] = { on: true, rollout: 101 })],
-    ["rollout below 0", (d) => (flag(d)["dev"] = { on: true, rollout: -1 })],
-    ["rollout not integer", (d) => (flag(d)["dev"] = { on: true, rollout: 1.5 })],
-    ["rollout a string", (d) => (flag(d)["dev"] = { on: true, rollout: "50" })],
-    ["extra state key", (d) => (flag(d)["dev"] = { on: true, extra: 1 })],
-    ["extra flag key", (d) => (flag(d)["Other"] = { on: true })],
+    ["enabled not boolean", (d) => (flag(d)["dev"] = { enabled: "yes" })],
+    ["rollout above 100", (d) => (flag(d)["dev"] = { enabled: true, rollout: 101 })],
+    ["rollout below 0", (d) => (flag(d)["dev"] = { enabled: true, rollout: -1 })],
+    ["rollout not integer", (d) => (flag(d)["dev"] = { enabled: true, rollout: 1.5 })],
+    ["rollout a string", (d) => (flag(d)["dev"] = { enabled: true, rollout: "50" })],
+    ["extra state key", (d) => (flag(d)["dev"] = { enabled: true, extra: 1 })],
+    ["extra flag key", (d) => (flag(d)["Other"] = { enabled: true })],
   ];
   for (const [name, mutate] of cases) {
     it(name, () => {
@@ -133,7 +133,7 @@ describe("schema violations", () => {
     expect(
       problemsOfObject((d) => {
         for (let i = 1; i < 200; i++) d["flags"][`f${i}`] = structuredClone(flag(d));
-        flag(d)["dev"] = { on: true, rollout: 0 };
+        flag(d)["dev"] = { enabled: true, rollout: 0 };
       }),
     ).toEqual([]);
   });
@@ -144,6 +144,30 @@ describe("schema violations", () => {
   });
 });
 
+describe("anchors and aliases", () => {
+  const base = `project: stock
+environments: [dev, prod]
+flags:
+  opening_csv:
+    description: Show the CSV import.
+`;
+
+  it("rejects an alias that reuses a state", () => {
+    const text = `${base}    dev: &s { enabled: true, rollout: 100 }\n    prod: *s\n`;
+    expect(problemsOf(text)).toEqual(["stock.yaml: YAML: anchors and aliases are not allowed"]);
+  });
+
+  it("rejects an anchor without an alias, and a merge key", () => {
+    expect(problemsOf(`${base}    dev: &s { enabled: true }\n    prod: { enabled: false }\n`)).toHaveLength(1);
+    expect(problemsOf(`${base}    dev: &s { enabled: true }\n    prod: { <<: *s }\n`)).toHaveLength(1);
+    expect(problemsOf(`&root\n${base}    dev: { enabled: true }\n    prod: { enabled: false }\n`)).toHaveLength(1);
+  });
+
+  it("accepts a file with neither", () => {
+    expect(problemsOf(`${base}    dev: { enabled: true }\n    prod: { enabled: false }\n`)).toEqual([]);
+  });
+});
+
 describe("cross-checks", () => {
   it("rejects a missing environment in a flag", () => {
     const p = problemsOfObject((d) => delete flag(d)["prod"]);
@@ -151,7 +175,7 @@ describe("cross-checks", () => {
   });
 
   it("rejects an extra environment in a flag", () => {
-    const p = problemsOfObject((d) => (flag(d)["staging"] = { on: true }));
+    const p = problemsOfObject((d) => (flag(d)["staging"] = { enabled: true }));
     expect(p.join("\n")).toContain(`environment "staging" is not listed`);
   });
 
@@ -180,7 +204,7 @@ describe("cross-checks", () => {
     const text = "project: stock\nproject: stock\nenvironments: [dev]\nflags: {}\n";
     expect(problemsOf(text).join("\n")).toMatch(/YAML/);
     const nested =
-      "project: stock\nenvironments: [dev]\nflags:\n  a_flag:\n    description: x\n    dev: { on: true }\n    dev: { on: false }\n";
+      "project: stock\nenvironments: [dev]\nflags:\n  a_flag:\n    description: x\n    dev: { enabled: true }\n    dev: { enabled: false }\n";
     expect(problemsOf(nested).join("\n")).toMatch(/YAML/);
   });
 
@@ -272,6 +296,53 @@ describe("cli", () => {
     expect(readdirSync(dir)).not.toContain("x.json");
   });
 
+  it("compile rejects a bogus --revision as a usage error", async () => {
+    const dir = workDir();
+    for (const bad of ["bogus", "ABCDEF" + "0".repeat(34), "abc"]) {
+      const c = capture();
+      expect(await run(["compile", "flags", "--out", "x.json", "--revision", bad], c.io(dir))).toBe(2);
+      expect(c.err.join("")).toContain("--revision");
+    }
+    expect(readdirSync(dir)).not.toContain("x.json");
+  });
+
+  it("check and compile reject .yml files", async () => {
+    const dir = workDir();
+    writeFileSync(join(dir, "flags", "extra.yml"), "project: extra\n");
+    for (const args of [["check", "flags"], ["compile", "flags", "--out", "x.json"]]) {
+      const c = capture();
+      expect(await run(args, c.io(dir))).toBe(1);
+      expect(c.err.join("")).toContain("extra.yml: unsupported extension; rename it to extra.yaml");
+    }
+    expect(readdirSync(dir)).not.toContain("x.json");
+  });
+
+  it("set validates names before building any path", async () => {
+    const dir = workDir();
+    const before = readFileSync(join(dir, "flags", "stock.yaml"), "utf8");
+    const ok = ["--project", "stock", "--env", "prod", "--flag", "opening_csv", "--enabled", "true"];
+    const swap = (name: string, value: string): string[] => {
+      const copy = [...ok];
+      copy[copy.indexOf(name) + 1] = value;
+      return copy;
+    };
+    const cases = [
+      swap("--project", "../x"),
+      swap("--project", "Stock"),
+      swap("--project", "stock/../stock"),
+      swap("--env", "Prod"),
+      swap("--env", "../prod"),
+      swap("--flag", "Opening-CSV"),
+      swap("--flag", "../x"),
+    ];
+    for (const args of cases) {
+      const c = capture();
+      expect(await run(["set", "flags", ...args], c.io(dir))).toBe(2);
+      expect(c.err.join("")).toMatch(/invalid (project|environment|flag)/);
+    }
+    expect(readFileSync(join(dir, "flags", "stock.yaml"), "utf8")).toBe(before);
+  });
+
   it("token prints token, hash and secret name, and writes nothing", async () => {
     const dir = mkdtempSync(join(tmpdir(), "switch-test-"));
     const c = capture();
@@ -295,23 +366,23 @@ describe("cli", () => {
   it("set updates the file and keeps comments", async () => {
     const dir = workDir();
     const c = capture();
-    const args = ["set", "flags", "--project", "stock", "--env", "prod", "--flag", "opening_csv", "--on", "true", "--rollout", "25"];
+    const args = ["set", "flags", "--project", "stock", "--env", "prod", "--flag", "opening_csv", "--enabled", "true", "--rollout", "25"];
     expect(await run(args, c.io(dir))).toBe(0);
     const text = readFileSync(join(dir, "flags", "stock.yaml"), "utf8");
     expect(text).toContain("# Stock flags (fixture).");
     expect(text).toContain("# rollout defaults to 100");
     const snap = compileFiles([{ name: "stock.yaml", text }], REV);
-    expect(snap.projects["stock"]?.environments["prod"]?.["opening_csv"]).toEqual({ on: true, rollout: 25 });
+    expect(snap.projects["stock"]?.environments["prod"]?.["opening_csv"]).toEqual({ enabled: true, rollout: 25 });
   });
 
   it("set rejects unknown flags and invalid values", async () => {
     const dir = workDir();
     const c = capture();
     const base = ["set", "flags", "--project", "stock", "--env", "prod"];
-    expect(await run([...base, "--flag", "nope", "--on", "true"], c.io(dir))).toBe(1);
+    expect(await run([...base, "--flag", "nope", "--enabled", "true"], c.io(dir))).toBe(1);
     expect(await run([...base, "--flag", "opening_csv", "--rollout", "101"], c.io(dir))).toBe(1);
     expect(await run([...base, "--flag", "opening_csv", "--rollout", "abc"], c.io(dir))).toBe(2);
-    expect(await run([...base, "--flag", "opening_csv", "--on", "maybe"], c.io(dir))).toBe(2);
+    expect(await run([...base, "--flag", "opening_csv", "--enabled", "maybe"], c.io(dir))).toBe(2);
     expect(await run([...base, "--flag", "opening_csv"], c.io(dir))).toBe(1);
   });
 });
@@ -320,12 +391,12 @@ describe("set", () => {
   const source = readFileSync(new URL("flags/stock.yaml", fixtures), "utf8");
 
   it("changes only the targeted line", () => {
-    const next = setFlag(source, { name: "stock.yaml", project: "stock", env: "dev", flag: "new_scanner", on: false });
+    const next = setFlag(source, { name: "stock.yaml", project: "stock", env: "dev", flag: "new_scanner", enabled: false });
     const before = source.split("\n");
     const after = next.split("\n");
     expect(after.length).toBe(before.length);
     const changed = before.flatMap((line, i) => (line === after[i] ? [] : [[line, after[i]]]));
-    expect(changed).toEqual([["    dev:  { on: true, rollout: 40 }", "    dev:  { on: false, rollout: 40 }"]]);
+    expect(changed).toEqual([["    dev:  { enabled: true, rollout: 40 }", "    dev:  { enabled: false, rollout: 40 }"]]);
   });
 
   it("adds rollout to a state that has none, keeping the comment", () => {
@@ -336,13 +407,13 @@ describe("set", () => {
 
   it("does not wrap long descriptions", () => {
     const long = source.replace("New barcode scanner.", "word ".repeat(40).trim());
-    const next = setFlag(long, { name: "stock.yaml", project: "stock", env: "dev", flag: "new_scanner", on: false });
+    const next = setFlag(long, { name: "stock.yaml", project: "stock", env: "dev", flag: "new_scanner", enabled: false });
     expect(next).toContain("word ".repeat(40).trim());
   });
 
   it("rejects a project mismatch and unknown environment", () => {
-    expect(() => setFlag(source, { name: "stock.yaml", project: "shop", env: "dev", flag: "new_scanner", on: true })).toThrow(CompileError);
-    expect(() => setFlag(source, { name: "stock.yaml", project: "stock", env: "qa", flag: "new_scanner", on: true })).toThrow(CompileError);
+    expect(() => setFlag(source, { name: "stock.yaml", project: "shop", env: "dev", flag: "new_scanner", enabled: true })).toThrow(CompileError);
+    expect(() => setFlag(source, { name: "stock.yaml", project: "stock", env: "qa", flag: "new_scanner", enabled: true })).toThrow(CompileError);
   });
 });
 

@@ -8,7 +8,7 @@ export interface ParseResult {
     problems: string[];
 }
 /**
- * Parses YAML text (duplicate keys are errors), validates it against the JSON
+ * Parses YAML text (duplicate keys, anchors and aliases are errors), validates it against the JSON
  * Schema, and runs the cross-checks that a schema cannot express: every flag
  * defines exactly the listed environments. Filename and uniqueness checks live
  * in `compile.ts` because they need more than one file.

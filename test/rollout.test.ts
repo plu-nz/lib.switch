@@ -20,10 +20,10 @@ describe("bucket", () => {
 
 describe("evaluate", () => {
   const flags = {
-    opening_csv: { on: true, rollout: 100 },
-    new_scanner: { on: true, rollout: 40 },
-    off_flag: { on: false, rollout: 100 },
-    zero: { on: true, rollout: 0 },
+    opening_csv: { enabled: true, rollout: 100 },
+    new_scanner: { enabled: true, rollout: 40 },
+    off_flag: { enabled: false, rollout: 100 },
+    zero: { enabled: true, rollout: 0 },
   };
 
   it("without a key only 100% flags are true, keys sorted", async () => {
@@ -39,12 +39,12 @@ describe("evaluate", () => {
 
   it("includes a flag only while bucket < rollout", async () => {
     // bucket(new_scanner, "a") = 40: rollout 40 excludes it, 41 includes it.
-    expect((await evaluate({ new_scanner: { on: true, rollout: 40 } }, "a")).new_scanner).toBe(false);
-    expect((await evaluate({ new_scanner: { on: true, rollout: 41 } }, "a")).new_scanner).toBe(true);
+    expect((await evaluate({ new_scanner: { enabled: true, rollout: 40 } }, "a")).new_scanner).toBe(false);
+    expect((await evaluate({ new_scanner: { enabled: true, rollout: 41 } }, "a")).new_scanner).toBe(true);
   });
 
   it("off wins over rollout", async () => {
-    expect((await evaluate({ f: { on: false, rollout: 100 } }, "a")).f).toBe(false);
+    expect((await evaluate({ f: { enabled: false, rollout: 100 } }, "a")).f).toBe(false);
   });
 });
 

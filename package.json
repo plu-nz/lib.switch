@@ -36,6 +36,7 @@
   ],
   "scripts": {
     "check": "tsc --noEmit && node scripts/check-dist.mjs",
+    "verify": "pnpm check && pnpm test",
     "test": "vitest run",
     "build": "node scripts/build.mjs"
   },

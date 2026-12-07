@@ -12,7 +12,7 @@ Status: 0.1.0. The compiler, `switch` CLI, Worker factory, and SDK are implement
   switch check <dir>
   switch compile <dir> --out <file> [--revision <sha>]
   switch token <project> <env>
-  switch set <dir> --project <p> --env <e> --flag <f> [--on true|false] [--rollout N]
+  switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
   ```
 
 - **Worker factory** (`@plunz/switch/worker`): `createSwitchWorker(snapshot)` validates a compiled snapshot and returns a Hono-based Worker (`fetch` handler) serving the HTTP API with token auth and ETag. `parseSnapshot` is exported too.
@@ -46,5 +46,5 @@ Node 24 and pnpm 12.16.1.
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm check && pnpm test && pnpm build
+pnpm verify && pnpm build
 ```

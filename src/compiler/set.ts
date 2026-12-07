@@ -8,17 +8,17 @@ export interface SetOptions {
   project: string;
   env: string;
   flag: string;
-  on?: boolean | undefined;
+  enabled?: boolean | undefined;
   rollout?: number | undefined;
 }
 
 /**
- * Changes `on` and/or `rollout` for one flag and environment, keeping comments
+ * Changes `enabled` and/or `rollout` for one flag and environment, keeping comments
  * and formatting (YAML Document API), and re-validates the result.
  */
 export function setFlag(text: string, opts: SetOptions): string {
-  if (opts.on === undefined && opts.rollout === undefined) {
-    throw new CompileError(["nothing to set: pass --on and/or --rollout"]);
+  if (opts.enabled === undefined && opts.rollout === undefined) {
+    throw new CompileError(["nothing to set: pass --enabled and/or --rollout"]);
   }
   if (opts.rollout !== undefined && !(Number.isInteger(opts.rollout) && opts.rollout >= 0 && opts.rollout <= 100)) {
     throw new CompileError(["--rollout must be an integer from 0 to 100"]);
@@ -67,7 +67,7 @@ export function setFlag(text: string, opts: SetOptions): string {
       edits.push({ at: lineEnd, end: lineEnd, text: `${eol}${indent}${key}: ${value}` });
     }
   };
-  if (opts.on !== undefined) apply("on", String(opts.on));
+  if (opts.enabled !== undefined) apply("enabled", String(opts.enabled));
   if (opts.rollout !== undefined) apply("rollout", String(opts.rollout));
 
   let next = text;

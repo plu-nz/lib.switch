@@ -7582,7 +7582,7 @@ var require_visit = __commonJS({
     var BREAK = /* @__PURE__ */ Symbol("break visit");
     var SKIP = /* @__PURE__ */ Symbol("skip children");
     var REMOVE = /* @__PURE__ */ Symbol("remove node");
-    function visit(node, visitor) {
+    function visit2(node, visitor) {
       const visitor_ = initVisitor(visitor);
       if (identity.isDocument(node)) {
         const cd = visit_(null, node.contents, visitor_, Object.freeze([node]));
@@ -7591,9 +7591,9 @@ var require_visit = __commonJS({
       } else
         visit_(null, node, visitor_, Object.freeze([]));
     }
-    visit.BREAK = BREAK;
-    visit.SKIP = SKIP;
-    visit.REMOVE = REMOVE;
+    visit2.BREAK = BREAK;
+    visit2.SKIP = SKIP;
+    visit2.REMOVE = REMOVE;
     function visit_(key, node, visitor, path) {
       const ctrl = callVisitor(key, node, visitor, path);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
@@ -7727,7 +7727,7 @@ var require_visit = __commonJS({
         throw new Error(`Cannot replace node with ${pt} parent`);
       }
     }
-    exports.visit = visit;
+    exports.visit = visit2;
     exports.visitAsync = visitAsync;
   }
 });
@@ -7737,7 +7737,7 @@ var require_directives = __commonJS({
   "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/doc/directives.js"(exports) {
     "use strict";
     var identity = require_identity();
-    var visit = require_visit();
+    var visit2 = require_visit();
     var escapeChars = {
       "!": "%21",
       ",": "%2C",
@@ -7881,7 +7881,7 @@ var require_directives = __commonJS({
         let tagNames;
         if (doc && tagEntries.length > 0 && identity.isNode(doc.contents)) {
           const tags = {};
-          visit.visit(doc.contents, (_key, node) => {
+          visit2.visit(doc.contents, (_key, node) => {
             if (identity.isNode(node) && node.tag)
               tags[node.tag] = true;
           });
@@ -7908,7 +7908,7 @@ var require_anchors = __commonJS({
   "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/doc/anchors.js"(exports) {
     "use strict";
     var identity = require_identity();
-    var visit = require_visit();
+    var visit2 = require_visit();
     function anchorIsValid(anchor) {
       if (/[\x00-\x19\s,[\]{}]/.test(anchor)) {
         const sa = JSON.stringify(anchor);
@@ -7919,7 +7919,7 @@ var require_anchors = __commonJS({
     }
     function anchorNames(root) {
       const anchors = /* @__PURE__ */ new Set();
-      visit.visit(root, {
+      visit2.visit(root, {
         Value(_key, node) {
           if (node.anchor)
             anchors.add(node.anchor);
@@ -8099,7 +8099,7 @@ var require_Alias = __commonJS({
   "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/Alias.js"(exports) {
     "use strict";
     var anchors = require_anchors();
-    var visit = require_visit();
+    var visit2 = require_visit();
     var identity = require_identity();
     var Node = require_Node();
     var toJS = require_toJS();
@@ -8125,7 +8125,7 @@ var require_Alias = __commonJS({
           nodes = ctx.aliasResolveCache;
         } else {
           nodes = [];
-          visit.visit(doc, {
+          visit2.visit(doc, {
             Node: (_key, node) => {
               if (identity.isAlias(node) || identity.hasAnchor(node))
                 nodes.push(node);
@@ -13047,15 +13047,15 @@ var require_cst_visit = __commonJS({
     var BREAK = /* @__PURE__ */ Symbol("break visit");
     var SKIP = /* @__PURE__ */ Symbol("skip children");
     var REMOVE = /* @__PURE__ */ Symbol("remove item");
-    function visit(cst, visitor) {
+    function visit2(cst, visitor) {
       if ("type" in cst && cst.type === "document")
         cst = { start: cst.start, value: cst.value };
       _visit(Object.freeze([]), cst, visitor);
     }
-    visit.BREAK = BREAK;
-    visit.SKIP = SKIP;
-    visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path) => {
+    visit2.BREAK = BREAK;
+    visit2.SKIP = SKIP;
+    visit2.REMOVE = REMOVE;
+    visit2.itemAtPath = (cst, path) => {
       let item = cst;
       for (const [field, index] of path) {
         const tok = item?.[field];
@@ -13066,8 +13066,8 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path) => {
-      const parent = visit.itemAtPath(cst, path.slice(0, -1));
+    visit2.parentCollection = (cst, path) => {
+      const parent = visit2.itemAtPath(cst, path.slice(0, -1));
       const field = path[path.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
@@ -13098,7 +13098,7 @@ var require_cst_visit = __commonJS({
       }
       return typeof ctrl === "function" ? ctrl(item, path) : ctrl;
     }
-    exports.visit = visit;
+    exports.visit = visit2;
   }
 });
 
@@ -14814,7 +14814,7 @@ var require_dist = __commonJS({
     var lineCounter = require_line_counter();
     var parser = require_parser();
     var publicApi = require_public_api();
-    var visit = require_visit();
+    var visit2 = require_visit();
     exports.Composer = composer.Composer;
     exports.Document = Document.Document;
     exports.Schema = Schema.Schema;
@@ -14842,8 +14842,8 @@ var require_dist = __commonJS({
     exports.parseAllDocuments = publicApi.parseAllDocuments;
     exports.parseDocument = publicApi.parseDocument;
     exports.stringify = publicApi.stringify;
-    exports.visit = visit.visit;
-    exports.visitAsync = visit.visitAsync;
+    exports.visit = visit2.visit;
+    exports.visitAsync = visit2.visitAsync;
   }
 });
 
@@ -14855,6 +14855,8 @@ import { dirname, join, resolve } from "node:path";
 // src/contract.ts
 var PROJECT_RE = /^[a-z][a-z0-9]{0,30}$/;
 var ENVIRONMENT_RE = /^[a-z][a-z0-9]{0,30}$/;
+var FLAG_RE = /^[a-z][a-z0-9_]{0,62}$/;
+var REVISION_RE = /^(?:[0-9a-f]{40}|local)$/;
 var SNAPSHOT_SCHEMA_VERSION = 1;
 var LOCAL_REVISION = "local";
 function tokenSecretName(project, environment) {
@@ -14874,6 +14876,12 @@ function parseFlagsText(text) {
   if (doc.errors.length > 0) {
     return { problems: doc.errors.map((e) => `YAML: ${e.message.replace(/\s+/g, " ")}`) };
   }
+  let anchored = false;
+  (0, import_yaml.visit)(doc, {
+    Alias: () => void (anchored = true),
+    Node: (_key, node) => void (node.anchor && (anchored = true))
+  });
+  if (anchored) return { problems: ["YAML: anchors and aliases are not allowed"] };
   const data = doc.toJS();
   if (!validateSchema(data)) {
     const problems2 = (validateSchema.errors ?? []).map((e) => {
@@ -14907,7 +14915,6 @@ var CompileError = class extends Error {
     this.problems = problems;
   }
 };
-var REVISION_RE = /^(?:[0-9a-f]{40}|local)$/;
 function isRevision(value) {
   return REVISION_RE.test(value);
 }
@@ -14971,7 +14978,7 @@ function buildSnapshot(files, revision) {
       const flags = {};
       for (const name of Object.keys(file.flags).sort()) {
         const state = file.flags[name]?.[env];
-        flags[name] = { on: state.on, rollout: state.rollout ?? 100 };
+        flags[name] = { enabled: state.enabled, rollout: state.rollout ?? 100 };
       }
       environments[env] = flags;
     }
@@ -14991,8 +14998,8 @@ function compileFiles(files, revision) {
 // src/compiler/set.ts
 var import_yaml2 = __toESM(require_dist(), 1);
 function setFlag(text, opts) {
-  if (opts.on === void 0 && opts.rollout === void 0) {
-    throw new CompileError(["nothing to set: pass --on and/or --rollout"]);
+  if (opts.enabled === void 0 && opts.rollout === void 0) {
+    throw new CompileError(["nothing to set: pass --enabled and/or --rollout"]);
   }
   if (opts.rollout !== void 0 && !(Number.isInteger(opts.rollout) && opts.rollout >= 0 && opts.rollout <= 100)) {
     throw new CompileError(["--rollout must be an integer from 0 to 100"]);
@@ -15036,7 +15043,7 @@ function setFlag(text, opts) {
       edits.push({ at: lineEnd, end: lineEnd, text: `${eol}${indent}${key}: ${value}` });
     }
   };
-  if (opts.on !== void 0) apply("on", String(opts.on));
+  if (opts.enabled !== void 0) apply("enabled", String(opts.enabled));
   if (opts.rollout !== void 0) apply("rollout", String(opts.rollout));
   let next = text;
   for (const e of edits.sort((x, y) => y.at - x.at)) next = next.slice(0, e.at) + e.text + next.slice(e.end);
@@ -15078,7 +15085,7 @@ var USAGE = `Usage:
   switch check <dir>
   switch compile <dir> --out <file> [--revision <sha>]
   switch token <project> <env>
-  switch set <dir> --project <p> --env <e> --flag <f> [--on true|false] [--rollout N]
+  switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
 `;
 var UsageError = class extends Error {
 };
@@ -15112,7 +15119,14 @@ function exactPositional(parsed, count) {
   return parsed.positional;
 }
 function readDir(dir) {
-  return readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith(".yaml")).map((e) => ({ name: e.name, text: readFileSync2(join(dir, e.name), "utf8") })).sort((a, b) => a.name < b.name ? -1 : 1);
+  const entries = readdirSync(dir, { withFileTypes: true });
+  const yml = entries.filter((e) => e.isFile() && e.name.endsWith(".yml"));
+  if (yml.length > 0) {
+    throw new CompileError(
+      yml.map((e) => `${e.name}: unsupported extension; rename it to ${e.name.slice(0, -4)}.yaml`)
+    );
+  }
+  return entries.filter((e) => e.isFile() && e.name.endsWith(".yaml")).map((e) => ({ name: e.name, text: readFileSync2(join(dir, e.name), "utf8") })).sort((a, b) => a.name < b.name ? -1 : 1);
 }
 function gitHead(cwd) {
   try {
@@ -15141,9 +15155,13 @@ async function run(argv, io) {
         const parsed = parseArgs(rest, ["out", "revision"]);
         const [dir] = exactPositional(parsed, 1);
         const out = resolve(io.cwd, need(parsed, "out"));
+        const revisionFlag = parsed.options.get("revision");
+        if (revisionFlag !== void 0 && !isRevision(revisionFlag)) {
+          throw new UsageError(`--revision must be a 40-character lowercase hex commit or "local"`);
+        }
         const root = resolve(io.cwd, dir);
         const revision = resolveRevision({
-          flag: parsed.options.get("revision"),
+          flag: revisionFlag,
           githubSha: io.env["GITHUB_SHA"],
           git: () => gitHead(root)
         });
@@ -15168,13 +15186,18 @@ secret: ${t.secretName}
         return 0;
       }
       case "set": {
-        const parsed = parseArgs(rest, ["project", "env", "flag", "on", "rollout"]);
+        const parsed = parseArgs(rest, ["project", "env", "flag", "enabled", "rollout"]);
         const [dir] = exactPositional(parsed, 1);
         const project = need(parsed, "project");
-        const onText = parsed.options.get("on");
+        const envName = need(parsed, "env");
+        const flagName = need(parsed, "flag");
+        if (!PROJECT_RE.test(project)) throw new UsageError(`invalid project "${project}"`);
+        if (!ENVIRONMENT_RE.test(envName)) throw new UsageError(`invalid environment "${envName}"`);
+        if (!FLAG_RE.test(flagName)) throw new UsageError(`invalid flag "${flagName}"`);
+        const enabledText = parsed.options.get("enabled");
         const rolloutText = parsed.options.get("rollout");
-        if (onText !== void 0 && onText !== "true" && onText !== "false") {
-          throw new UsageError("--on must be true or false");
+        if (enabledText !== void 0 && enabledText !== "true" && enabledText !== "false") {
+          throw new UsageError("--enabled must be true or false");
         }
         if (rolloutText !== void 0 && !/^\d{1,3}$/.test(rolloutText)) {
           throw new UsageError("--rollout must be an integer from 0 to 100");
@@ -15184,9 +15207,9 @@ secret: ${t.secretName}
         const next = setFlag(readFileSync2(path, "utf8"), {
           name,
           project,
-          env: need(parsed, "env"),
-          flag: need(parsed, "flag"),
-          on: onText === void 0 ? void 0 : onText === "true",
+          env: envName,
+          flag: flagName,
+          enabled: enabledText === void 0 ? void 0 : enabledText === "true",
           rollout: rolloutText === void 0 ? void 0 : Number(rolloutText)
         });
         writeFileSync(path, next);

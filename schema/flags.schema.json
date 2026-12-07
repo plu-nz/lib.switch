@@ -39,9 +39,9 @@
     "state": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["on"],
+      "required": ["enabled"],
       "properties": {
-        "on": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
         "rollout": { "type": "integer", "minimum": 0, "maximum": 100, "default": 100 }
       }
     }

@@ -30,6 +30,7 @@ Requires Node 24 and pnpm 12.16.1 (`packageManager`).
 pnpm install --frozen-lockfile
 pnpm check    # tsc --noEmit, then fail if dist/ is stale
 pnpm test     # vitest run
+pnpm verify   # check + test; this is what CI runs
 pnpm build    # esbuild bundles + tsc declarations into dist/
 ```
 
@@ -51,4 +52,4 @@ Zero runtime dependencies. Everything below is a devDependency, exact-pinned (no
 
 ## Completion checks
 
-Before finishing any change: `pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build`, and `dist/` committed and fresh (`pnpm check` proves it). Do not push, tag, or publish; shipping goes through the Utility agent. Release tags are annotated `vX.Y.Z` on `main`, match `package.json`, and are never moved.
+Before finishing any change: `pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build`, and `dist/` committed and fresh (`pnpm check` proves it). Do not push, tag, or publish: shipping requires the maintainer's approval. Release tags are annotated `vX.Y.Z` on `main`, match `package.json`, and are never moved.

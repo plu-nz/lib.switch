@@ -35,13 +35,13 @@ export async function bucket(flag: string, key: string): Promise<number> {
   return view.getUint32(0, false) % 100;
 }
 
-/** True iff on and (rollout is 100, or a key is present and bucket < rollout). */
+/** True iff enabled and (rollout is 100, or a key is present and bucket < rollout). */
 export async function isEnabled(
   flag: string,
   state: FlagState,
   key?: string,
 ): Promise<boolean> {
-  if (!state.on) return false;
+  if (!state.enabled) return false;
   if (state.rollout === 100) return true;
   if (key === undefined) return false;
   return (await bucket(flag, key)) < state.rollout;

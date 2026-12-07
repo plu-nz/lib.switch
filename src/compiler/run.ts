@@ -2,11 +2,12 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { ENVIRONMENT_RE, PROJECT_RE } from "../contract.js";
+import { ENVIRONMENT_RE, FLAG_RE, PROJECT_RE } from "../contract.js";
 import {
   CompileError,
   checkFiles,
   compileFiles,
+  isRevision,
   resolveRevision,
   serializeSnapshot,
   type SourceFile,
@@ -25,7 +26,7 @@ const USAGE = `Usage:
   switch check <dir>
   switch compile <dir> --out <file> [--revision <sha>]
   switch token <project> <env>
-  switch set <dir> --project <p> --env <e> --flag <f> [--on true|false] [--rollout N]
+  switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
 `;
 
 class UsageError extends Error {}
@@ -68,7 +69,14 @@ function exactPositional(parsed: Parsed, count: number): string[] {
 }
 
 function readDir(dir: string): SourceFile[] {
-  return readdirSync(dir, { withFileTypes: true })
+  const entries = readdirSync(dir, { withFileTypes: true });
+  const yml = entries.filter((e) => e.isFile() && e.name.endsWith(".yml"));
+  if (yml.length > 0) {
+    throw new CompileError(
+      yml.map((e) => `${e.name}: unsupported extension; rename it to ${e.name.slice(0, -4)}.yaml`),
+    );
+  }
+  return entries
     .filter((e) => e.isFile() && e.name.endsWith(".yaml"))
     .map((e) => ({ name: e.name, text: readFileSync(join(dir, e.name), "utf8") }))
     .sort((a, b) => (a.name < b.name ? -1 : 1));
@@ -102,9 +110,13 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         const parsed = parseArgs(rest, ["out", "revision"]);
         const [dir] = exactPositional(parsed, 1) as [string];
         const out = resolve(io.cwd, need(parsed, "out"));
+        const revisionFlag = parsed.options.get("revision");
+        if (revisionFlag !== undefined && !isRevision(revisionFlag)) {
+          throw new UsageError(`--revision must be a 40-character lowercase hex commit or "local"`);
+        }
         const root = resolve(io.cwd, dir);
         const revision = resolveRevision({
-          flag: parsed.options.get("revision"),
+          flag: revisionFlag,
           githubSha: io.env["GITHUB_SHA"],
           git: () => gitHead(root),
         });
@@ -125,13 +137,18 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         return 0;
       }
       case "set": {
-        const parsed = parseArgs(rest, ["project", "env", "flag", "on", "rollout"]);
+        const parsed = parseArgs(rest, ["project", "env", "flag", "enabled", "rollout"]);
         const [dir] = exactPositional(parsed, 1) as [string];
         const project = need(parsed, "project");
-        const onText = parsed.options.get("on");
+        const envName = need(parsed, "env");
+        const flagName = need(parsed, "flag");
+        if (!PROJECT_RE.test(project)) throw new UsageError(`invalid project "${project}"`);
+        if (!ENVIRONMENT_RE.test(envName)) throw new UsageError(`invalid environment "${envName}"`);
+        if (!FLAG_RE.test(flagName)) throw new UsageError(`invalid flag "${flagName}"`);
+        const enabledText = parsed.options.get("enabled");
         const rolloutText = parsed.options.get("rollout");
-        if (onText !== undefined && onText !== "true" && onText !== "false") {
-          throw new UsageError("--on must be true or false");
+        if (enabledText !== undefined && enabledText !== "true" && enabledText !== "false") {
+          throw new UsageError("--enabled must be true or false");
         }
         if (rolloutText !== undefined && !/^\d{1,3}$/.test(rolloutText)) {
           throw new UsageError("--rollout must be an integer from 0 to 100");
@@ -141,9 +158,9 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         const next = setFlag(readFileSync(path, "utf8"), {
           name,
           project,
-          env: need(parsed, "env"),
-          flag: need(parsed, "flag"),
-          on: onText === undefined ? undefined : onText === "true",
+          env: envName,
+          flag: flagName,
+          enabled: enabledText === undefined ? undefined : enabledText === "true",
           rollout: rolloutText === undefined ? undefined : Number(rolloutText),
         });
         writeFileSync(path, next);

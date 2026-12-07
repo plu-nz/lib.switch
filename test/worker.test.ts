@@ -17,15 +17,15 @@ const snapshot: Snapshot = {
   projects: {
     stock: {
       environments: {
-        dev: { opening_csv: { on: true, rollout: 100 }, new_scanner: { on: true, rollout: 100 } },
+        dev: { opening_csv: { enabled: true, rollout: 100 }, new_scanner: { enabled: true, rollout: 100 } },
         prod: {
-          opening_csv: { on: true, rollout: 100 },
-          new_scanner: { on: false, rollout: 100 },
-          half: { on: true, rollout: 50 },
+          opening_csv: { enabled: true, rollout: 100 },
+          new_scanner: { enabled: false, rollout: 100 },
+          half: { enabled: true, rollout: 50 },
         },
       },
     },
-    shop: { environments: { prod: { opening_csv: { on: false, rollout: 100 }, only_shop: { on: true, rollout: 100 } } } },
+    shop: { environments: { prod: { opening_csv: { enabled: false, rollout: 100 }, only_shop: { enabled: true, rollout: 100 } } } },
   },
 };
 
@@ -112,12 +112,56 @@ describe("authentication", () => {
   });
 });
 
+describe("secrets", () => {
+  it("trims and lowercases a secret before comparing", async () => {
+    const { flags, stockProd, env } = await setup();
+    const messy = { ...env, [stockProd.secretName]: `  ${stockProd.hash.toUpperCase()}\n` };
+    const worker = createSwitchWorker(snapshot);
+    const res = await worker.fetch(
+      new Request(ORIGIN + "/v1/flags", { headers: { Authorization: `Bearer ${stockProd.token}` } }),
+      messy,
+    );
+    expect(res.status).toBe(200);
+    expect((await flags(stockProd.token)).status).toBe(200);
+  });
+
+  it("treats a secret that is not 64 hex characters as missing", async () => {
+    const { stockProd, env } = await setup();
+    const worker = createSwitchWorker(snapshot);
+    const bad = [
+      stockProd.hash.slice(0, 63),
+      stockProd.hash + "0",
+      stockProd.hash.slice(0, 63) + "g",
+      stockProd.token,
+      "",
+    ];
+    for (const secret of bad) {
+      const res = await worker.fetch(
+        new Request(ORIGIN + "/v1/flags", { headers: { Authorization: `Bearer ${stockProd.token}` } }),
+        { ...env, [stockProd.secretName]: secret },
+      );
+      expect(res.status).toBe(401);
+    }
+  });
+
+  it("returns 401 when one token hash matches more than one pair", async () => {
+    const { stockProd, shopProd, env } = await setup();
+    const worker = createSwitchWorker(snapshot);
+    const res = await worker.fetch(
+      new Request(ORIGIN + "/v1/flags", { headers: { Authorization: `Bearer ${stockProd.token}` } }),
+      { ...env, [shopProd.secretName]: stockProd.hash },
+    );
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "unauthorized" });
+  });
+});
+
 describe("GET /v1/flags", () => {
   it("returns the exact body, headers and an ETag matching the vector", async () => {
     const worker = createSwitchWorker({
       schemaVersion: 1,
       revision: REV,
-      projects: { stock: { environments: { prod: { opening_csv: { on: true, rollout: 100 }, new_scanner: { on: false, rollout: 100 } } } } },
+      projects: { stock: { environments: { prod: { opening_csv: { enabled: true, rollout: 100 }, new_scanner: { enabled: false, rollout: 100 } } } } },
     });
     const t = await generateToken("stock", "prod");
     const res = await worker.fetch(
@@ -211,7 +255,7 @@ describe("GET /v1/flags", () => {
 
   it("works with a snapshot produced by the compiler", async () => {
     const snap = compileFiles(
-      [{ name: "stock.yaml", text: "project: stock\nenvironments: [prod]\nflags:\n  a_flag:\n    description: x\n    prod: { on: true }\n" }],
+      [{ name: "stock.yaml", text: "project: stock\nenvironments: [prod]\nflags:\n  a_flag:\n    description: x\n    prod: { enabled: true }\n" }],
       REV,
     );
     const t = await generateToken("stock", "prod");
@@ -307,15 +351,23 @@ describe("factory and logging", () => {
       [],
       "x",
       { ...snapshot, revision: 5 },
+      { ...snapshot, revision: "" },
+      { ...snapshot, revision: "main" },
+      { ...snapshot, revision: "ABCDEF0123456789abcdef0123456789abcdef01" },
+      { ...snapshot, revision: "0123456789abcdef" },
       { ...snapshot, projects: [] },
       { ...snapshot, projects: { Stock: snapshot.projects["stock"] } },
       { ...snapshot, projects: { stock: {} } },
-      { ...snapshot, projects: { stock: { environments: { dev: { Bad: { on: true, rollout: 100 } } } } } },
-      { ...snapshot, projects: { stock: { environments: { dev: { a: { on: "x", rollout: 100 } } } } } },
-      { ...snapshot, projects: { stock: { environments: { dev: { a: { on: true, rollout: 101 } } } } } },
-      { ...snapshot, projects: { stock: { environments: { dev: { a: { on: true } } } } } },
+      { ...snapshot, projects: { stock: { environments: { dev: { Bad: { enabled: true, rollout: 100 } } } } } },
+      { ...snapshot, projects: { stock: { environments: { dev: { a: { enabled: "x", rollout: 100 } } } } } },
+      { ...snapshot, projects: { stock: { environments: { dev: { a: { enabled: true, rollout: 101 } } } } } },
+      { ...snapshot, projects: { stock: { environments: { dev: { a: { enabled: true } } } } } },
     ];
     for (const value of bad) expect(() => createSwitchWorker(value)).toThrow(/invalid snapshot/);
+  });
+
+  it("accepts the local revision", () => {
+    expect(() => createSwitchWorker({ ...snapshot, revision: "local" })).not.toThrow();
   });
 
   it("never calls console.*", async () => {

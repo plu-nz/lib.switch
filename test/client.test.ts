@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSwitchClient } from "../src/client/index.js";
+import { sha256Hex } from "../src/rollout.js";
 
 const TOKEN = "swt_" + "A".repeat(43);
 const defaults = { alpha: false, beta: true };
@@ -11,6 +12,33 @@ function store(initial: Record<string, string> = {}) {
     getItem: (k: string) => data.get(k) ?? null,
     setItem: (k: string, v: string) => void data.set(k, v),
   };
+}
+
+const URL_DEFAULT = "https://switch.plu.nz";
+
+const PROD = "swt_" + "P".repeat(43);
+const fingerprints = new Map<string, string>();
+
+// WebCrypto does not settle under fake timers, so compute these up front.
+// The documented fingerprint: first 32 hex of SHA-256(url + "\\n" + token).
+beforeAll(async () => {
+  for (const token of [TOKEN, PROD]) {
+    fingerprints.set(token, (await sha256Hex(`${URL_DEFAULT}\n${token}`)).slice(0, 32));
+  }
+});
+
+function fingerprint(token = TOKEN): string {
+  return fingerprints.get(token) as string;
+}
+
+function cached(entry: Record<string, unknown>, token = TOKEN) {
+  return store({
+    plunz_switch_cache: JSON.stringify({ fingerprint: fingerprint(token), ...entry }),
+  });
+}
+
+function headersOf(fetch: { mock: { calls: unknown[][] } }, i: number): Record<string, string> {
+  return ((fetch.mock.calls[i] as unknown[])[1] as RequestInit).headers as Record<string, string>;
 }
 
 function reply(flags: Record<string, unknown>, etag = 'W/"e1"') {
@@ -42,7 +70,7 @@ let doc: Target;
 let win: Target;
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
   doc = new Target();
   win = new Target();
   vi.stubGlobal("document", doc);
@@ -50,6 +78,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -63,14 +92,12 @@ describe("createSwitchClient", () => {
     c.close();
   });
 
-  it("hydrates from the cache and ignores unknown or non-boolean values", () => {
-    const s = store({
-      plunz_switch_cache: JSON.stringify({
+  it("hydrates from the cache and ignores unknown or non-boolean values", async () => {
+    const s = cached({
         etag: 'W/"x"',
         flags: { alpha: true, beta: "no", gone: true },
         revision: "r",
-      }),
-    });
+      });
     const fetch = vi.fn(() => new Promise<Response>(() => {}));
     const c = createSwitchClient({ token: TOKEN, defaults, storage: s, key: "k", fetch });
     expect(c.get("alpha")).toBe(true);
@@ -79,9 +106,7 @@ describe("createSwitchClient", () => {
   });
 
   it("sends If-None-Match with the cached etag and keeps values on 304", async () => {
-    const s = store({
-      plunz_switch_cache: JSON.stringify({ etag: 'W/"x"', flags: { alpha: true }, revision: "r" }),
-    });
+    const s = cached({ etag: 'W/"x"', flags: { alpha: true }, revision: "r" });
     const fetch = vi.fn(async () => new Response(null, { status: 304 }));
     const c = createSwitchClient({ token: TOKEN, defaults, storage: s, key: "k", fetch });
     await c.ready;
@@ -105,8 +130,9 @@ describe("createSwitchClient", () => {
     expect(c.get("alpha")).toBe(true);
     expect(sub).toHaveBeenCalledTimes(1);
     expect(JSON.parse(s.data.get("plunz_switch_cache")!)).toEqual({
+      fingerprint: fingerprint(),
       etag: 'W/"e1"',
-      flags: { alpha: true },
+      flags: { alpha: true, extra: true },
       revision: "rev",
     });
     await c.refresh();
@@ -125,9 +151,8 @@ describe("createSwitchClient", () => {
   });
 
   it("keeps the cache on network errors and backs off exponentially up to 5 minutes", async () => {
-    const s = store({
-      plunz_switch_cache: JSON.stringify({ etag: 'W/"x"', flags: { alpha: true }, revision: "r" }),
-    });
+    const s = cached({ etag: 'W/"x"', flags: { alpha: true }, revision: "r" });
+    vi.spyOn(Math, "random").mockReturnValue(0.5); // jitter factor 1
     const fetch = vi.fn().mockRejectedValue(new Error("offline"));
     const c = createSwitchClient({ token: TOKEN, defaults, storage: s, key: "k", fetch, pollMs: 1000 });
     await c.ready;
@@ -148,22 +173,58 @@ describe("createSwitchClient", () => {
     c.close();
   });
 
-  it("stops polling and reverts to defaults on 401", async () => {
+  it("reverts to defaults on 401, drops the cache and retries at the maximum backoff", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5); // jitter factor 1
+    const store1 = cached({ etag: 'W/"x"', flags: { alpha: true }, revision: "r" });
     const fetch = vi
       .fn()
-      .mockResolvedValueOnce(reply({ alpha: true }))
-      .mockResolvedValueOnce(new Response("{}", { status: 401 }));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "k", fetch, pollMs: 1000 });
+      .mockResolvedValueOnce(new Response("{}", { status: 401 }))
+      .mockResolvedValueOnce(new Response("{}", { status: 401 }))
+      .mockResolvedValueOnce(reply({ alpha: true }, 'W/"e9"'));
+    const c = createSwitchClient({ token: TOKEN, defaults, storage: store1, key: "k", fetch, pollMs: 1000 });
     const sub = vi.fn();
     c.subscribe(sub);
-    await c.ready;
     expect(c.get("alpha")).toBe(true);
-    await vi.advanceTimersByTimeAsync(1000);
+    await c.ready;
     expect(c.get("alpha")).toBe(false);
-    expect(sub).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(600_000);
+    expect(sub).toHaveBeenCalledTimes(1);
+    expect(store1.data.get("plunz_switch_cache")).toBe("");
+    // not stopped: no request until the maximum backoff has passed
+    await vi.advanceTimersByTimeAsync(299_999);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(fetch).toHaveBeenCalledTimes(2);
+    expect(headersOf(fetch, 1)["If-None-Match"]).toBeUndefined();
+    // a focus event does not shorten the wait after a 401
+    win.emit("focus");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(289_999);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(c.get("alpha")).toBe(true);
+    expect(sub).toHaveBeenCalledTimes(2);
+    // recovered: normal polling resumes
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetch).toHaveBeenCalledTimes(4);
     c.close();
+  });
+
+  it("applies jitter to the retry after a 401", async () => {
+    const delays: number[] = [];
+    for (const r of [0, 1]) {
+      vi.spyOn(Math, "random").mockReturnValue(r);
+      const fetch = vi.fn().mockResolvedValue(new Response("{}", { status: 401 }));
+      const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "k", fetch, pollMs: 1000 });
+      await c.ready;
+      const start = Date.now();
+      while (fetch.mock.calls.length === 1) await vi.advanceTimersByTimeAsync(1000);
+      delays.push(Date.now() - start);
+      c.close();
+    }
+    expect(delays[0]).toBe(240_000);
+    expect(delays[1]).toBe(360_000);
   });
 
   it("generates the UUID once and reuses it", async () => {
@@ -194,9 +255,7 @@ describe("createSwitchClient", () => {
   });
 
   it("sends exactly the three allowed headers", async () => {
-    const s = store({
-      plunz_switch_cache: JSON.stringify({ etag: 'W/"x"', flags: {}, revision: "r" }),
-    });
+    const s = cached({ etag: 'W/"x"', flags: {}, revision: "r" });
     const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 304 }));
     const c = createSwitchClient({ token: TOKEN, defaults, storage: s, key: "k", fetch });
     await c.ready;
@@ -274,5 +333,201 @@ describe("createSwitchClient", () => {
     const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "k", fetch });
     await expect(c.ready).resolves.toBeUndefined();
     c.close();
+  });
+
+  it("a new default is resolved from the cache after a 304", async () => {
+    const s = store();
+    const first = createSwitchClient({
+      token: TOKEN,
+      defaults: { alpha: false },
+      storage: s,
+      key: "k",
+      fetch: vi.fn().mockResolvedValue(reply({ alpha: true, gamma: true })),
+    });
+    await first.ready;
+    first.close();
+    const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 304 }));
+    const second = createSwitchClient({
+      token: TOKEN,
+      defaults: { alpha: false, gamma: false },
+      storage: s,
+      key: "k",
+      fetch,
+    });
+    expect(second.get("gamma")).toBe(true);
+    await second.ready;
+    expect(headersOf(fetch, 0)["If-None-Match"]).toBe('W/"e1"');
+    expect(second.get("gamma")).toBe(true);
+    second.close();
+  });
+
+  it("does not notify when only a flag outside defaults changes", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ alpha: true, other: false }))
+      .mockResolvedValueOnce(reply({ alpha: true, other: true }, 'W/"e2"'));
+    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "k", fetch });
+    const sub = vi.fn();
+    c.subscribe(sub);
+    await c.ready;
+    await c.refresh();
+    expect(sub).toHaveBeenCalledTimes(1);
+    c.close();
+  });
+
+  it("resolves the key on every request and picks up changes", async () => {
+    const fetch = vi.fn().mockImplementation(async () => reply({}));
+    const values = ["user-1", "user-2", "user-3"];
+    let i = 0;
+    const c = createSwitchClient({
+      token: TOKEN,
+      defaults,
+      storage: null,
+      key: () => values[i++] as string,
+      fetch,
+    });
+    await c.ready;
+    await c.refresh();
+    await c.refresh();
+    expect([0, 1, 2].map((n) => headersOf(fetch, n)["X-Switch-Key"])).toEqual(values);
+    c.close();
+  });
+
+  it("sends no key for a request whose key function fails, and recovers on the next", async () => {
+    const fetch = vi.fn().mockImplementation(async () => reply({}));
+    const key = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("not ready"))
+      .mockImplementationOnce(() => {
+        throw new Error("sync failure");
+      })
+      .mockResolvedValue("user-9");
+    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key, fetch });
+    await c.ready;
+    await c.refresh();
+    await c.refresh();
+    expect(headersOf(fetch, 0)["X-Switch-Key"]).toBeUndefined();
+    expect(headersOf(fetch, 1)["X-Switch-Key"]).toBeUndefined();
+    expect(headersOf(fetch, 2)["X-Switch-Key"]).toBe("user-9");
+    expect(key).toHaveBeenCalledTimes(3);
+    c.close();
+  });
+
+  it("accepts a synchronous key function", async () => {
+    const fetch = vi.fn().mockImplementation(async () => reply({}));
+    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: () => "sync-key", fetch });
+    await c.ready;
+    expect(headersOf(fetch, 0)["X-Switch-Key"]).toBe("sync-key");
+    c.close();
+  });
+
+  it("sends no key when it is invalid", async () => {
+    const bad = ["", "has space", "caf\u00e9", "x".repeat(129), "tab\there"];
+    for (const value of bad) {
+      for (const key of [value, async () => value]) {
+        const fetch = vi.fn().mockImplementation(async () => reply({}));
+        const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key, fetch });
+        await c.ready;
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(headersOf(fetch, 0)["X-Switch-Key"]).toBeUndefined();
+        c.close();
+      }
+    }
+    const fetch = vi.fn().mockImplementation(async () => reply({}));
+    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "x".repeat(128), fetch });
+    await c.ready;
+    expect(headersOf(fetch, 0)["X-Switch-Key"]).toBe("x".repeat(128));
+    c.close();
+  });
+
+  it("ignores a cache written for another token or url", async () => {
+    const s = store();
+    const prod = PROD;
+    const dev = "swt_" + "D".repeat(43);
+    const a = createSwitchClient({
+      token: prod,
+      defaults,
+      storage: s,
+      key: "k",
+      fetch: vi.fn().mockResolvedValue(reply({ alpha: true })),
+    });
+    await a.ready;
+    a.close();
+    const stored = JSON.parse(s.data.get("plunz_switch_cache")!);
+    expect(stored.fingerprint).toBe(fingerprint(prod));
+    expect(stored.fingerprint).toMatch(/^[0-9a-f]{32}$/);
+
+    const pending = vi.fn(() => new Promise<Response>(() => {}));
+    const b = createSwitchClient({ token: dev, defaults, storage: s, key: "k", fetch: pending });
+    expect(b.get("alpha")).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(headersOf(pending, 0)["If-None-Match"]).toBeUndefined();
+    b.close();
+    const c = createSwitchClient({
+      token: prod,
+      url: "https://other.example/",
+      defaults,
+      storage: s,
+      key: "k",
+      fetch: pending,
+    });
+    expect(c.get("alpha")).toBe(false);
+    c.close();
+    const d = createSwitchClient({ token: prod, defaults, storage: s, key: "k", fetch: pending });
+    expect(d.get("alpha")).toBe(true);
+    d.close();
+  });
+
+  it("ignores a cache entry without a fingerprint", () => {
+    const s = store({ plunz_switch_cache: JSON.stringify({ etag: "e", flags: { alpha: true }, revision: "r" }) });
+    const c = createSwitchClient({
+      token: TOKEN,
+      defaults,
+      storage: s,
+      key: "k",
+      fetch: vi.fn(() => new Promise<Response>(() => {})),
+    });
+    expect(c.get("alpha")).toBe(false);
+    c.close();
+  });
+
+  it("get ignores inherited properties", () => {
+    const c = createSwitchClient({ defaults, storage: null });
+    expect(c.get("constructor" as never)).toBe(false);
+    expect(c.get("toString" as never)).toBe(false);
+    expect(c.get("__proto__" as never)).toBe(false);
+    c.close();
+  });
+
+  it("omits credentials and the referrer, and cancels non-200 bodies", async () => {
+    const failing = new Response("oops", { status: 500 });
+    const cancel = vi.spyOn(failing.body!, "cancel");
+    const fetch = vi.fn().mockResolvedValue(failing);
+    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "k", fetch });
+    await c.ready;
+    const init = (fetch.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(init.credentials).toBe("omit");
+    expect(init.referrerPolicy).toBe("no-referrer");
+    expect(cancel).toHaveBeenCalled();
+    c.close();
+  });
+
+  it("adds up to 20% jitter to the backoff", async () => {
+    const delays: number[] = [];
+    for (const r of [0, 1]) {
+      vi.spyOn(Math, "random").mockReturnValue(r);
+      const fetch = vi.fn().mockRejectedValue(new Error("offline"));
+      const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "k", fetch, pollMs: 1000 });
+      await c.ready;
+      const start = Date.now();
+      let n = fetch.mock.calls.length;
+      while (fetch.mock.calls.length === n) await vi.advanceTimersByTimeAsync(10);
+      delays.push(Date.now() - start);
+      c.close();
+    }
+    expect(delays[0]).toBeGreaterThanOrEqual(1600);
+    expect(delays[0]).toBeLessThan(1620);
+    expect(delays[1]).toBeGreaterThanOrEqual(2400);
+    expect(delays[1]).toBeLessThan(2420);
   });
 });

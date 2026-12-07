@@ -13,6 +13,9 @@ export const KEY_RE = /^[\x21-\x7E]{1,128}$/;
 /** `swt_` followed by 32 random bytes in base64url (43 characters). */
 export const TOKEN_RE = /^swt_[A-Za-z0-9_-]{43}$/;
 
+/** Revision: a 40-hex commit, or "local". */
+export const REVISION_RE = /^(?:[0-9a-f]{40}|local)$/;
+
 /** Environment names that cannot be used because they clash with flag fields. */
 export const RESERVED_ENVIRONMENTS: readonly string[] = ["description"];
 
@@ -27,7 +30,7 @@ export const SNAPSHOT_PATH = ".switch/snapshot.json";
 export const LOCAL_REVISION = "local";
 
 export interface FlagState {
-  on: boolean;
+  enabled: boolean;
   /** Integer 0 to 100. */
   rollout: number;
 }
@@ -115,6 +118,8 @@ export const DEFAULT_KEY_STORAGE_NAME = "plunz_switch_key";
 export const CACHE_STORAGE_NAME = "plunz_switch_cache";
 
 export interface SwitchCache {
+  /** First 32 hex characters of SHA-256(url + "\n" + token); entries with another value are ignored. */
+  fingerprint: string;
   etag: string;
   flags: Record<string, boolean>;
   revision: string;
@@ -127,8 +132,12 @@ export interface SwitchClientOptions<D extends Record<string, boolean>> {
   token?: string;
   /** Mandatory local defaults; every flag the app reads must be listed. */
   defaults: D;
-  /** Default: a random UUID stored at "plunz_switch_key". */
-  key?: string | (() => Promise<string>);
+  /**
+   * Default: a random UUID stored at "plunz_switch_key". A function is called
+   * before every request; an error or a value that is not a valid rollout key
+   * means no key is sent for that request.
+   */
+  key?: string | (() => string | Promise<string>);
   /** Default: localStorage when available, otherwise memory. null disables persistence. */
   storage?: Pick<Storage, "getItem" | "setItem"> | null;
   /** Default 30_000. */

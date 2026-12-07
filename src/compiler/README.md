@@ -5,7 +5,7 @@ YAML-to-snapshot compiler and the `switch` CLI. The only place that may use Node
 - [validate.ts](validate.ts): parses YAML (duplicate keys are errors), validates against [the schema](../../schema/flags.schema.json) with Ajv 2020, and cross-checks environments per flag.
 - [compile.ts](compile.ts): filename and uniqueness checks, deterministic snapshot, revision precedence (`--revision`, `GITHUB_SHA`, `git rev-parse HEAD`, `local`).
 - [token.ts](token.ts): token generation (`swt_` + 32 random bytes, base64url), hash, secret name.
-- [set.ts](set.ts): edits `on` and `rollout` by source range, so comments and formatting stay byte-identical, then re-validates.
+- [set.ts](set.ts): edits `enabled` and `rollout` by source range, so comments and formatting stay byte-identical, then re-validates.
 - [run.ts](run.ts): CLI commands `check`, `compile`, `token`, `set` (injectable I/O for tests).
 - [cli.ts](cli.ts): bin entry point, bundled to `dist/compiler/cli.js`.
 
@@ -15,7 +15,7 @@ Syntax (also in [the contract](../../docs/contract.md#cli)):
 switch check <dir>
 switch compile <dir> --out <file> [--revision <sha>]
 switch token <project> <env>
-switch set <dir> --project <p> --env <e> --flag <f> [--on true|false] [--rollout <0-100>]
+switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout <0-100>]
 ```
 
 Exit codes: 0 ok, 1 validation error, 2 usage error.

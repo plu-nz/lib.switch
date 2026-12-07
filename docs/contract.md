@@ -22,11 +22,11 @@ environments: [dev, prod]
 flags:
   opening_csv:
     description: Show the opening-stock CSV import to managers.
-    dev:  { on: true,  rollout: 100 }
-    prod: { on: false }   # rollout defaults to 100
+    dev:  { enabled: true,  rollout: 100 }
+    prod: { enabled: false }   # rollout defaults to 100
 ```
 
-The structure is validated by [../schema/flags.schema.json](../schema/flags.schema.json) (JSON Schema draft 2020-12, `$id` `https://github.com/plu-nz/lib.switch/schema/flags.schema.json`): an object with no extra properties and required `project`, `environments` (non-empty, unique), and `flags` (at most 200, names match the flag pattern). Each flag requires `description` (string, 1 to 300 characters) and holds one state per environment. A state has a required boolean `on` and an integer `rollout` from 0 to 100 (default 100), and no other keys.
+The structure is validated by [../schema/flags.schema.json](../schema/flags.schema.json) (JSON Schema draft 2020-12, `$id` `https://github.com/plu-nz/lib.switch/schema/flags.schema.json`): an object with no extra properties and required `project`, `environments` (non-empty, unique), and `flags` (at most 200, names match the flag pattern). Each flag requires `description` (string, 1 to 300 characters) and holds one state per environment. A state has a required boolean `enabled` and an integer `rollout` from 0 to 100 (default 100), and no other keys. (An earlier draft named the field `on`; it is `enabled` everywhere: YAML, snapshot, and `switch set --enabled`.)
 
 Because a flag object holds both `description` and environment states, `description` cannot be an environment name. The schema enforces this with `not: {const: "description"}` on `environments` items and a negative lookahead in the flag-level environment pattern.
 
@@ -36,6 +36,8 @@ Because a flag object holds both `description` and environment states, `descript
 - Projects are unique across files.
 - Every flag defines exactly the environments listed in `environments`, no more and no fewer.
 - No duplicate YAML keys.
+- No YAML anchors or aliases (including merge keys): every state is written out.
+- Files named `*.yml` in the flags directory are an error (use `.yaml`); other non-`.yaml` files are ignored.
 - A missing `rollout` becomes 100.
 
 ## Snapshot
@@ -43,10 +45,10 @@ Because a flag object holds both `description` and environment states, `descript
 `.switch/snapshot.json` is deterministic: keys sorted, descriptions dropped, compact JSON.
 
 ```json
-{"schemaVersion":1,"revision":"<40-hex commit>","projects":{"stock":{"environments":{"dev":{"opening_csv":{"on":true,"rollout":100}},"prod":{"opening_csv":{"on":false,"rollout":100}}}}}}
+{"schemaVersion":1,"revision":"<40-hex commit>","projects":{"stock":{"environments":{"dev":{"opening_csv":{"enabled":true,"rollout":100}},"prod":{"opening_csv":{"enabled":false,"rollout":100}}}}}}
 ```
 
-`revision` precedence: `--revision` flag, then `GITHUB_SHA`, then `git rev-parse HEAD`, then `"local"`. `createSwitchWorker` accepts `unknown`, validates the snapshot shape at runtime (`schemaVersion` 1, names, states), and throws on invalid input, so a JSON import needs no cast.
+`revision` is a 40-character lowercase hex commit or `"local"`. Precedence: `--revision` flag, then `GITHUB_SHA`, then `git rev-parse HEAD`, then `"local"`. `createSwitchWorker` accepts `unknown`, validates the snapshot shape at runtime (`schemaVersion` 1, `revision`, names, states), and throws on invalid input, so a JSON import needs no cast.
 
 ## HTTP API
 
@@ -68,7 +70,7 @@ Headers on 200 and 304:
 - `Content-Type: application/json; charset=utf-8`
 - `X-Content-Type-Options: nosniff`
 
-**Evaluation.** A flag is true iff `on` and (`rollout === 100` or (a key is present and `bucket(flag, key) < rollout`)). Without a key only 100% flags can be true.
+**Evaluation.** A flag is true iff `enabled` and (`rollout === 100` or (a key is present and `bucket(flag, key) < rollout`)). Without a key only 100% flags can be true.
 
 **Bucket.** The first 4 bytes of SHA-256(UTF-8(`flag + ":" + key`)) read as a big-endian uint32, modulo 100. Project and environment are not part of the hash.
 
@@ -104,7 +106,7 @@ The Worker never calls `console.*` and never logs headers. Consumers set `observ
 
 - Hash: lowercase hex SHA-256 of the whole token string.
 - One Worker secret per token, named `SWITCH_TOKEN_<PROJECT>_<ENV>` in uppercase. Its value is the hash.
-- Lookup: validate the token format, hash it, and compare in constant time against every project and environment pair in the snapshot. A pair without a secret is unreachable.
+- Lookup: validate the token format, hash it, and compare in constant time against every project and environment pair in the snapshot. A secret is trimmed and lowercased first; a value that is not exactly 64 lowercase hex characters then counts as missing. A pair without a (valid) secret is unreachable. If the hash matches more than one pair the request is answered 401.
 
 ## CLI
 
@@ -114,15 +116,15 @@ The package bin `switch` (`dist/compiler/cli.js`, Node 24). Syntax is fixed:
 switch check <dir>
 switch compile <dir> --out <file> [--revision <sha>]
 switch token <project> <env>
-switch set <dir> --project <p> --env <e> --flag <f> [--on true|false] [--rollout <0-100>]
+switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout <0-100>]
 ```
 
-- `<dir>` holds the `<project>.yaml` flags files (non-`.yaml` files are ignored).
+- `<dir>` holds the `<project>.yaml` flags files (non-`.yaml` files are ignored, except `*.yml`, which is an error).
 - `check` validates every file and the cross-checks, and writes nothing.
-- `compile` writes the snapshot (plus a trailing newline) to `<file>`, creating parent directories. `--revision` takes a 40-hex commit or `local`.
+- `compile` writes the snapshot (plus a trailing newline) to `<file>`, creating parent directories. `--revision` takes a 40-hex commit or `local`; anything else is a usage error.
 - `token` prints the token, its hash and the secret name; it writes nothing.
-- `set` changes `on` and/or `rollout` of one flag in `<dir>/<project>.yaml`, keeping comments and formatting, and re-validates. At least one of `--on` and `--rollout` is required.
-- Exit codes: 0 ok, 1 validation or runtime error (invalid flags files, unknown flag or environment, nothing to set, value out of range), 2 usage error (unknown command or option, missing or malformed argument).
+- `set` changes `enabled` and/or `rollout` of one flag in `<dir>/<project>.yaml`, keeping comments and formatting, and re-validates. At least one of `--enabled` and `--rollout` is required. `--project`, `--env` and `--flag` must match the name rules above before any path is built; otherwise it is a usage error.
+- Exit codes: 0 ok, 1 validation or runtime error (invalid flags files, unknown flag or environment, nothing to set, value out of range), 2 usage error (unknown command or option, missing or malformed argument, invalid name or `--revision`).
 
 ## Client SDK
 
@@ -133,7 +135,7 @@ createSwitchClient<D extends Record<string, boolean>>(opts: {
   url?: string;               // default "https://switch.plu.nz"
   token?: string;             // absent: defaults only, never calls fetch
   defaults: D;
-  key?: string | (() => Promise<string>); // default: random UUID stored at "plunz_switch_key"
+  key?: string | (() => string | Promise<string>); // default: random UUID stored at "plunz_switch_key"
   storage?: Pick<Storage, "getItem" | "setItem"> | null; // default localStorage else memory
   pollMs?: number;            // default 30_000
   fetch?: typeof fetch;
@@ -143,12 +145,14 @@ createSwitchClient<D extends Record<string, boolean>>(opts: {
 
 Behaviour:
 
-- The cache lives at storage key `plunz_switch_cache` as `{etag, flags, revision}`.
-- Unknown flags and non-boolean values from the server are ignored; `get` falls back to `defaults`.
+- The cache lives at storage key `plunz_switch_cache` as `{fingerprint, etag, flags, revision}`. `flags` holds every boolean flag the server returned, not only those in `defaults`, so a flag added to `defaults` later is still resolved from the cache after a 304. `get` is the only place that filters by `defaults`: a flag not listed in `defaults` reads as `false`, and a flag the server did not send falls back to its default. Non-boolean values from the server are ignored.
+- `fingerprint` is the first 32 lowercase hex characters of SHA-256(`url` + `"\n"` + `token`), where `url` has its trailing slashes removed. Entries with a missing or different fingerprint are ignored, so two projects or environments sharing one origin and storage never read each other's cache. The storage key names do not change.
 - The SDK sends `If-None-Match` with the cached ETag.
-- It polls only while the page is visible, and refreshes on `visibilitychange` to visible and on `focus`, debounced to 5 seconds.
-- On errors it backs off exponentially up to 5 minutes.
-- A 401 stops polling and the SDK keeps using defaults.
+- The first load happens at creation even when the page is hidden. After that it polls only while the page is visible, and refreshes on `visibilitychange` to visible and on `focus`, debounced to 5 seconds.
+- On errors it backs off exponentially up to 5 minutes, with a random jitter of plus or minus 20% on each wait.
+- A 401 reverts to `defaults`, drops the cache entry (storage and memory) and subscribers are notified when a value changed. Polling continues: the next request waits the maximum backoff (5 minutes, with the same jitter), and focus or visibility events do not shorten that wait. Any non-401 outcome ends this state.
+- The rollout key is resolved before every request: a string is validated each time, a function is called each time (no memoization), and the default is the stored UUID. An error, or a value that is not 1 to 128 characters from `[\x21-\x7E]`, means no `X-Switch-Key` header for that request (the request is still sent).
+- Requests use `credentials: "omit"` and `referrerPolicy: "no-referrer"`. Response bodies of non-200 responses are cancelled.
 - It sends only three headers: `Authorization`, `X-Switch-Key`, `If-None-Match`. No telemetry.
 - An OpenFeature adapter is not part of the MVP.
 
