@@ -2,7 +2,22 @@
 
 Switch is the PLUNZ feature-flag engine: GitOps flags, evaluated on a Cloudflare Worker, read by a small SDK. This repository is the reusable engine only; it holds no flags and deploys nothing.
 
-Status: contract and scaffold. The SDK, Worker, and compiler are stubs.
+Status: 0.1.0. The compiler, `switch` CLI, Worker factory, and SDK are implemented.
+
+## Usage
+
+- **CLI** (`switch`): validate and compile a flags directory, mint tokens, edit flags.
+
+  ```bash
+  switch check <dir>
+  switch compile <dir> --out <file> [--revision <sha>]
+  switch token <project> <env>
+  switch set <dir> --project <p> --env <e> --flag <f> [--on true|false] [--rollout N]
+  ```
+
+- **Worker factory** (`@plunz/switch/worker`): `createSwitchWorker(snapshot)` validates a compiled snapshot and returns a Hono-based Worker (`fetch` handler) serving the HTTP API with token auth and ETag. `parseSnapshot` is exported too.
+- **SDK** (`@plunz/switch/client`): `createSwitchClient({ defaults, token, ... })` returns a client with `get`, `subscribe`, `ready`, `refresh`, and `close`. Local defaults are mandatory and used when offline or without a token.
+- **Schema**: `@plunz/switch/schema/flags.schema.json`.
 
 ## Install
 
