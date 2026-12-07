@@ -6,11 +6,14 @@ import {
   CORS_ALLOW_HEADERS,
   CORS_EXPOSE_HEADERS,
   CORS_MAX_AGE_SECONDS,
+  ENVIRONMENT_RE,
   ERROR_STATUS,
+  FLAG_RE,
   FLAGS_PATH,
   HEADER_KEY,
   HEALTH_PATH,
   KEY_RE,
+  PROJECT_RE,
   SNAPSHOT_SCHEMA_VERSION,
   TOKEN_RE,
   VARY,
@@ -87,15 +90,52 @@ function authenticate(snapshot: Snapshot, env: SwitchEnv, hash: string): Target 
   return found;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Throws unless `value` is a valid version 1 snapshot; returns it typed. */
+export function parseSnapshot(value: unknown): Snapshot {
+  const fail = (what: string): never => {
+    throw new Error(`invalid snapshot: ${what}`);
+  };
+  if (!isRecord(value)) return fail("not an object");
+  if (value["schemaVersion"] !== SNAPSHOT_SCHEMA_VERSION) {
+    return fail(`unsupported schemaVersion; expected ${SNAPSHOT_SCHEMA_VERSION}`);
+  }
+  if (typeof value["revision"] !== "string" || value["revision"] === "") return fail("revision");
+  const projects = value["projects"];
+  if (!isRecord(projects)) return fail("projects");
+  for (const [project, p] of Object.entries(projects)) {
+    if (!PROJECT_RE.test(project)) return fail(`project name "${project}"`);
+    if (!isRecord(p) || !isRecord(p["environments"])) return fail(`environments of "${project}"`);
+    for (const [environment, flags] of Object.entries(p["environments"])) {
+      if (!ENVIRONMENT_RE.test(environment)) return fail(`environment name "${environment}"`);
+      if (!isRecord(flags)) return fail(`flags of "${project}/${environment}"`);
+      for (const [name, state] of Object.entries(flags)) {
+        if (!FLAG_RE.test(name)) return fail(`flag name "${name}"`);
+        if (
+          !isRecord(state) ||
+          typeof state["on"] !== "boolean" ||
+          !Number.isInteger(state["rollout"]) ||
+          (state["rollout"] as number) < 0 ||
+          (state["rollout"] as number) > 100
+        ) {
+          return fail(`state of "${project}/${environment}/${name}"`);
+        }
+      }
+    }
+  }
+  return value as unknown as Snapshot;
+}
+
 /**
- * Builds the Switch Worker for a compiled snapshot. Tokens are verified against
+ * Builds the Switch Worker for a compiled snapshot (validated at runtime; throws on invalid input). Tokens are verified against
  * the `SWITCH_TOKEN_<PROJECT>_<ENV>` secrets (hash values) of the Worker env.
  * The Worker never logs and never reads anything but the three request headers.
  */
-export function createSwitchWorker(snapshot: Snapshot): SwitchWorker {
-  if ((snapshot as { schemaVersion?: unknown }).schemaVersion !== SNAPSHOT_SCHEMA_VERSION) {
-    throw new Error(`unsupported snapshot schemaVersion; expected ${SNAPSHOT_SCHEMA_VERSION}`);
-  }
+export function createSwitchWorker(input: unknown): SwitchWorker {
+  const snapshot = parseSnapshot(input);
 
   const app = new Hono<{ Bindings: SwitchEnv }>();
 

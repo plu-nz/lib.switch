@@ -299,6 +299,25 @@ describe("factory and logging", () => {
     expect(() => createSwitchWorker({ ...snapshot, schemaVersion: undefined as never })).toThrow();
   });
 
+  it("accepts a JSON-imported snapshot without a cast and rejects invalid shapes", () => {
+    const parsed: unknown = JSON.parse(JSON.stringify(snapshot));
+    expect(() => createSwitchWorker(parsed)).not.toThrow();
+    const bad: unknown[] = [
+      null,
+      [],
+      "x",
+      { ...snapshot, revision: 5 },
+      { ...snapshot, projects: [] },
+      { ...snapshot, projects: { Stock: snapshot.projects["stock"] } },
+      { ...snapshot, projects: { stock: {} } },
+      { ...snapshot, projects: { stock: { environments: { dev: { Bad: { on: true, rollout: 100 } } } } } },
+      { ...snapshot, projects: { stock: { environments: { dev: { a: { on: "x", rollout: 100 } } } } } },
+      { ...snapshot, projects: { stock: { environments: { dev: { a: { on: true, rollout: 101 } } } } } },
+      { ...snapshot, projects: { stock: { environments: { dev: { a: { on: true } } } } } },
+    ];
+    for (const value of bad) expect(() => createSwitchWorker(value)).toThrow(/invalid snapshot/);
+  });
+
   it("never calls console.*", async () => {
     const spies = (["log", "info", "warn", "error", "debug", "trace"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
     const { get, flags, stockProd } = await setup();

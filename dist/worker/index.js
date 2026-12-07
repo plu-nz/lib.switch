@@ -1869,6 +1869,9 @@ var Hono3 = class extends Hono {
 };
 
 // src/contract.ts
+var PROJECT_RE = /^[a-z][a-z0-9]{0,30}$/;
+var ENVIRONMENT_RE = /^[a-z][a-z0-9]{0,30}$/;
+var FLAG_RE = /^[a-z][a-z0-9_]{0,62}$/;
 var KEY_RE = /^[\x21-\x7E]{1,128}$/;
 var TOKEN_RE = /^swt_[A-Za-z0-9_-]{43}$/;
 var SNAPSHOT_SCHEMA_VERSION = 1;
@@ -1996,10 +1999,38 @@ function authenticate(snapshot, env, hash) {
   }
   return found;
 }
-function createSwitchWorker(snapshot) {
-  if (snapshot.schemaVersion !== SNAPSHOT_SCHEMA_VERSION) {
-    throw new Error(`unsupported snapshot schemaVersion; expected ${SNAPSHOT_SCHEMA_VERSION}`);
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function parseSnapshot(value) {
+  const fail = (what) => {
+    throw new Error(`invalid snapshot: ${what}`);
+  };
+  if (!isRecord(value)) return fail("not an object");
+  if (value["schemaVersion"] !== SNAPSHOT_SCHEMA_VERSION) {
+    return fail(`unsupported schemaVersion; expected ${SNAPSHOT_SCHEMA_VERSION}`);
   }
+  if (typeof value["revision"] !== "string" || value["revision"] === "") return fail("revision");
+  const projects = value["projects"];
+  if (!isRecord(projects)) return fail("projects");
+  for (const [project, p] of Object.entries(projects)) {
+    if (!PROJECT_RE.test(project)) return fail(`project name "${project}"`);
+    if (!isRecord(p) || !isRecord(p["environments"])) return fail(`environments of "${project}"`);
+    for (const [environment, flags] of Object.entries(p["environments"])) {
+      if (!ENVIRONMENT_RE.test(environment)) return fail(`environment name "${environment}"`);
+      if (!isRecord(flags)) return fail(`flags of "${project}/${environment}"`);
+      for (const [name, state] of Object.entries(flags)) {
+        if (!FLAG_RE.test(name)) return fail(`flag name "${name}"`);
+        if (!isRecord(state) || typeof state["on"] !== "boolean" || !Number.isInteger(state["rollout"]) || state["rollout"] < 0 || state["rollout"] > 100) {
+          return fail(`state of "${project}/${environment}/${name}"`);
+        }
+      }
+    }
+  }
+  return value;
+}
+function createSwitchWorker(input) {
+  const snapshot = parseSnapshot(input);
   const app = new Hono3();
   app.onError((_err, c) => errorResponse("internal", new URL(c.req.url).pathname));
   app.all("*", async (c) => {
@@ -2060,5 +2091,6 @@ function createSwitchWorker(snapshot) {
   };
 }
 export {
-  createSwitchWorker
+  createSwitchWorker,
+  parseSnapshot
 };

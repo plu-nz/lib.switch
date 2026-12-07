@@ -9,6 +9,15 @@ YAML-to-snapshot compiler and the `switch` CLI. The only place that may use Node
 - [run.ts](run.ts): CLI commands `check`, `compile`, `token`, `set` (injectable I/O for tests).
 - [cli.ts](cli.ts): bin entry point, bundled to `dist/compiler/cli.js`.
 
-Exit codes: 0 ok, 1 invalid input or failed check, 2 usage error.
+Syntax (also in [the contract](../../docs/contract.md#cli)):
+
+```
+switch check <dir>
+switch compile <dir> --out <file> [--revision <sha>]
+switch token <project> <env>
+switch set <dir> --project <p> --env <e> --flag <f> [--on true|false] [--rollout <0-100>]
+```
+
+Exit codes: 0 ok, 1 validation error, 2 usage error.
 
 Parent: [../README.md](../README.md)

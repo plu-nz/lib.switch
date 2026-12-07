@@ -46,7 +46,7 @@ Because a flag object holds both `description` and environment states, `descript
 {"schemaVersion":1,"revision":"<40-hex commit>","projects":{"stock":{"environments":{"dev":{"opening_csv":{"on":true,"rollout":100}},"prod":{"opening_csv":{"on":false,"rollout":100}}}}}}
 ```
 
-`revision` precedence: `--revision` flag, then `GITHUB_SHA`, then `git rev-parse HEAD`, then `"local"`. The Worker refuses any `schemaVersion` other than 1.
+`revision` precedence: `--revision` flag, then `GITHUB_SHA`, then `git rev-parse HEAD`, then `"local"`. `createSwitchWorker` accepts `unknown`, validates the snapshot shape at runtime (`schemaVersion` 1, names, states), and throws on invalid input, so a JSON import needs no cast.
 
 ## HTTP API
 
@@ -105,6 +105,24 @@ The Worker never calls `console.*` and never logs headers. Consumers set `observ
 - Hash: lowercase hex SHA-256 of the whole token string.
 - One Worker secret per token, named `SWITCH_TOKEN_<PROJECT>_<ENV>` in uppercase. Its value is the hash.
 - Lookup: validate the token format, hash it, and compare in constant time against every project and environment pair in the snapshot. A pair without a secret is unreachable.
+
+## CLI
+
+The package bin `switch` (`dist/compiler/cli.js`, Node 24). Syntax is fixed:
+
+```
+switch check <dir>
+switch compile <dir> --out <file> [--revision <sha>]
+switch token <project> <env>
+switch set <dir> --project <p> --env <e> --flag <f> [--on true|false] [--rollout <0-100>]
+```
+
+- `<dir>` holds the `<project>.yaml` flags files (non-`.yaml` files are ignored).
+- `check` validates every file and the cross-checks, and writes nothing.
+- `compile` writes the snapshot (plus a trailing newline) to `<file>`, creating parent directories. `--revision` takes a 40-hex commit or `local`.
+- `token` prints the token, its hash and the secret name; it writes nothing.
+- `set` changes `on` and/or `rollout` of one flag in `<dir>/<project>.yaml`, keeping comments and formatting, and re-validates. At least one of `--on` and `--rollout` is required.
+- Exit codes: 0 ok, 1 validation or runtime error (invalid flags files, unknown flag or environment, nothing to set, value out of range), 2 usage error (unknown command or option, missing or malformed argument).
 
 ## Client SDK
 
