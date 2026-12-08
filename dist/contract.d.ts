@@ -70,10 +70,9 @@ export interface SwitchWorker {
 export declare const DEFAULT_URL = "https://switch.plu.nz";
 export declare const DEFAULT_POLL_MS = 30000;
 export declare const DEFAULT_KEY_STORAGE_NAME = "plunz_switch_key";
+/** Prefix: the entry for a client is stored at `${CACHE_STORAGE_NAME}:${fingerprint}`. */
 export declare const CACHE_STORAGE_NAME = "plunz_switch_cache";
 export interface SwitchCache {
-    /** First 32 hex characters of SHA-256(url + "\n" + token); entries with another value are ignored. */
-    fingerprint: string;
     etag: string;
     flags: Record<string, boolean>;
     revision: string;

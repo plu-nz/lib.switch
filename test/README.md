@@ -8,5 +8,6 @@ Vitest suites, run with `pnpm test`.
 - [worker.test.ts](worker.test.ts): HTTP API through `app.request`-style calls: auth, isolation, ETag and 304, keys, rollout distribution, CORS, routing, logging.
 - [fixtures/](fixtures/README.md): YAML inputs and the hand-written golden snapshot.
 - [client.test.ts](client.test.ts): SDK behaviour with a fake fetch, fake timers, and stubbed document and window events.
+- [sha256.test.ts](sha256.test.ts): known vectors for the SDK's internal SHA-256.
 
 Parent: [../README.md](../README.md)

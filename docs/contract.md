@@ -26,7 +26,7 @@ flags:
     prod: { enabled: false }   # rollout defaults to 100
 ```
 
-The structure is validated by [../schema/flags.schema.json](../schema/flags.schema.json) (JSON Schema draft 2020-12, `$id` `https://github.com/plu-nz/lib.switch/schema/flags.schema.json`): an object with no extra properties and required `project`, `environments` (non-empty, unique), and `flags` (at most 200, names match the flag pattern). Each flag requires `description` (string, 1 to 300 characters) and holds one state per environment. A state has a required boolean `enabled` and an integer `rollout` from 0 to 100 (default 100), and no other keys. (An earlier draft named the field `on`; it is `enabled` everywhere: YAML, snapshot, and `switch set --enabled`.)
+The structure is validated by [../schema/flags.schema.json](../schema/flags.schema.json) (JSON Schema draft 2020-12, `$id` `https://github.com/plu-nz/lib.switch/schema/flags.schema.json`): an object with no extra properties and required `project`, `environments` (non-empty, unique), and `flags` (at most 200, names match the flag pattern). Each flag requires `description` (string, 1 to 300 characters) and holds one state per environment. A state has a required boolean `enabled` and an integer `rollout` from 0 to 100 (default 100), and no other keys.
 
 Because a flag object holds both `description` and environment states, `description` cannot be an environment name. The schema enforces this with `not: {const: "description"}` on `environments` items and a negative lookahead in the flag-level environment pattern.
 
@@ -123,7 +123,7 @@ switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--ro
 - `check` validates every file and the cross-checks, and writes nothing.
 - `compile` writes the snapshot (plus a trailing newline) to `<file>`, creating parent directories. `--revision` takes a 40-hex commit or `local`; anything else is a usage error.
 - `token` prints the token, its hash and the secret name; it writes nothing.
-- `set` changes `enabled` and/or `rollout` of one flag in `<dir>/<project>.yaml`, keeping comments and formatting, and re-validates. At least one of `--enabled` and `--rollout` is required. `--project`, `--env` and `--flag` must match the name rules above before any path is built; otherwise it is a usage error.
+- `set` changes `enabled` and/or `rollout` of one flag in `<dir>/<project>.yaml`, keeping comments and formatting, and re-validates. At least one of `--enabled` and `--rollout` is required. `--project`, `--env` and `--flag` must match the name rules above (and `--env` may not be `description`) before any path is built; otherwise it is a usage error.
 - Exit codes: 0 ok, 1 validation or runtime error (invalid flags files, unknown flag or environment, nothing to set, value out of range), 2 usage error (unknown command or option, missing or malformed argument, invalid name or `--revision`).
 
 ## Client SDK
@@ -145,13 +145,13 @@ createSwitchClient<D extends Record<string, boolean>>(opts: {
 
 Behaviour:
 
-- The cache lives at storage key `plunz_switch_cache` as `{fingerprint, etag, flags, revision}`. `flags` holds every boolean flag the server returned, not only those in `defaults`, so a flag added to `defaults` later is still resolved from the cache after a 304. `get` is the only place that filters by `defaults`: a flag not listed in `defaults` reads as `false`, and a flag the server did not send falls back to its default. Non-boolean values from the server are ignored.
-- `fingerprint` is the first 32 lowercase hex characters of SHA-256(`url` + `"\n"` + `token`), where `url` has its trailing slashes removed. Entries with a missing or different fingerprint are ignored, so two projects or environments sharing one origin and storage never read each other's cache. The storage key names do not change.
+- The cache entry lives at storage key `plunz_switch_cache:<fingerprint>` as `{etag, flags, revision}`. `<fingerprint>` is the first 32 lowercase hex characters of SHA-256(`url` + `"\n"` + `token`), where `url` has its trailing slashes removed. Clients with a different url or token (two projects or environments sharing one origin and storage) therefore use different entries and never read or overwrite each other's cache; a 401 clears only its own entry. The fingerprint is not repeated inside the entry.
+- `flags` holds every boolean flag the server returned, not only those in `defaults`, so a flag added to `defaults` later is still resolved from the cache after a 304. `get` is the only place that filters by `defaults`: a flag not listed in `defaults` reads as `false`, and a flag the server did not send falls back to its default. Non-boolean values from the server are ignored.
 - The SDK sends `If-None-Match` with the cached ETag.
 - The first load happens at creation even when the page is hidden. After that it polls only while the page is visible, and refreshes on `visibilitychange` to visible and on `focus`, debounced to 5 seconds.
 - On errors it backs off exponentially up to 5 minutes, with a random jitter of plus or minus 20% on each wait.
-- A 401 reverts to `defaults`, drops the cache entry (storage and memory) and subscribers are notified when a value changed. Polling continues: the next request waits the maximum backoff (5 minutes, with the same jitter), and focus or visibility events do not shorten that wait. Any non-401 outcome ends this state.
-- The rollout key is resolved before every request: a string is validated each time, a function is called each time (no memoization), and the default is the stored UUID. An error, or a value that is not 1 to 128 characters from `[\x21-\x7E]`, means no `X-Switch-Key` header for that request (the request is still sent).
+- A 401 reverts to `defaults`, drops the cache entry (storage and memory) and subscribers are notified when a value changed. Polling continues: the next request waits the maximum backoff (5 minutes, with the same jitter), and focus or visibility events neither shorten nor restart that wait. Any non-401 outcome ends this state.
+- The rollout key is resolved before every request: a string is validated each time, a function is called each time (no memoization), and the default is the stored UUID (a stored value that is not a valid key is replaced by a new UUID). An error, a function that does not settle within 5 seconds, or a value that is not 1 to 128 characters from `[\x21-\x7E]`, means no `X-Switch-Key` header for that request (the request is still sent).
 - Requests use `credentials: "omit"` and `referrerPolicy: "no-referrer"`. Response bodies of non-200 responses are cancelled.
 - It sends only three headers: `Authorization`, `X-Switch-Key`, `If-None-Match`. No telemetry.
 - An OpenFeature adapter is not part of the MVP.

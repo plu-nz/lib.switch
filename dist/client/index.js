@@ -8,40 +8,7 @@ var DEFAULT_POLL_MS = 3e4;
 var DEFAULT_KEY_STORAGE_NAME = "plunz_switch_key";
 var CACHE_STORAGE_NAME = "plunz_switch_cache";
 
-// src/client/index.ts
-var DEBOUNCE_MS = 5e3;
-var MAX_BACKOFF_MS = 3e5;
-function memoryStore() {
-  const data = /* @__PURE__ */ new Map();
-  return {
-    getItem: (k) => data.get(k) ?? null,
-    setItem: (k, v) => void data.set(k, v)
-  };
-}
-function defaultStore() {
-  try {
-    const ls = globalThis.localStorage;
-    if (ls && typeof ls.getItem === "function" && typeof ls.setItem === "function") {
-      ls.getItem(CACHE_STORAGE_NAME);
-      return ls;
-    }
-  } catch {
-  }
-  return memoryStore();
-}
-function read(store, name) {
-  try {
-    return store.getItem(name);
-  } catch {
-    return null;
-  }
-}
-function write(store, name, value) {
-  try {
-    store.setItem(name, value);
-  } catch {
-  }
-}
+// src/client/sha256.ts
 var SHA256_K = new Uint32Array([
   1116352408,
   1899447441,
@@ -155,6 +122,42 @@ function sha256HexSync(text) {
   }
   return [...h].map((x) => x.toString(16).padStart(8, "0")).join("");
 }
+
+// src/client/index.ts
+var DEBOUNCE_MS = 5e3;
+var MAX_BACKOFF_MS = 3e5;
+var KEY_TIMEOUT_MS = 5e3;
+function memoryStore() {
+  const data = /* @__PURE__ */ new Map();
+  return {
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => void data.set(k, v)
+  };
+}
+function defaultStore() {
+  try {
+    const ls = globalThis.localStorage;
+    if (ls && typeof ls.getItem === "function" && typeof ls.setItem === "function") {
+      ls.getItem(CACHE_STORAGE_NAME);
+      return ls;
+    }
+  } catch {
+  }
+  return memoryStore();
+}
+function read(store, name) {
+  try {
+    return store.getItem(name);
+  } catch {
+    return null;
+  }
+}
+function write(store, name, value) {
+  try {
+    store.setItem(name, value);
+  } catch {
+  }
+}
 function booleans(raw) {
   const out = {};
   if (raw && typeof raw === "object") {
@@ -183,6 +186,7 @@ function createSwitchClient(options) {
   const listeners = /* @__PURE__ */ new Set();
   const fingerprint = token ? sha256HexSync(`${baseUrl}
 ${token}`).slice(0, 32) : "";
+  const cacheName = `${CACHE_STORAGE_NAME}:${fingerprint}`;
   function resolved(flags, k) {
     return Object.hasOwn(flags, k) ? flags[k] : defaults[k];
   }
@@ -198,11 +202,11 @@ ${token}`).slice(0, 32) : "";
     }
   }
   if (token) {
-    const raw = read(store, CACHE_STORAGE_NAME);
+    const raw = read(store, cacheName);
     if (raw) {
       try {
         const cache = JSON.parse(raw);
-        if (cache && typeof cache === "object" && cache.fingerprint === fingerprint && typeof cache.etag === "string") {
+        if (cache && typeof cache === "object" && typeof cache.etag === "string") {
           overlay = booleans(cache.flags);
           etag = cache.etag;
           revision = typeof cache.revision === "string" ? cache.revision : "";
@@ -216,13 +220,19 @@ ${token}`).slice(0, 32) : "";
     const k = options.key;
     if (typeof k === "string") return valid(k);
     if (typeof k === "function") {
+      let timeout;
       try {
-        return valid(await k());
+        const limit = new Promise((resolve) => {
+          timeout = setTimeout(() => resolve(void 0), KEY_TIMEOUT_MS);
+        });
+        return valid(await Promise.race([Promise.resolve().then(k), limit]));
       } catch {
         return void 0;
+      } finally {
+        clearTimeout(timeout);
       }
     }
-    let id = read(store, DEFAULT_KEY_STORAGE_NAME);
+    let id = valid(read(store, DEFAULT_KEY_STORAGE_NAME));
     if (!id) {
       id = globalThis.crypto.randomUUID();
       write(store, DEFAULT_KEY_STORAGE_NAME, id);
@@ -284,7 +294,7 @@ ${token}`).slice(0, 32) : "";
       overlay = {};
       etag = "";
       revision = "";
-      write(store, CACHE_STORAGE_NAME, "");
+      write(store, cacheName, "");
       if (changed) notify();
       return;
     }
@@ -302,7 +312,7 @@ ${token}`).slice(0, 32) : "";
       overlay = flags;
       etag = newEtag;
       revision = newRevision;
-      write(store, CACHE_STORAGE_NAME, JSON.stringify({ fingerprint, etag, flags, revision }));
+      write(store, cacheName, JSON.stringify({ etag, flags, revision }));
       failures = 0;
       if (changed) notify();
     } catch {
@@ -323,7 +333,10 @@ ${token}`).slice(0, 32) : "";
   }
   function onWake() {
     if (closed || !token || !visible()) return;
-    if (unauthorized) return schedule();
+    if (unauthorized) {
+      if (timer === void 0) schedule();
+      return;
+    }
     if (Date.now() - lastRequestAt >= DEBOUNCE_MS) void run();
     else schedule();
   }

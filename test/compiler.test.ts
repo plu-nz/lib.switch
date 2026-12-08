@@ -331,6 +331,7 @@ describe("cli", () => {
       swap("--project", "Stock"),
       swap("--project", "stock/../stock"),
       swap("--env", "Prod"),
+      swap("--env", "description"),
       swap("--env", "../prod"),
       swap("--flag", "Opening-CSV"),
       swap("--flag", "../x"),

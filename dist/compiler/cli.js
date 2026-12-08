@@ -15192,7 +15192,7 @@ secret: ${t.secretName}
         const envName = need(parsed, "env");
         const flagName = need(parsed, "flag");
         if (!PROJECT_RE.test(project)) throw new UsageError(`invalid project "${project}"`);
-        if (!ENVIRONMENT_RE.test(envName)) throw new UsageError(`invalid environment "${envName}"`);
+        if (!ENVIRONMENT_RE.test(envName) || envName === "description") throw new UsageError(`invalid environment "${envName}"`);
         if (!FLAG_RE.test(flagName)) throw new UsageError(`invalid flag "${flagName}"`);
         const enabledText = parsed.options.get("enabled");
         const rolloutText = parsed.options.get("rollout");
