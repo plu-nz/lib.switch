@@ -50,7 +50,7 @@
     "build": "node scripts/build.mjs"
   },
   "devDependencies": {
-    "@plunz/storybook": "github:plu-nz/lib.storybook#577a0d1f23abc40eb838082e818f54d9c51d6519",
+    "@plunz/storybook": "github:plu-nz/lib.storybook#bf6eb16b3af1e5e03818e8f923c5426ba2fc4d82",
     "@solidjs/vite-plugin": "3.0.1",
     "@solidjs/web": "2.0.3",
     "@types/node": "24.19.4",
