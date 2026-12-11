@@ -4,7 +4,9 @@ All notable changes are recorded here. Versions follow the policy in [docs/contr
 
 ## Unreleased
 
-## 0.2.0-rc.1 - 2026-12-11
+## 0.2.0 - 2026-12-11
+
+First release of the self-hosted kit; identical to 0.2.0-rc.1 apart from the version.
 ### Added
 - `createSwitchApp(snapshot, { secret })` (`@plunz/switch/server`): the runtime-neutral Hono app behind the HTTP API (Fetch API and WebCrypto only).
 - `@plunz/switch/cloudflare`: the Cloudflare adapter `createSwitchWorker`, with responses identical to 0.1.0.
