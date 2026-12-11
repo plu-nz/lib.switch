@@ -304,6 +304,21 @@ describe(`conformance: ${adapter.name}`, () => {
         }
       }
     });
+    it("never reads or sets cookies on /v1/ and /healthz", async () => {
+      const { get, stockProd } = await setup();
+      const cookie = "switch_session=AAAA; switch_oauth=BBBB";
+      for (const path of ["/v1/flags", "/healthz", "/v1/flags?x=1"]) {
+        const plain = await get(path, { headers: { Authorization: `Bearer ${stockProd.token}` } });
+        const withCookie = await get(path, { headers: { Authorization: `Bearer ${stockProd.token}`, Cookie: cookie } });
+        expect(withCookie.status, path).toBe(plain.status);
+        expect(await withCookie.text(), path).toBe(await plain.text());
+        for (const res of [plain, withCookie]) {
+          expect(res.headers.get("Set-Cookie"), path).toBeNull();
+          expect(res.headers.getSetCookie(), path).toEqual([]);
+        }
+        expect(withCookie.headers.get("ETag"), path).toBe(plain.headers.get("ETag"));
+      }
+    });
     it("GET /healthz needs no token and is no-store", async () => {
       const { get } = await setup();
       const res = await get("/healthz");

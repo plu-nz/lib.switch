@@ -2,6 +2,7 @@
 
 - [contract.ts](contract.ts): types, constants, regexes, and SDK, adapter, and configuration types shared by every part. Mirrors [../docs/contract.md](../docs/contract.md).
 - [rollout.ts](rollout.ts): `bucket`, `isEnabled`, `evaluate`, `serializeBody`, `etagFor`, `ifNoneMatchMatches`, and `sha256Hex`, using WebCrypto only (Workers, browsers, Node 24).
+- [flags/](flags/README.md): flags parsing, validation, and comment-preserving edits shared by the CLI and the panel.
 - [client/](client/README.md): SDK.
 - [server/](server/README.md): runtime-neutral Hono app.
 - [runtimes/](runtimes/README.md): runtime adapters (Cloudflare Worker).

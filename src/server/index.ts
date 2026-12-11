@@ -9,6 +9,7 @@ import {
   HEADER_KEY,
   HEALTH_PATH,
   KEY_RE,
+  PANEL_PREFIX,
   PROJECT_RE,
   REVISION_RE,
   SNAPSHOT_SCHEMA_VERSION,
@@ -20,20 +21,14 @@ import {
   type SwitchEnv,
 } from "../contract.js";
 import { etagFor, evaluate, ifNoneMatchMatches, serializeBody, sha256Hex } from "../rollout.js";
-import { baseHeaders, errorResponse, safePath, withCors } from "./http.js";
+import { baseHeaders, errorResponse, safePath, timingSafeEqual, withCors } from "./http.js";
+import { createPanel, type PanelOptions } from "./panel/index.js";
 
 export type { Snapshot, SwitchEnv } from "../contract.js";
+export type { PanelAsset, PanelAssets, PanelOptions } from "./panel/index.js";
 
 const BEARER_RE = /^Bearer ([^\s]+)$/i;
 const CHALLENGE = { "WWW-Authenticate": "Bearer realm=\"switch\"" };
-
-/** Constant-time comparison of two strings; no early exit on the first differing character. */
-function timingSafeEqual(a: string, b: string): boolean {
-  const length = Math.max(a.length, b.length);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < length; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
-  return diff === 0;
-}
 
 interface Target {
   project: string;
@@ -122,6 +117,13 @@ export interface SwitchAppOptions {
    * runtimes whose secrets are per request (Cloudflare bindings); other runtimes ignore it.
    */
   secret(name: string, c: Context): string | undefined;
+  /**
+   * Turns the panel on: the single-page app at `/`, sign-in under `/panel/auth/`, and the panel
+   * API under `/panel/api/`. The panel also reads `SWITCH_GITHUB_CLIENT_ID`,
+   * `SWITCH_GITHUB_CLIENT_SECRET` and `SWITCH_SESSION_KEY` through `secret`. Without it the app
+   * behaves exactly as before and every path outside `/v1/flags` and `/healthz` is a 404.
+   */
+  panel?: PanelOptions;
 }
 /**
  * Builds the runtime-neutral Switch app for a compiled snapshot (validated at runtime; throws on
@@ -132,6 +134,7 @@ export interface SwitchAppOptions {
 export function createSwitchApp(input: unknown, options: SwitchAppOptions): Hono<{ Bindings: SwitchEnv }> {
   const snapshot = parseSnapshot(input);
   const app = new Hono<{ Bindings: SwitchEnv }>();
+  const panel = options.panel ? createPanel(snapshot, options.panel) : undefined;
   app.onError((_err, c) => errorResponse("internal", safePath(c.req.raw)));
 
   app.all("*", async (c) => {
@@ -140,6 +143,9 @@ export function createSwitchApp(input: unknown, options: SwitchAppOptions): Hono
     const method = request.method;
     const readOnly = method === "GET" || method === "HEAD";
 
+    if (panel && (path === "/" || path.startsWith(PANEL_PREFIX))) {
+      return panel.handle(request, (name) => options.secret(name, c));
+    }
     if (path === HEALTH_PATH) {
       if (!readOnly) return errorResponse("method_not_allowed", path, { Allow: "GET, HEAD" });
       return new Response(JSON.stringify({ ok: true, revision: snapshot.revision }), {

@@ -14,6 +14,11 @@ Vitest suites, run with `pnpm test`.
 - [workflows.test.ts](workflows.test.ts): policy for the reusable workflows and the caller workflows `switch init` emits.
 - [instance-e2e.test.ts](instance-e2e.test.ts): `init` into a temp directory, then `check`, `compile`, and a typecheck against the built package.
 - [package.test.ts](package.test.ts): package exports and agreement between the config schema and the contract.
+- [flags-edit.test.ts](flags-edit.test.ts): create, describe, delete, and project-file edits; the standalone validator's freshness and parity with runtime Ajv.
+- [instance-compile.test.ts](instance-compile.test.ts): `switch compile` writing `.switch/instance.json`.
+- [panel.test.ts](panel.test.ts): the panel against a mocked GitHub: sign-in, session and refresh, request protection, state, changes and routing, deploys, assets.
+- [github-mock.ts](github-mock.ts): the in-memory GitHub REST and OAuth used by the panel tests.
+- [bundle.test.ts](bundle.test.ts): the built Worker bundles contain no `eval` or `new Function` and run the panel.
 - [fixtures/](fixtures/README.md): YAML inputs and the hand-written golden snapshot.
 - [client.test.ts](client.test.ts): SDK behaviour with a fake fetch, fake timers, and stubbed document and window events.
 - [sha256.test.ts](sha256.test.ts): known vectors for the SDK's internal SHA-256.
