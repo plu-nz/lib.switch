@@ -105,7 +105,7 @@ No token. Returns `{"ok":true,"revision":"<sha>"}` with `Cache-Control: no-store
 
 ### Logging
 
-The server and the adapters never call `console.*` and never logs headers. Consumers set `observability.enabled: false` and `workers_dev: false` in their wrangler configuration.
+The server and the adapters never call `console.*` and never log headers. Consumers set `observability.enabled: false` and `workers_dev: false` in their wrangler configuration.
 
 ## Tokens
 
@@ -115,15 +115,49 @@ The server and the adapters never call `console.*` and never logs headers. Consu
 - One Worker secret per token, named `SWITCH_TOKEN_<PROJECT>_<ENV>` in uppercase. Its value is the hash.
 - Lookup: validate the token format, hash it, and compare in constant time against every project and environment pair in the snapshot. A secret is trimmed and lowercased first; a value that is not exactly 64 lowercase hex characters then counts as missing. A pair without a (valid) secret is unreachable. If the hash matches more than one pair the request is answered 401.
 
+## Instance configuration
+
+`switch.config.yaml` describes one Switch instance. It is optional: `switch compile` and the server never read it; `switch check` validates it. The structure is validated by [../schema/config.schema.json](../schema/config.schema.json) (JSON Schema draft 2020-12, `$id` `https://github.com/plu-nz/lib.switch/schema/config.schema.json`, exported as `@plunz/switch/schema/config.schema.json`). The same YAML rules as flags files apply: no duplicate keys, no anchors or aliases.
+
+```yaml
+version: 1
+repository: plu-nz/ops.switch        # owner/name of the instance repository
+address: https://switch.plu.nz       # public origin: flag API and, from 0.3, the panel
+# panel_address: https://panel.switch.plu.nz   # optional; accepted, unused until 0.3
+runtime: cloudflare                  # the only accepted value in 0.2
+cloudflare:
+  worker_name: switch
+  account_id_var: CLOUDFLARE_ACCOUNT_ID   # name of the GitHub variable that holds the account ID
+environments:
+  dev:  { change: direct,       emergency_off: false }
+  prod: { change: pull_request, emergency_off: true }
+```
+
+| Field | Rule |
+| --- | --- |
+| `version` | `1` |
+| `repository` | `^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$` |
+| `address`, `panel_address` | an `https://` origin: host and optional port, no path, query, or trailing slash |
+| `runtime` | `cloudflare`; `cloudflare` (the settings object) is then required |
+| `cloudflare.worker_name` | `^[a-z0-9][a-z0-9-]{0,62}$` |
+| `cloudflare.account_id_var` | `^[A-Za-z_][A-Za-z0-9_]{0,99}$` |
+| `environments` | at least one; names follow the environment rule (`description` is reserved); each needs `change` (`direct` or `pull_request`) and `emergency_off` (boolean) |
+
+`change` and `emergency_off` are validated in 0.2 and enforced by the panel in 0.3. `switch check` cross-checks the config against the flags files: every environment used by any flags file must be listed in `environments`, and every listed environment must be used by at least one flags file. Both errors are prefixed `switch.config.yaml:`. No other fields are accepted. The patterns above are `REPOSITORY_RE`, `WORKER_NAME_RE`, and `VARIABLE_NAME_RE` in [../src/contract.ts](../src/contract.ts); a test keeps them equal to the schema.
+
 ## CLI
 
 The package bin `switch` (`dist/compiler/cli.js`, Node 24). Syntax is fixed:
 
 ```
-switch check <dir>
+switch check <dir> [--config <file>]
 switch compile <dir> --out <file> [--revision <sha>]
 switch token <project> <env>
 switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout <0-100>]
+switch config get <key> [--config <file>]
+switch init <dir> [--repository <owner/name>] [--address <https-origin>] [--worker-name <name>]
+            [--project <name>] [--environments <a,b>] [--owner <@user>] [--account-id-var <NAME>]
+switch provision [<dir>] [--account-id <id>] [--rotate <project/env>[,...]] [--github | --no-github]
 ```
 
 - `<dir>` holds the `<project>.yaml` flags files (non-`.yaml` files are ignored, except `*.yml`, which is an error).
@@ -131,6 +165,9 @@ switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--ro
 - `compile` writes the snapshot (plus a trailing newline) to `<file>`, creating parent directories. `--revision` takes a 40-hex commit or `local`; anything else is a usage error.
 - `token` prints the token, its hash and the secret name; it writes nothing.
 - `set` changes `enabled` and/or `rollout` of one flag in `<dir>/<project>.yaml`, keeping comments and formatting, and re-validates. At least one of `--enabled` and `--rollout` is required. `--project`, `--env` and `--flag` must match the name rules above (and `--env` may not be `description`) before any path is built; otherwise it is a usage error.
+- `config get <key>` prints one value of `switch.config.yaml` (default `./switch.config.yaml`, or `--config`) and a newline, after validating the file. Keys: `repository`, `address`, `panel_address`, `runtime`, `worker_name`, `account_id_var`, and `environments` (one name per line). An unset key (`panel_address`) or an invalid file is exit 1; an unknown key is a usage error. The reusable workflows read the config through it.
+- `init <dir>` scaffolds an instance for the Cloudflare runtime and refuses, writing nothing, when any target file exists. It writes `switch.config.yaml`, `flags/<project>.yaml`, `src/index.ts`, `wrangler.jsonc` (custom domain from the address host, `workers_dev` and `preview_urls` off, observability off), `package.json` (pins `@plunz/switch` to the release tarball `https://github.com/plu-nz/lib.switch/releases/download/v<version>/plunz-switch-<version>.tgz`, where `<version>` is the CLI's own), `pnpm-workspace.yaml`, `tsconfig.json`, `.gitignore`, `.github/CODEOWNERS`, three caller workflows (`ci.yml`, `deploy.yml`, `toggle.yml`, calling the reusable workflows pinned at `@v<version>`), `README.md`, and `AGENTS.md`. Every answer is a flag; a missing one is prompted for when a terminal is present, and otherwise defaults (`--worker-name switch`, `--project example`, `--environments dev,prod`, `--account-id-var CLOUDFLARE_ACCOUNT_ID`, `--owner @<repository owner>`) apply. `--repository` and `--address` have no default. In the generated config `prod` is `pull_request` with `emergency_off: true`; every other environment is `direct` with `emergency_off: false`. The templates are bundled in the CLI. It writes no lockfile: run `pnpm install` and commit it.
+- `provision [<dir>]` (default `.`) creates the Cloudflare side for the instance in `<dir>` through the Cloudflare API. `CLOUDFLARE_API_TOKEN` (for this run only; never an argument, never written) and the account ID (`--account-id` or `CLOUDFLARE_ACCOUNT_ID`) are required. It checks that a zone of the address host (the host or a parent domain) is in the account, then sets one Worker secret `SWITCH_TOKEN_<PROJECT>_<ENV>` (value: the token hash) for each project and environment of the flags files that has none, and prints the raw tokens once. It is idempotent: existing secrets are skipped, so a second run changes nothing and prints no token. `--rotate stock/prod` (comma separated for several) replaces those secrets and prints the new tokens; an unknown pair is a usage error. If the Worker does not exist yet it sets nothing, prints that the first push to `main` deploys it, and exits 1; run it again after that deploy. For GitHub it needs the repository secret `CLOUDFLARE_API_TOKEN` and the repository variable named by `cloudflare.account_id_var`: with `--github` it sets them with `gh` (the secret through stdin; the secret then holds the token of this run), with `--no-github` it prints the `gh` commands, and with neither it asks when `gh` is authenticated and a terminal exists, and prints the commands otherwise. The provisioning token needs Account Workers Scripts Edit and Zone Read; the deploy token is never minted by Switch (see [adopting.md](adopting.md)).
 - Exit codes: 0 ok, 1 validation or runtime error (invalid flags files, unknown flag or environment, nothing to set, value out of range), 2 usage error (unknown command or option, missing or malformed argument, invalid name or `--revision`).
 
 ## Client SDK
@@ -163,6 +200,11 @@ Behaviour:
 - It sends only three headers: `Authorization`, `X-Switch-Key`, `If-None-Match`. No telemetry.
 - An OpenFeature adapter is not part of the MVP.
 
+## Reusable workflows
+`.github/workflows/instance-check.yml`, `instance-deploy.yml`, and `instance-toggle.yml` run only on `workflow_call`. Instances call them as `plu-nz/lib.switch/.github/workflows/<file>@vX.Y.Z` with the tag that matches their `@plunz/switch` tarball; `switch init` writes the callers. They install the instance's own dependencies (`pnpm install --frozen-lockfile`) and use the instance's own `switch` and `wrangler`. Rules: actions pinned by commit SHA, minimal `permissions`, untrusted values (`inputs`, event data, the actor) reach scripts only through `env:`, and no `environment:`. A test enforces them for these files and for the callers `switch init` emits.
+- `instance-check`: `switch config get repository` (the config must exist), `switch check flags`, `switch compile`, `tsc --noEmit`, `vitest run --passWithNoTests`. No secrets.
+- `instance-deploy`: input `ref` (default: the caller's commit); required secret `CLOUDFLARE_API_TOKEN`, passed explicitly by the caller (`secrets: inherit` is not used). Address, Worker name, and the account-ID variable name come from `switch.config.yaml`; the account ID is the repository variable of that name. It compiles with the deployed SHA as `revision`, runs `wrangler deploy --name <worker_name>`, then polls `<address>/healthz` for 120 s and writes the propagation to the job summary (the job fails when the revision is not live). The workflow has its own concurrency group `switch-deploy`; a caller must not set the same group.
+- `instance-toggle`: inputs `project`, `environment`, `flag`, `enabled` (`unchanged`, `true`, or `false`), `rollout`; output `sha`. It runs only on `main`, rejects an environment not listed in the config, edits with `switch set`, checks, and commits and pushes to `main` as the dispatching user (the calling job needs `contents: write`). It does not deploy: a push with `GITHUB_TOKEN` triggers no workflow and a nested relative call cannot reach this repository, so the caller runs `instance-deploy` next with `ref` set to `sha`, as the generated `toggle.yml` does.
 ## Packaging and versioning
 
 - One package, `@plunz/switch`, with subpath exports `./client`, `./server`, `./cloudflare`, `./worker` (deprecated alias of `./cloudflare`), `./schema/flags.schema.json`, `./schema/config.schema.json`, and the bin `switch`.

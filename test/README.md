@@ -9,6 +9,10 @@ Vitest suites, run with `pnpm test`.
 - [cloudflare.test.ts](cloudflare.test.ts): runs the conformance suite on the Cloudflare adapter.
 - [server.test.ts](server.test.ts): `createSwitchApp` and its `secret` option.
 - [config.test.ts](config.test.ts): `switch.config.yaml` validation and `switch check` with a config.
+- [init.test.ts](init.test.ts): `switch init` output, pins, validation, prompts, refusal to overwrite.
+- [provision.test.ts](provision.test.ts): `switch provision` against a mocked Cloudflare API: secrets, idempotency, rotate, errors, `gh`.
+- [workflows.test.ts](workflows.test.ts): policy for the reusable workflows and the caller workflows `switch init` emits.
+- [instance-e2e.test.ts](instance-e2e.test.ts): `init` into a temp directory, then `check`, `compile`, and a typecheck against the built package.
 - [package.test.ts](package.test.ts): package exports and agreement between the config schema and the contract.
 - [fixtures/](fixtures/README.md): YAML inputs and the hand-written golden snapshot.
 - [client.test.ts](client.test.ts): SDK behaviour with a fake fetch, fake timers, and stubbed document and window events.

@@ -10,6 +10,7 @@ Switch is the PLUNZ feature-flag engine. This repository holds the reusable engi
 - `src/server/`: runtime-neutral Hono app `createSwitchApp` (`@plunz/switch/server`). Fetch API and WebCrypto only. No `console.*`, never logs headers.
 - `src/runtimes/cloudflare/`: Worker adapter `createSwitchWorker` (`@plunz/switch/cloudflare`; `./worker` is a deprecated alias).
 - `src/compiler/`: YAML to snapshot, token generation, CLI (`switch`). The only place that may use Node APIs.
+- `.github/workflows/instance-*.yml`: reusable workflows for instances (`workflow_call`), pinned by tag by callers. Same rules as any workflow: actions pinned by SHA, minimal `permissions`, untrusted values only through `env:`.
 - `schema/flags.schema.json`, `schema/config.schema.json`: YAML structure schemas (flags files, `switch.config.yaml`).
 - `dist/`: generated bundles and declarations, committed.
 - `test/`: Vitest suites and shared vectors.
