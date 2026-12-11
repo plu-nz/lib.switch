@@ -44,17 +44,24 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "check": "tsc --noEmit && node scripts/check-dist.mjs",
+    "check": "tsc --noEmit && tsc -p src/panel-ui/tsconfig.json --noEmit && node scripts/check-dist.mjs",
     "verify": "pnpm check && pnpm test",
     "test": "vitest run",
     "build": "node scripts/build.mjs"
   },
   "devDependencies": {
+    "@plunz/storybook": "github:plu-nz/lib.storybook#577a0d1f23abc40eb838082e818f54d9c51d6519",
+    "@solidjs/vite-plugin": "3.0.1",
+    "@solidjs/web": "2.0.3",
     "@types/node": "24.19.4",
     "ajv": "8.20.0",
     "esbuild": "0.28.2",
+    "happy-dom": "21.0.4",
     "hono": "4.13.23",
+    "playwright": "1.66.0",
+    "solid-js": "2.0.3",
     "typescript": "7.0.2",
+    "vite": "8.3.8",
     "vitest": "5.1.2",
     "yaml": "2.9.1"
   }
