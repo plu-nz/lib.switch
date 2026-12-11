@@ -9,7 +9,12 @@ All notable changes are recorded here. Versions follow the policy in [docs/contr
 - Comment-preserving create, describe, and delete of flags and creation of a project file (`src/flags/`), validated with a generated standalone Ajv validator so the Worker needs no `eval` or `new Function`.
 - `switch compile` writes `.switch/instance.json` next to `--out` from `switch.config.yaml` (`--config <file>` to point elsewhere).
 - Runtime secrets `SWITCH_GITHUB_CLIENT_ID`, `SWITCH_GITHUB_CLIENT_SECRET`, and `SWITCH_SESSION_KEY` for the panel.
+- The panel single-page app (`src/panel-ui/`, SolidJS 2 + Vite + the PLUNZ design system): flag list per project and environment, change confirmation, pull request route and emergency off, delete by typing the name, create flag and project, open pull requests, a change status bar that follows the deploy, conflict reload, a read-only mode without push permission, and a pull request offer when `main` is protected. English, Portuguese and Spanish (device language, then the `plunz_locale` cookie, then the selector), light and dark theme, installable manifest and icons.
+- `scripts/build-ui.mjs` builds the app into `src/server/panel/ui-assets.generated.ts`, the default panel `assets`; `pnpm check` and `pnpm build` fail or regenerate when it is stale. A test caps the assets at 150 KB gzipped (about 40 KB today).
+- Tests: component and unit tests (happy-dom) and a headless Chromium test of the built Worker against the in-memory GitHub (`test/panel-browser.test.ts`, skipped when Chromium cannot start).
+- Accessibility guard: `src/panel-ui/test/contrast.test.ts` checks WCAG contrast of the resolved color tokens in both themes, and the browser test runs axe-core (A/AA) on the list and the dialogs in light and dark.
 ### Changed
+- The built app replaces the placeholder page as the default panel `assets`; `assets` stays injectable, and an empty map still serves no page.
 - Without `panel` options the Worker is unchanged; the conformance suite now also runs with the panel enabled, and asserts that `/v1/` and `/healthz` never read or set cookies.
 - The Cloudflare bundle grows from about 70 KB to about 340 KB because it bundles `yaml` and the standalone validator.
 

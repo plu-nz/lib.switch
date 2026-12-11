@@ -16,7 +16,8 @@ Switch is the PLUNZ feature-flag engine. This repository holds the reusable engi
 - `schema/flags.schema.json`, `schema/config.schema.json`: YAML structure schemas (flags files, `switch.config.yaml`).
 - `dist/`: generated bundles and declarations, committed.
 - `test/`: Vitest suites and shared vectors.
-- `scripts/`: build and dist-freshness tooling.
+- `src/panel-ui/`: the panel single-page app (SolidJS + TypeScript, built with Vite by `scripts/build-ui.mjs`, never shipped as source). The build embeds it as `src/server/panel/ui-assets.generated.ts`, the default `assets` of the panel. Styles use classes only: the CSP forbids inline styles and scripts.
+- `scripts/`: build and dist-freshness tooling (`build-ui.mjs` builds the panel UI, `gen-icons.mjs` regenerates its PNG icons).
 
 ## Conventions
 
@@ -32,7 +33,7 @@ Requires Node 24 and pnpm 12.16.1 (`packageManager`).
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm check    # tsc --noEmit, then fail if dist/ is stale
+pnpm check    # tsc --noEmit (server and panel UI), then fail if dist/ is stale
 pnpm test     # vitest run
 pnpm verify   # check + test; this is what CI runs
 pnpm build    # esbuild bundles + tsc declarations into dist/
@@ -53,6 +54,14 @@ Zero runtime dependencies. Everything below is a devDependency, exact-pinned (no
 | esbuild | 0.28.2 | Bundles the entry points into `dist/`. Needs `allowBuilds` in `pnpm-workspace.yaml`. |
 | typescript | 7.0.2 | Typecheck and declaration emit. |
 | vitest | 5.1.2 | Test runner. |
+| @plunz/storybook | github:plu-nz/lib.storybook#577a0d1f23abc40eb838082e818f54d9c51d6519 | PLUNZ design system (Tinta Theme, Button, TextField, Card) for the panel UI; pinned by commit because it is not published to a registry. Bundled into the panel assets. |
+| solid-js | 2.0.3 | UI runtime of the panel (and the peer of `@plunz/storybook`, version within its `^2.0.0` range). Bundled into the panel assets. |
+| @solidjs/web | 2.0.3 | Solid 2.0 DOM renderer and JSX types; peer of `@plunz/storybook`. |
+| @solidjs/vite-plugin | 3.0.1 | Compiles Solid JSX in the panel UI build and in the component tests. |
+| vite | 8.3.8 | Bundles the panel UI (`scripts/build-ui.mjs`, in memory) with hashed asset names. |
+| happy-dom | 21.0.4 | DOM for the panel component tests (`// @vitest-environment happy-dom`). |
+| axe-core | 4.14.1 | Accessibility audit (WCAG A/AA, light and dark theme) injected by `test/panel-browser.test.ts`. |
+| playwright | 1.66.0 | Headless Chromium for `test/panel-browser.test.ts`; the test skips itself when Chromium cannot launch (browsers are installed separately with `pnpm exec playwright install chromium`). |
 
 ## Completion checks
 

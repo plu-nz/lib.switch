@@ -495,7 +495,7 @@ describe("deploys", () => {
 });
 
 describe("single-page app", () => {
-  it("serves the placeholder with a strict CSP and no cookies", async () => {
+  it("serves the built app with a strict CSP and no cookies", async () => {
     const res = await call("/");
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe("text/html; charset=utf-8");
@@ -507,7 +507,15 @@ describe("single-page app", () => {
     expect(csp).not.toContain("unsafe-eval");
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(res.headers.get("Set-Cookie")).toBeNull();
-    expect(await res.text()).not.toContain("<script");
+    const html = await res.text();
+    expect(html).toMatch(/<script type="module"[^>]* src="\/panel\/assets\/index-[\w-]+\.js">/);
+    expect(html).not.toMatch(/<script(?![^>]* src=)/); // no inline script
+    expect(html).not.toMatch(/\sstyle=|<style/); // no inline style
+    for (const [, path] of html.matchAll(/(?:src|href)="(\/panel\/assets\/[^"]+)"/g)) {
+      const asset = await call(path as string);
+      expect(asset.status).toBe(200);
+      expect(asset.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable");
+    }
   });
   it("serves injected assets, immutable under /panel/assets/", async () => {
     await boot({

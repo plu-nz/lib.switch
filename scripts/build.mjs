@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { renderUiModule, uiIsFresh } from "./build-ui.mjs";
 import { generateValidator, validatorIsFresh } from "./gen-validator.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -31,6 +32,7 @@ function walkDirs(dir) {
 
 export async function buildDist(outdir) {
   if (!validatorIsFresh()) throw new Error("src/flags/validator.generated.ts is stale; run pnpm build");
+  if (!(await uiIsFresh())) throw new Error("src/server/panel/ui-assets.generated.ts is stale; run pnpm build");
   rmSync(outdir, { recursive: true, force: true });
   mkdirSync(outdir, { recursive: true });
 
@@ -71,5 +73,7 @@ export async function buildDist(outdir) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   // The standalone validator is source (committed); refresh it before bundling.
   if (!validatorIsFresh()) writeFileSync(join(root, "src/flags/validator.generated.ts"), generateValidator());
+  // Likewise the embedded panel single-page app.
+  if (!(await uiIsFresh())) writeFileSync(join(root, "src/server/panel/ui-assets.generated.ts"), await renderUiModule());
   await buildDist(resolve(root, process.argv[2] ?? "dist"));
 }

@@ -137,6 +137,12 @@ The panel is the web app that edits the flags in the instance repository. It is 
 ```
 `environments` keeps the order of the config.
 
+### Single-page app and assets
+- `GET /` is the app's `index.html` (`Cache-Control: no-store`); `GET /panel/assets/<name>` are its files. File names carry a content hash, so they are served `Cache-Control: public, max-age=31536000, immutable`. Every response carries the strict CSP (`default-src 'self'`, no inline script or style) and no cookie.
+- The default assets are built into the package (`src/panel-ui/`, embedded as a generated module, about 40 KB gzipped in total, budget 150 KB). They include a web app manifest and PNG icons. `assets` replaces them; an empty map serves no page.
+- First request of the app: `GET /panel/api/session`; `401` shows the sign-in link (`GET /panel/auth/login`), and `/?auth=failed` reports a failed sign-in. Requests are sent one at a time so that a token refresh cannot race.
+- Language: `plunz_locale` cookie value (`en`, `pt`, `es`) is honoured when the user has not picked one in the selector; the selector (localStorage) wins over it, and the device language is the fallback.
+
 ### Sign-in and session
 - `GET /panel/auth/login` redirects to GitHub's authorize URL with `client_id`, `redirect_uri` (`<address>/panel/auth/callback`), a random `state`, and a PKCE S256 `code_challenge`. The `state` and the verifier travel in the cookie `switch_oauth` (AES-GCM encrypted, `Path=/panel/auth/; Secure; HttpOnly; SameSite=Lax; Max-Age=600`).
 - `GET /panel/auth/callback` checks `state` against that cookie, exchanges the code (with the verifier and the client secret) for the user's access and refresh tokens, reads the user, sets the session cookie, clears `switch_oauth`, and redirects to `/`. Any failure redirects to `/?auth=failed`.

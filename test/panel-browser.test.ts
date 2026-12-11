@@ -1,0 +1,331 @@
+// Drives the built panel in headless Chromium against the real Worker, an in-memory GitHub and a
+// fake OAuth endpoint. Requests to the instance origin never reach a network: Playwright routes
+// them into `worker.fetch`. Skipped when Chromium cannot be launched (set SWITCH_PANEL_SHOTS=<dir>
+// to also save mobile screenshots in every language).
+import { mkdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import type { Browser, BrowserContext, Page, Route } from "playwright";
+import { createSwitchWorker } from "../src/runtimes/cloudflare/index.js";
+import { toBase64Url } from "../src/server/panel/crypto.js";
+import type { InstanceData, Snapshot, SwitchEnv } from "../src/contract.js";
+import { GithubMock } from "./github-mock.js";
+
+const ORIGIN = "https://switch.plu.nz";
+const SNAPSHOT: Snapshot = { schemaVersion: 1, revision: "0123456789abcdef0123456789abcdef01234567", projects: {} };
+const SECRETS: SwitchEnv = {
+  SWITCH_SESSION_KEY: toBase64Url(new Uint8Array(32).fill(7)),
+  SWITCH_GITHUB_CLIENT_ID: "Iv1.client",
+  SWITCH_GITHUB_CLIENT_SECRET: "client-secret",
+};
+const INSTANCE: InstanceData = {
+  schemaVersion: 1,
+  repository: "plu-nz/ops.switch",
+  address: ORIGIN,
+  environments: {
+    dev: { change: "direct", emergency_off: false },
+    prod: { change: "pull_request", emergency_off: true },
+  },
+};
+const STOCK = `project: stock
+environments: [dev, prod]
+flags:
+  opening_csv:
+    description: "Export the opening stock as CSV"
+    dev: { enabled: true }
+    prod: { enabled: true }
+  new_scanner:
+    description: "Scanner v2"
+    dev: { enabled: false }
+    prod: { enabled: false }
+  old_flag:
+    description: "To be removed"
+    dev: { enabled: false }
+    prod: { enabled: false }
+`;
+
+async function launch(): Promise<Browser | undefined> {
+  try {
+    const { chromium } = await import("playwright");
+    return await chromium.launch();
+  } catch (error) {
+    console.warn(`panel-browser: skipped, Chromium cannot start (${String(error).split("\n")[0]})`);
+    return undefined;
+  }
+}
+const browser = await launch();
+const shots = process.env["SWITCH_PANEL_SHOTS"];
+
+afterAll(async () => {
+  await browser?.close();
+});
+
+let gh: GithubMock;
+let worker: ReturnType<typeof createSwitchWorker>;
+
+async function forward(route: Route): Promise<void> {
+  const req = route.request();
+  const headers = new Headers(await req.allHeaders());
+  headers.delete("content-length");
+  const body = req.postDataBuffer();
+  const res = await worker.fetch(
+    new Request(req.url(), { method: req.method(), headers, ...(body ? { body: new Uint8Array(body) } : {}), redirect: "manual" }),
+    SECRETS,
+  );
+  const out: Record<string, string> = {};
+  res.headers.forEach((value, key) => {
+    if (key !== "set-cookie") out[key] = value;
+  });
+  // The fake OAuth endpoint. Chromium does not route a redirect hop to another origin, so the
+  // redirect to GitHub's authorize page is answered here: "authorize" at once, with a valid code.
+  const location = res.headers.get("location");
+  if (location?.startsWith("https://github.com/login/oauth/authorize?")) {
+    const url = new URL(location);
+    gh.challenge = url.searchParams.get("code_challenge") as string;
+    out["location"] = `${ORIGIN}/panel/auth/callback?code=${gh.validCode}&state=${url.searchParams.get("state")}`;
+  }
+  const cookies = res.headers.getSetCookie();
+  if (cookies.length > 0) out["set-cookie"] = cookies.join("\n");
+  if (res.status >= 300 && res.status < 400 && out["location"]) {
+    // Chromium sends the hop after a fulfilled redirect to the real network, bypassing routes. A
+    // refresh page makes the browser issue it as a new, routed navigation instead.
+    const target = new URL(out["location"], ORIGIN).href;
+    delete out["location"];
+    out["content-type"] = "text/html; charset=utf-8";
+    out["cache-control"] = "no-store";
+    await route.fulfill({
+      status: 200,
+      headers: out,
+      body: `<!doctype html><meta http-equiv="refresh" content="0;url=${target.replace(/"/g, "%22")}">`,
+    });
+    return;
+  }
+  await route.fulfill({ status: res.status, headers: out, body: Buffer.from(await res.arrayBuffer()) });
+}
+
+async function newContext(b: Browser, options: Parameters<Browser["newContext"]>[0] = {}): Promise<BrowserContext> {
+  const context = await b.newContext({ locale: "en-US", ...options });
+  // Nothing leaves the machine: unknown hosts are refused (later routes take priority).
+  await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+  await context.route(`${ORIGIN}/**`, forward);
+  await context.route(/^https:\/\/avatars\.githubusercontent\.com\//, (route) =>
+    route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>' }),
+  );
+  return context;
+}
+
+async function signIn(page: Page, signInLabel = "Sign in with GitHub"): Promise<void> {
+  await page.goto(`${ORIGIN}/`);
+  await page.getByRole("link", { name: signInLabel }).click();
+  await page.waitForURL(`${ORIGIN}/`);
+  await page.getByRole("heading", { name: "stock" }).waitFor();
+}
+
+const main = () => gh.branches["main"]?.["flags/stock.yaml"] as string;
+const dialog = (page: Page) => page.getByRole("dialog");
+async function openChange(page: Page, name: string): Promise<void> {
+  await page.getByRole("switch", { name }).click();
+  await dialog(page).waitFor();
+}
+
+describe.skipIf(!browser)("panel in a browser", () => {
+  let context: BrowserContext;
+  let page: Page;
+  const consoleErrors: string[] = [];
+
+  beforeAll(async () => {
+    gh = new GithubMock();
+    gh.branches["main"] = { "flags/stock.yaml": STOCK };
+    worker = createSwitchWorker(SNAPSHOT, { instance: INSTANCE, fetch: gh.fetch });
+    context = await newContext(browser as Browser);
+    page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    page.on("console", (m) => {
+      if (m.type() === "error") consoleErrors.push(m.text());
+    });
+    page.on("pageerror", (e) => consoleErrors.push(String(e)));
+  });
+  afterEach(async (ctx) => {
+    if (ctx.task.result?.state === "fail" && process.env["SWITCH_PANEL_DEBUG"]) {
+      console.log("DEBUG", ctx.task.name, "\n", (await page.locator("body").innerText()).slice(0, 1500), "\ndialogs:", await page.locator("dialog[open]").count());
+    }
+  });
+  afterAll(async () => {
+    await context?.close();
+  });
+
+  it("signs in through the fake OAuth endpoint and lists the flags", async () => {
+    await page.goto(`${ORIGIN}/`);
+    await page.getByRole("link", { name: "Sign in with GitHub" }).waitFor();
+    expect(await page.title()).toBe("Switch");
+    await signIn(page);
+    await page.getByText("opening_csv").first().waitFor();
+    expect(await page.getByRole("switch").count()).toBe(6);
+    expect(await page.locator("html").getAttribute("lang")).toBe("en");
+  });
+
+  it("toggles a flag in a direct environment", async () => {
+    await openChange(page, "new_scanner / dev: Off");
+    await dialog(page).getByRole("button", { name: "Confirm" }).click();
+    await page.getByRole("status").getByText(/Waiting for the deploy|Deploying|Committed/).waitFor();
+    expect(main()).toMatch(/new_scanner:[\s\S]*?dev: \{ enabled: true/);
+    await page.getByRole("switch", { name: "new_scanner / dev: On" }).waitFor();
+    expect(gh.pulls).toHaveLength(0);
+  });
+
+  it("opens a pull request for a change in a pull request environment", async () => {
+    await page.getByRole("button", { name: "Change new_scanner / prod" }).click();
+    await dialog(page).waitFor();
+    expect(await dialog(page).getByRole("radio").count()).toBe(1);
+    await dialog(page).getByRole("switch", { name: "Enabled" }).click();
+    await dialog(page).getByRole("button", { name: "Confirm" }).click();
+    await page.getByText("Pull request #").first().waitFor();
+    expect(gh.pulls).toHaveLength(1);
+    expect(main()).toMatch(/new_scanner:[\s\S]*?prod: \{ enabled: false/);
+  });
+
+  it("turns a flag off directly with emergency off", async () => {
+    await openChange(page, "opening_csv / prod: On"); // the switch opens the dialog already set to "off"
+    const emergency = dialog(page).getByRole("radio", { name: /Emergency off/ });
+    await emergency.check();
+    await dialog(page).getByRole("button", { name: "Confirm" }).click();
+    await page.getByRole("switch", { name: "opening_csv / prod: Off" }).waitFor();
+    expect(main()).toMatch(/opening_csv:[\s\S]*?prod: \{ enabled: false/);
+  });
+
+  it("reloads and explains a conflict when the file changed underneath", async () => {
+    await openChange(page, "opening_csv / dev: On");
+    gh.branches["main"]!["flags/stock.yaml"] = main().replace('"Scanner v2"', '"Scanner v2 (edited elsewhere)"');
+    await dialog(page).getByRole("button", { name: "Confirm" }).click();
+    await page.getByText(/changed since you opened the page/).waitFor();
+    await page.getByText("Scanner v2 (edited elsewhere)").waitFor();
+    expect(main()).toMatch(/opening_csv:[\s\S]*?dev: \{ enabled: true/);
+  });
+
+  it("blocks deleting a flag that is on", async () => {
+    await page.getByRole("button", { name: "Delete" }).first().click(); // new_scanner is on in dev
+    await dialog(page).waitFor();
+    await dialog(page).getByRole("alert").getByText(/is on in/).waitFor();
+    expect(await dialog(page).getByRole("button", { name: "Delete flag" }).isDisabled()).toBe(true);
+    await dialog(page).getByRole("button", { name: "Cancel" }).click();
+    await dialog(page).waitFor({ state: "detached" });
+  });
+
+  it("deletes a flag only after its name is typed", async () => {
+    const card = page.locator(".sw-flag", { hasText: "old_flag" });
+    await card.getByRole("button", { name: "Delete" }).click();
+    const confirm = dialog(page).getByRole("button", { name: "Delete flag" });
+    expect(await confirm.isDisabled()).toBe(true);
+    await dialog(page).getByLabel("Type old_flag to confirm").fill("old_fla");
+    expect(await confirm.isDisabled()).toBe(true);
+    await dialog(page).getByLabel("Type old_flag to confirm").fill("old_flag");
+    expect(await confirm.isDisabled()).toBe(false);
+    await confirm.click();
+    await dialog(page).waitFor({ state: "detached" });
+    // The file has a pull request environment, so a deletion goes through a pull request.
+    await page.getByText("Pull request #2 opened.").waitFor();
+    expect(gh.pulls).toHaveLength(2);
+    expect(main()).toContain("old_flag:");
+  });
+
+  it("creates a flag", async () => {
+    await page.getByRole("button", { name: "New flag" }).click();
+    await dialog(page).getByLabel("Name").fill("fresh_flag");
+    await dialog(page).getByLabel("Description").fill("A fresh flag");
+    await dialog(page).getByRole("button", { name: "Create flag" }).click();
+    await dialog(page).waitFor({ state: "detached" });
+    await page.getByText("Pull request #3 opened.").waitFor();
+    expect(gh.pulls).toHaveLength(3);
+  });
+
+  it("switches the language and remembers it", async () => {
+    await page.getByLabel("Language").selectOption("pt");
+    await page.getByRole("button", { name: "Sair" }).waitFor();
+    expect(await page.locator("html").getAttribute("lang")).toBe("pt");
+    await page.reload();
+    await page.getByRole("button", { name: "Sair" }).waitFor();
+    await page.getByLabel("Idioma").selectOption("en");
+    await page.getByRole("button", { name: "Sign out" }).waitFor();
+  });
+
+  it("signs out", async () => {
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.getByRole("link", { name: "Sign in with GitHub" }).waitFor();
+    await page.reload();
+    await page.getByRole("link", { name: "Sign in with GitHub" }).waitFor();
+    expect(gh.revoked.length + gh.calls.length).toBeGreaterThan(0);
+  });
+
+  it("raised no console errors or CSP violations", () => {
+    // The 401 of the session probe before sign-in and the 409 of the conflict step are expected; anything else (CSP included) is not.
+    expect(consoleErrors.filter((e) => !/status of 40[19]/.test(e))).toEqual([]);
+  });
+});
+
+const SCHEMES = ["light", "dark"] as const;
+const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+
+function freshWorker(): void {
+  gh = new GithubMock();
+  gh.branches["main"] = { "flags/stock.yaml": STOCK };
+  worker = createSwitchWorker(SNAPSHOT, { instance: INSTANCE, fetch: gh.fetch });
+}
+async function axeViolations(page: Page): Promise<string[]> {
+  // `evaluate` is not subject to the page CSP, so the strict policy stays on during the audit.
+  await page.evaluate(axeSource);
+  const found = (await page.evaluate(
+    "axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] }).then(r => r.violations.map(v => v.id + ': ' + v.nodes.map(n => n.html.slice(0, 100) + ' ' + (n.any[0] ? n.any[0].message : '')).join(' | ')))",
+  )) as string[];
+  return found;
+}
+
+describe.skipIf(!browser)("panel accessibility", () => {
+  for (const scheme of SCHEMES) {
+    it(`has no WCAG A/AA violations in the ${scheme} theme (list and dialogs)`, async () => {
+      freshWorker();
+      const context = await newContext(browser as Browser, { colorScheme: scheme, viewport: { width: 390, height: 844 } });
+      const page = await context.newPage();
+      await signIn(page);
+      expect(await axeViolations(page)).toEqual([]);
+      await page.getByRole("button", { name: "Change new_scanner / dev" }).click();
+      await dialog(page).waitFor();
+      expect(await axeViolations(page)).toEqual([]);
+      await dialog(page).getByRole("button", { name: "Cancel" }).click();
+      await page.getByRole("button", { name: "Delete" }).first().click();
+      await dialog(page).waitFor();
+      expect(await axeViolations(page)).toEqual([]);
+      await context.close();
+    });
+  }
+});
+
+describe.skipIf(!browser || !shots)("panel screenshots", () => {
+  const labels = {
+    en: { signIn: "Sign in with GitHub", change: "Change new_scanner / dev" },
+    pt: { signIn: "Entrar com o GitHub", change: "Alterar new_scanner / dev" },
+    es: { signIn: "Iniciar sesión con GitHub", change: "Cambiar new_scanner / dev" },
+  } as const;
+  for (const scheme of SCHEMES) {
+    for (const [locale, text] of Object.entries(labels)) {
+      it(`captures ${locale} ${scheme}`, async () => {
+        mkdirSync(shots as string, { recursive: true });
+        freshWorker();
+        const context = await newContext(browser as Browser, {
+          locale,
+          colorScheme: scheme,
+          viewport: { width: 390, height: 844 },
+          deviceScaleFactor: 2,
+          isMobile: true,
+          hasTouch: true,
+        });
+        const page = await context.newPage();
+        await signIn(page, text.signIn);
+        await page.screenshot({ path: `${shots}/list-${locale}-${scheme}.png` });
+        await page.getByRole("button", { name: text.change }).click();
+        await dialog(page).waitFor();
+        await page.screenshot({ path: `${shots}/confirm-${locale}-${scheme}.png` });
+        await context.close();
+      });
+    }
+  }
+});

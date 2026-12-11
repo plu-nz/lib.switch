@@ -6,13 +6,6 @@ export interface PanelAsset {
 }
 /** Request path to file: `"/"` is the single-page app, `"/panel/assets/<file>"` its assets. */
 export type PanelAssets = Record<string, PanelAsset>;
-/** Shown until the built single-page app is passed as `assets`. Has no scripts. */
-export const PLACEHOLDER_ASSETS: PanelAssets = {
-  "/": {
-    contentType: "text/html; charset=utf-8",
-    body: '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Switch</title></head><body><main><h1>Switch</h1><p>The panel is not installed in this build.</p></main></body></html>',
-  },
-};
 /** Strict Content Security Policy of the panel: same-origin only, no inline scripts, no framing. */
 export const PANEL_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://avatars.githubusercontent.com data:; " +

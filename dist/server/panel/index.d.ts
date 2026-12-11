@@ -10,7 +10,7 @@ export type { PanelAsset, PanelAssets } from "./assets.js";
 export interface PanelOptions {
     /** Content of `.switch/instance.json`, written by `switch compile` (validated; throws when invalid). */
     instance: unknown;
-    /** The built single-page app. Default: a placeholder page. An empty map serves no page at all. */
+    /** The built single-page app. Default: the embedded UI (ui-assets.generated.ts). An empty map serves no page at all. */
     assets?: PanelAssets;
     /** Transport for GitHub (REST and OAuth). Default: the global `fetch`. */
     fetch?: Fetch;
