@@ -28,7 +28,8 @@ import {
   type Snapshot,
 } from "../../contract.js";
 import { timingSafeEqual } from "../http.js";
-import { PLACEHOLDER_ASSETS, assetCacheControl, panelHeaders, type PanelAssets } from "./assets.js";
+import { UI_ASSETS } from "./ui-assets.generated.js";
+import { assetCacheControl, panelHeaders, type PanelAssets } from "./assets.js";
 import { applyChange, githubFailure, parseChange } from "./changes.js";
 import { readCookie } from "./cookies.js";
 import { importSessionKey, pkceChallenge, randomToken } from "./crypto.js";
@@ -54,7 +55,7 @@ export type { PanelAsset, PanelAssets } from "./assets.js";
 export interface PanelOptions {
   /** Content of `.switch/instance.json`, written by `switch compile` (validated; throws when invalid). */
   instance: unknown;
-  /** The built single-page app. Default: a placeholder page. An empty map serves no page at all. */
+  /** The built single-page app. Default: the embedded UI (ui-assets.generated.ts). An empty map serves no page at all. */
   assets?: PanelAssets;
   /** Transport for GitHub (REST and OAuth). Default: the global `fetch`. */
   fetch?: Fetch;
@@ -86,7 +87,7 @@ const fail = (code: PanelErrorCode, extra?: Record<string, string>): Response =>
   errorResponse(new PanelFailure(code), [], extra);
 export function createPanel(snapshot: Snapshot, options: PanelOptions): Panel {
   const instance: InstanceData = parseInstance(options.instance);
-  const assets = options.assets ?? PLACEHOLDER_ASSETS;
+  const assets = options.assets ?? UI_ASSETS;
   const fetchImpl: Fetch = options.fetch ?? ((input, init) => fetch(input, init));
   const now = options.now ?? Date.now;
   const api = options.githubApi ?? GITHUB_API;

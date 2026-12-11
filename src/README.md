@@ -6,6 +6,7 @@
 - [client/](client/README.md): SDK.
 - [server/](server/README.md): runtime-neutral Hono app.
 - [runtimes/](runtimes/README.md): runtime adapters (Cloudflare Worker).
+- [panel-ui/](panel-ui/README.md): the panel single-page app (source; embedded into the server by the build).
 - [compiler/](compiler/README.md): compiler and CLI.
 
 Source files import each other with `.js` extensions (NodeNext resolution). Do not use Node-only APIs in `contract.ts`, `rollout.ts`, `client/`, `server/`, or `runtimes/`; only `compiler/` may use Node.
