@@ -7,9 +7,10 @@ Switch is the PLUNZ feature-flag engine. This repository holds the reusable engi
 - `src/contract.ts`: names, regexes, constants, shared types. No runtime logic beyond constants and `tokenSecretName`.
 - `src/rollout.ts`: bucket, evaluation, body serialization, ETag, `If-None-Match`, SHA-256. WebCrypto only.
 - `src/client/`: SDK (`@plunz/switch/client`). Browser and Node, no Node-only APIs.
-- `src/worker/`: Hono Worker factory (`@plunz/switch/worker`). No `console.*`, never logs headers.
+- `src/server/`: runtime-neutral Hono app `createSwitchApp` (`@plunz/switch/server`). Fetch API and WebCrypto only. No `console.*`, never logs headers.
+- `src/runtimes/cloudflare/`: Worker adapter `createSwitchWorker` (`@plunz/switch/cloudflare`; `./worker` is a deprecated alias).
 - `src/compiler/`: YAML to snapshot, token generation, CLI (`switch`). The only place that may use Node APIs.
-- `schema/flags.schema.json`: YAML structure schema.
+- `schema/flags.schema.json`, `schema/config.schema.json`: YAML structure schemas (flags files, `switch.config.yaml`).
 - `dist/`: generated bundles and declarations, committed.
 - `test/`: Vitest suites and shared vectors.
 - `scripts/`: build and dist-freshness tooling.
@@ -42,9 +43,9 @@ Zero runtime dependencies. Everything below is a devDependency, exact-pinned (no
 
 | Package | Version | Why |
 | --- | --- | --- |
-| hono | 4.13.23 | Router for the Worker factory (bundled into `dist/worker`). |
+| hono | 4.13.23 | Router for the server app (bundled into `dist/server` and `dist/runtimes/cloudflare`). |
 | yaml | 2.9.1 | YAML parser with duplicate-key detection for the compiler (bundled into the CLI). |
-| ajv | 8.20.0 | Validates flags files against the JSON Schema (2020-12 build) in the compiler. |
+| ajv | 8.20.0 | Validates flags files and `switch.config.yaml` against the JSON Schema (2020-12 build) in the compiler. |
 | @types/node | 24.19.4 | Node typings for the compiler and tests (referenced only from there). |
 | esbuild | 0.28.2 | Bundles the entry points into `dist/`. Needs `allowBuilds` in `pnpm-workspace.yaml`. |
 | typescript | 7.0.2 | Typecheck and declaration emit. |

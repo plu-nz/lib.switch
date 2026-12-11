@@ -20,11 +20,20 @@
       "types": "./dist/client/index.d.ts",
       "import": "./dist/client/index.js"
     },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "import": "./dist/server/index.js"
+    },
+    "./cloudflare": {
+      "types": "./dist/runtimes/cloudflare/index.d.ts",
+      "import": "./dist/runtimes/cloudflare/index.js"
+    },
     "./worker": {
-      "types": "./dist/worker/index.d.ts",
-      "import": "./dist/worker/index.js"
+      "types": "./dist/runtimes/cloudflare/index.d.ts",
+      "import": "./dist/runtimes/cloudflare/index.js"
     },
     "./schema/flags.schema.json": "./schema/flags.schema.json",
+    "./schema/config.schema.json": "./schema/config.schema.json",
     "./package.json": "./package.json"
   },
   "files": [

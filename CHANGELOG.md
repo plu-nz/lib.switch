@@ -3,6 +3,17 @@
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
 ## Unreleased
+### Added
+- `createSwitchApp(snapshot, { secret })` (`@plunz/switch/server`): the runtime-neutral Hono app behind the HTTP API (Fetch API and WebCrypto only).
+- `@plunz/switch/cloudflare`: the Cloudflare adapter `createSwitchWorker`, with responses identical to 0.1.0.
+- `switch.config.yaml` and `schema/config.schema.json` (exported as `@plunz/switch/schema/config.schema.json`): `version`, `repository`, `address`, optional `panel_address`, `runtime: cloudflare` with `cloudflare.worker_name` and `cloudflare.account_id_var`, and per-environment `change` and `emergency_off`.
+- `switch check <dir> [--config <file>]` validates the configuration: the given file, or `switch.config.yaml` in the parent of `<dir>` when it exists.
+- The HTTP tests are now a conformance suite that every runtime adapter must pass.
+### Changed
+- **Breaking:** `createSwitchClient` requires `url`; the `https://switch.plu.nz` default (`API_ORIGIN`, `DEFAULT_URL`) is removed. A missing `url` throws a `TypeError`.
+- `/`, `/panel/`, and `/v1/rules` are documented as reserved; they still answer 404.
+### Deprecated
+- `@plunz/switch/worker` is an alias of `@plunz/switch/cloudflare` kept through 0.x; import `@plunz/switch/cloudflare` instead.
 
 ## 0.1.0 - 2026-12-07
 

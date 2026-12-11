@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/plu-nz/lib.switch/schema/config.schema.json",
+  "title": "Switch instance configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "repository", "address", "runtime", "cloudflare", "environments"],
+  "properties": {
+    "version": { "const": 1 },
+    "repository": { "type": "string", "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}$" },
+    "address": { "$ref": "#/$defs/origin" },
+    "panel_address": { "$ref": "#/$defs/origin" },
+    "runtime": { "enum": ["cloudflare"] },
+    "cloudflare": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["worker_name", "account_id_var"],
+      "properties": {
+        "worker_name": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,62})$" },
+        "account_id_var": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$" }
+      }
+    },
+    "environments": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9]{0,30}$", "not": { "const": "description" } },
+      "additionalProperties": { "$ref": "#/$defs/environment" }
+    }
+  },
+  "$defs": {
+    "origin": {
+      "type": "string",
+      "pattern": "^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$"
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["change", "emergency_off"],
+      "properties": {
+        "change": { "enum": ["direct", "pull_request"] },
+        "emergency_off": { "type": "boolean" }
+      }
+    }
+  }
+}

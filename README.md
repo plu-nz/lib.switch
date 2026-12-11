@@ -2,22 +2,23 @@
 
 Switch is the PLUNZ feature-flag engine: GitOps flags, evaluated on a Cloudflare Worker, read by a small SDK. This repository is the reusable engine only; it holds no flags and deploys nothing.
 
-Status: 0.1.0. The compiler, `switch` CLI, Worker factory, and SDK are implemented.
+Status: 0.1.0 released; 0.2 (the self-hosted kit) is in progress, see [docs/plan-0.2.md](docs/plan-0.2.md).
 
 ## Usage
 
 - **CLI** (`switch`): validate and compile a flags directory, mint tokens, edit flags.
 
   ```bash
-  switch check <dir>
+  switch check <dir> [--config <file>]
   switch compile <dir> --out <file> [--revision <sha>]
   switch token <project> <env>
   switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
   ```
 
-- **Worker factory** (`@plunz/switch/worker`): `createSwitchWorker(snapshot)` validates a compiled snapshot and returns a Hono-based Worker (`fetch` handler) serving the HTTP API with token auth and ETag. `parseSnapshot` is exported too.
-- **SDK** (`@plunz/switch/client`): `createSwitchClient({ defaults, token, ... })` returns a client with `get`, `subscribe`, `ready`, `refresh`, and `close`. Local defaults are mandatory and used when offline or without a token.
-- **Schema**: `@plunz/switch/schema/flags.schema.json`.
+- **Server** (`@plunz/switch/server`): `createSwitchApp(snapshot, { secret })` returns a runtime-neutral Hono app serving the HTTP API with token auth and ETag. `parseSnapshot` is exported too.
+- **Cloudflare Worker** (`@plunz/switch/cloudflare`): `createSwitchWorker(snapshot)` wires the server to the Worker `env`. `@plunz/switch/worker` is a deprecated alias.
+- **SDK** (`@plunz/switch/client`): `createSwitchClient({ url, defaults, token, ... })` (`url` is required) returns a client with `get`, `subscribe`, `ready`, `refresh`, and `close`. Local defaults are mandatory and used when offline or without a token.
+- **Schemas**: `@plunz/switch/schema/flags.schema.json` and `@plunz/switch/schema/config.schema.json` (for `switch.config.yaml`).
 
 ## Install
 
@@ -30,8 +31,8 @@ pnpm add -D github:plu-nz/lib.switch#vX.Y.Z
 ## Contents
 
 - [docs/](docs/README.md): the [contract](docs/contract.md).
-- [schema/](schema/README.md): JSON Schema for flags files.
-- [src/](src/README.md): contract types, rollout helpers, SDK, Worker factory, compiler.
+- [schema/](schema/README.md): JSON Schemas for flags files and `switch.config.yaml`.
+- [src/](src/README.md): contract types, rollout helpers, SDK, server, runtime adapters, compiler.
 - [test/](test/README.md): tests and shared vectors.
 - [scripts/](scripts/README.md): build tooling.
 - [dist/](dist/README.md): committed build output.

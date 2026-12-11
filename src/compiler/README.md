@@ -6,13 +6,14 @@ YAML-to-snapshot compiler and the `switch` CLI. The only place that may use Node
 - [compile.ts](compile.ts): filename and uniqueness checks, deterministic snapshot, revision precedence (`--revision`, `GITHUB_SHA`, `git rev-parse HEAD`, `local`).
 - [token.ts](token.ts): token generation (`swt_` + 32 random bytes, base64url), hash, secret name.
 - [set.ts](set.ts): edits `enabled` and `rollout` by source range, so comments and formatting stay byte-identical, then re-validates.
+- [config.ts](config.ts): parses and validates `switch.config.yaml` against [the config schema](../../schema/config.schema.json).
 - [run.ts](run.ts): CLI commands `check`, `compile`, `token`, `set` (injectable I/O for tests).
 - [cli.ts](cli.ts): bin entry point, bundled to `dist/compiler/cli.js`.
 
 Syntax (also in [the contract](../../docs/contract.md#cli)):
 
 ```
-switch check <dir>
+switch check <dir> [--config <file>]
 switch compile <dir> --out <file> [--revision <sha>]
 switch token <project> <env>
 switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout <0-100>]

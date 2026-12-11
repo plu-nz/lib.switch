@@ -1,3 +1,67 @@
+// src/contract.ts
+var PROJECT_RE = /^[a-z][a-z0-9]{0,30}$/;
+var ENVIRONMENT_RE = /^[a-z][a-z0-9]{0,30}$/;
+var FLAG_RE = /^[a-z][a-z0-9_]{0,62}$/;
+var KEY_RE = /^[\x21-\x7E]{1,128}$/;
+var TOKEN_RE = /^swt_[A-Za-z0-9_-]{43}$/;
+var REVISION_RE = /^(?:[0-9a-f]{40}|local)$/;
+var SNAPSHOT_SCHEMA_VERSION = 1;
+var FLAGS_PATH = "/v1/flags";
+var HEALTH_PATH = "/healthz";
+var HEADER_KEY = "X-Switch-Key";
+var CACHE_CONTROL_OK = "private, no-cache";
+var CACHE_CONTROL_ERROR = "no-store";
+var VARY = "Authorization, X-Switch-Key";
+var CONTENT_TYPE_JSON = "application/json; charset=utf-8";
+var CORS_MAX_AGE_SECONDS = 7200;
+var CORS_ALLOW_HEADERS = "authorization, x-switch-key, if-none-match";
+var CORS_EXPOSE_HEADERS = "etag";
+var ERROR_STATUS = {
+  invalid_key: 400,
+  unauthorized: 401,
+  not_found: 404,
+  method_not_allowed: 405,
+  internal: 500
+};
+function tokenSecretName(project, environment) {
+  return `SWITCH_TOKEN_${project.toUpperCase()}_${environment.toUpperCase()}`;
+}
+
+// src/server/http.ts
+function isApiPath(path) {
+  return path === "/v1" || path.startsWith("/v1/");
+}
+function withCors(headers, path) {
+  if (isApiPath(path)) {
+    headers.set("Access-Control-Allow-Origin", "*");
+    headers.set("Access-Control-Allow-Headers", CORS_ALLOW_HEADERS);
+    headers.set("Access-Control-Expose-Headers", CORS_EXPOSE_HEADERS);
+  }
+  return headers;
+}
+function baseHeaders(cacheControl) {
+  return new Headers({
+    "Content-Type": CONTENT_TYPE_JSON,
+    "Cache-Control": cacheControl,
+    "X-Content-Type-Options": "nosniff"
+  });
+}
+function errorResponse(code, path, extra) {
+  const headers = baseHeaders(CACHE_CONTROL_ERROR);
+  for (const [k, v] of Object.entries(extra ?? {})) headers.set(k, v);
+  return new Response(JSON.stringify({ error: code }), {
+    status: ERROR_STATUS[code],
+    headers: withCors(headers, path)
+  });
+}
+function safePath(request) {
+  try {
+    return new URL(request.url).pathname;
+  } catch {
+    return "/";
+  }
+}
+
 // node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/http-exception.js
 var HTTPException = class extends Error {
   res;
@@ -1868,35 +1932,6 @@ var Hono3 = class extends Hono {
   }
 };
 
-// src/contract.ts
-var PROJECT_RE = /^[a-z][a-z0-9]{0,30}$/;
-var ENVIRONMENT_RE = /^[a-z][a-z0-9]{0,30}$/;
-var FLAG_RE = /^[a-z][a-z0-9_]{0,62}$/;
-var KEY_RE = /^[\x21-\x7E]{1,128}$/;
-var TOKEN_RE = /^swt_[A-Za-z0-9_-]{43}$/;
-var REVISION_RE = /^(?:[0-9a-f]{40}|local)$/;
-var SNAPSHOT_SCHEMA_VERSION = 1;
-var FLAGS_PATH = "/v1/flags";
-var HEALTH_PATH = "/healthz";
-var HEADER_KEY = "X-Switch-Key";
-var CACHE_CONTROL_OK = "private, no-cache";
-var CACHE_CONTROL_ERROR = "no-store";
-var VARY = "Authorization, X-Switch-Key";
-var CONTENT_TYPE_JSON = "application/json; charset=utf-8";
-var CORS_MAX_AGE_SECONDS = 7200;
-var CORS_ALLOW_HEADERS = "authorization, x-switch-key, if-none-match";
-var CORS_EXPOSE_HEADERS = "etag";
-var ERROR_STATUS = {
-  invalid_key: 400,
-  unauthorized: 401,
-  not_found: 404,
-  method_not_allowed: 405,
-  internal: 500
-};
-function tokenSecretName(project, environment) {
-  return `SWITCH_TOKEN_${project.toUpperCase()}_${environment.toUpperCase()}`;
-}
-
 // src/rollout.ts
 var encoder = new TextEncoder();
 function toBytes(data) {
@@ -1952,35 +1987,9 @@ function ifNoneMatchMatches(header, etag) {
   return false;
 }
 
-// src/worker/index.ts
+// src/server/index.ts
 var BEARER_RE = /^Bearer ([^\s]+)$/i;
 var CHALLENGE = { "WWW-Authenticate": 'Bearer realm="switch"' };
-function isApiPath(path) {
-  return path === "/v1" || path.startsWith("/v1/");
-}
-function withCors(headers, path) {
-  if (isApiPath(path)) {
-    headers.set("Access-Control-Allow-Origin", "*");
-    headers.set("Access-Control-Allow-Headers", CORS_ALLOW_HEADERS);
-    headers.set("Access-Control-Expose-Headers", CORS_EXPOSE_HEADERS);
-  }
-  return headers;
-}
-function baseHeaders(cacheControl) {
-  return new Headers({
-    "Content-Type": CONTENT_TYPE_JSON,
-    "Cache-Control": cacheControl,
-    "X-Content-Type-Options": "nosniff"
-  });
-}
-function errorResponse(code, path, extra) {
-  const headers = baseHeaders(CACHE_CONTROL_ERROR);
-  for (const [k, v] of Object.entries(extra ?? {})) headers.set(k, v);
-  return new Response(JSON.stringify({ error: code }), {
-    status: ERROR_STATUS[code],
-    headers: withCors(headers, path)
-  });
-}
 function timingSafeEqual(a, b) {
   const length = Math.max(a.length, b.length);
   let diff = a.length ^ b.length;
@@ -1992,12 +2001,12 @@ function normalizeSecret(value) {
   const secret = value?.trim().toLowerCase();
   return secret !== void 0 && HASH_RE.test(secret) ? secret : void 0;
 }
-function authenticate(snapshot, env, hash) {
+function authenticate(snapshot, readSecret, hash) {
   let found;
   let matches = 0;
   for (const [project, p] of Object.entries(snapshot.projects)) {
     for (const [environment, flags] of Object.entries(p.environments)) {
-      const secret = normalizeSecret(env[tokenSecretName(project, environment)]);
+      const secret = normalizeSecret(readSecret(tokenSecretName(project, environment)));
       if (secret === void 0) continue;
       if (timingSafeEqual(secret, hash)) {
         matches++;
@@ -2039,10 +2048,10 @@ function parseSnapshot(value) {
   }
   return value;
 }
-function createSwitchWorker(input) {
+function createSwitchApp(input, options) {
   const snapshot = parseSnapshot(input);
   const app = new Hono3();
-  app.onError((_err, c) => errorResponse("internal", new URL(c.req.url).pathname));
+  app.onError((_err, c) => errorResponse("internal", safePath(c.req.raw)));
   app.all("*", async (c) => {
     const request = c.req.raw;
     const path = new URL(request.url).pathname;
@@ -2068,7 +2077,7 @@ function createSwitchWorker(input) {
     if (bearer === void 0 || !TOKEN_RE.test(bearer)) {
       return errorResponse("unauthorized", path, CHALLENGE);
     }
-    const target = authenticate(snapshot, c.env ?? {}, await sha256Hex(bearer));
+    const target = authenticate(snapshot, (name) => options.secret(name, c), await sha256Hex(bearer));
     if (!target) {
       return errorResponse("unauthorized", path, CHALLENGE);
     }
@@ -2085,17 +2094,20 @@ function createSwitchWorker(input) {
     }
     return new Response(body, { status: 200, headers });
   });
+  return app;
+}
+
+// src/runtimes/cloudflare/index.ts
+function createSwitchWorker(input) {
+  const app = createSwitchApp(input, {
+    secret: (name, c) => c.env?.[name]
+  });
   return {
     async fetch(request, env) {
       try {
-        return await app.fetch(request, env);
+        return await app.fetch(request, env ?? {});
       } catch {
-        let path = "/";
-        try {
-          path = new URL(request.url).pathname;
-        } catch {
-        }
-        return errorResponse("internal", path);
+        return errorResponse("internal", safePath(request));
       }
     }
   };

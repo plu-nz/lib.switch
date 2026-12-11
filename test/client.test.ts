@@ -84,9 +84,17 @@ afterEach(() => {
 });
 
 describe("createSwitchClient", () => {
+  it("throws a TypeError when url is missing or empty", () => {
+    for (const url of [undefined, "", 42]) {
+      expect(() =>
+        createSwitchClient({ url: url as never, token: TOKEN, defaults, storage: null }),
+      ).toThrow(/url is required/);
+    }
+  });
+
   it("returns defaults before the first load", async () => {
     const fetch = vi.fn(() => new Promise<Response>(() => {}));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "k", fetch });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key: "k", fetch });
     expect(c.get("alpha")).toBe(false);
     expect(c.get("beta")).toBe(true);
     c.close();
@@ -99,7 +107,7 @@ describe("createSwitchClient", () => {
         revision: "r",
       });
     const fetch = vi.fn(() => new Promise<Response>(() => {}));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: s, key: "k", fetch });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: s, key: "k", fetch });
     expect(c.get("alpha")).toBe(true);
     expect(c.get("beta")).toBe(true);
     c.close();
@@ -108,7 +116,7 @@ describe("createSwitchClient", () => {
   it("sends If-None-Match with the cached etag and keeps values on 304", async () => {
     const s = cached({ etag: 'W/"x"', flags: { alpha: true }, revision: "r" });
     const fetch = vi.fn(async () => new Response(null, { status: 304 }));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: s, key: "k", fetch });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: s, key: "k", fetch });
     await c.ready;
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://switch.plu.nz/v1/flags");
@@ -123,7 +131,7 @@ describe("createSwitchClient", () => {
       .fn()
       .mockResolvedValueOnce(reply({ alpha: true, extra: true }))
       .mockResolvedValueOnce(reply({ alpha: true }, 'W/"e2"'));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: s, key: "k", fetch });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: s, key: "k", fetch });
     const sub = vi.fn();
     c.subscribe(sub);
     await c.ready;
@@ -141,7 +149,7 @@ describe("createSwitchClient", () => {
 
   it("unsubscribe stops notifications", async () => {
     const fetch = vi.fn().mockImplementation(async () => reply({ alpha: true }));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "k", fetch });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key: "k", fetch });
     const sub = vi.fn();
     c.subscribe(sub)();
     await c.ready;
@@ -153,7 +161,7 @@ describe("createSwitchClient", () => {
     const s = cached({ etag: 'W/"x"', flags: { alpha: true }, revision: "r" });
     vi.spyOn(Math, "random").mockReturnValue(0.5); // jitter factor 1
     const fetch = vi.fn().mockRejectedValue(new Error("offline"));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: s, key: "k", fetch, pollMs: 1000 });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: s, key: "k", fetch, pollMs: 1000 });
     await c.ready;
     expect(c.get("alpha")).toBe(true);
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -180,7 +188,7 @@ describe("createSwitchClient", () => {
       .mockResolvedValueOnce(new Response("{}", { status: 401 }))
       .mockResolvedValueOnce(new Response("{}", { status: 401 }))
       .mockResolvedValueOnce(reply({ alpha: true }, 'W/"e9"'));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: store1, key: "k", fetch, pollMs: 1000 });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: store1, key: "k", fetch, pollMs: 1000 });
     const sub = vi.fn();
     c.subscribe(sub);
     expect(c.get("alpha")).toBe(true);
@@ -215,7 +223,7 @@ describe("createSwitchClient", () => {
     for (const r of [0, 1]) {
       vi.spyOn(Math, "random").mockReturnValue(r);
       const fetch = vi.fn().mockResolvedValue(new Response("{}", { status: 401 }));
-      const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "k", fetch, pollMs: 1000 });
+      const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key: "k", fetch, pollMs: 1000 });
       await c.ready;
       const start = Date.now();
       while (fetch.mock.calls.length === 1) await vi.advanceTimersByTimeAsync(1000);
@@ -229,12 +237,12 @@ describe("createSwitchClient", () => {
   it("generates the UUID once and reuses it", async () => {
     const s = store();
     const fetch = vi.fn().mockImplementation(async () => reply({}));
-    const c1 = createSwitchClient({ token: TOKEN, defaults, storage: s, fetch });
+    const c1 = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: s, fetch });
     await c1.ready;
     const id = s.data.get("plunz_switch_key")!;
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
     await c1.refresh();
-    const c2 = createSwitchClient({ token: TOKEN, defaults, storage: s, fetch });
+    const c2 = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: s, fetch });
     await c2.ready;
     const keys = fetch.mock.calls.map((c) => ((c as unknown[])[1] as RequestInit).headers as Record<string, string>).map((h) => h["X-Switch-Key"]);
     expect(new Set(keys)).toEqual(new Set([id]));
@@ -244,8 +252,8 @@ describe("createSwitchClient", () => {
 
   it("supports string and async function keys", async () => {
     const fetch = vi.fn().mockImplementation(async () => reply({}));
-    const a = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "user-1", fetch });
-    const b = createSwitchClient({ token: TOKEN, defaults, storage: null, key: async () => "user-2", fetch });
+    const a = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key: "user-1", fetch });
+    const b = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key: async () => "user-2", fetch });
     await Promise.all([a.ready, b.ready]);
     const hs = fetch.mock.calls.map((c) => ((c as unknown[])[1] as RequestInit).headers as Record<string, string>);
     expect(hs.map((h) => h["X-Switch-Key"]).sort()).toEqual(["user-1", "user-2"]);
@@ -256,7 +264,7 @@ describe("createSwitchClient", () => {
   it("sends exactly the three allowed headers", async () => {
     const s = cached({ etag: 'W/"x"', flags: {}, revision: "r" });
     const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 304 }));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: s, key: "k", fetch });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: s, key: "k", fetch });
     await c.ready;
     const init = (fetch.mock.calls[0] as unknown[])[1] as RequestInit;
     expect(Object.keys(init.headers as object).sort()).toEqual(["Authorization", "If-None-Match", "X-Switch-Key"]);
@@ -266,7 +274,7 @@ describe("createSwitchClient", () => {
 
   it("pauses polling while hidden and resumes when visible again", async () => {
     const fetch = vi.fn().mockImplementation(async () => reply({}));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "k", fetch, pollMs: 1000 });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key: "k", fetch, pollMs: 1000 });
     await c.ready;
     doc.visibilityState = "hidden";
     doc.emit("visibilitychange");
@@ -283,7 +291,7 @@ describe("createSwitchClient", () => {
 
   it("debounces focus refreshes to one request per 5 seconds", async () => {
     const fetch = vi.fn().mockImplementation(async () => reply({}));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "k", fetch });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key: "k", fetch });
     await c.ready;
     win.emit("focus");
     win.emit("focus");
@@ -303,7 +311,7 @@ describe("createSwitchClient", () => {
 
   it("close clears timers and listeners", async () => {
     const fetch = vi.fn().mockImplementation(async () => reply({}));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "k", fetch, pollMs: 1000 });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key: "k", fetch, pollMs: 1000 });
     await c.ready;
     expect(doc.count() + win.count()).toBeGreaterThan(0);
     c.close();
@@ -315,7 +323,7 @@ describe("createSwitchClient", () => {
 
   it("never calls fetch without a token and ready resolves", async () => {
     const fetch = vi.fn();
-    const c = createSwitchClient({ defaults, storage: null, fetch });
+    const c = createSwitchClient({ url: URL_DEFAULT, defaults, storage: null, fetch });
     await c.ready;
     await c.refresh();
     await vi.advanceTimersByTimeAsync(120_000);
@@ -329,7 +337,7 @@ describe("createSwitchClient", () => {
     vi.stubGlobal("document", undefined);
     vi.stubGlobal("window", undefined);
     const fetch = vi.fn().mockRejectedValue(new Error("boom"));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "k", fetch });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key: "k", fetch });
     await expect(c.ready).resolves.toBeUndefined();
     c.close();
   });
@@ -337,6 +345,7 @@ describe("createSwitchClient", () => {
   it("a new default is resolved from the cache after a 304", async () => {
     const s = store();
     const first = createSwitchClient({
+      url: URL_DEFAULT,
       token: TOKEN,
       defaults: { alpha: false },
       storage: s,
@@ -347,6 +356,7 @@ describe("createSwitchClient", () => {
     first.close();
     const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 304 }));
     const second = createSwitchClient({
+      url: URL_DEFAULT,
       token: TOKEN,
       defaults: { alpha: false, gamma: false },
       storage: s,
@@ -365,7 +375,7 @@ describe("createSwitchClient", () => {
       .fn()
       .mockResolvedValueOnce(reply({ alpha: true, other: false }))
       .mockResolvedValueOnce(reply({ alpha: true, other: true }, 'W/"e2"'));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "k", fetch });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key: "k", fetch });
     const sub = vi.fn();
     c.subscribe(sub);
     await c.ready;
@@ -379,6 +389,7 @@ describe("createSwitchClient", () => {
     const values = ["user-1", "user-2", "user-3"];
     let i = 0;
     const c = createSwitchClient({
+      url: URL_DEFAULT,
       token: TOKEN,
       defaults,
       storage: null,
@@ -401,7 +412,7 @@ describe("createSwitchClient", () => {
         throw new Error("sync failure");
       })
       .mockResolvedValue("user-9");
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key, fetch });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key, fetch });
     await c.ready;
     await c.refresh();
     await c.refresh();
@@ -414,7 +425,7 @@ describe("createSwitchClient", () => {
 
   it("accepts a synchronous key function", async () => {
     const fetch = vi.fn().mockImplementation(async () => reply({}));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: () => "sync-key", fetch });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key: () => "sync-key", fetch });
     await c.ready;
     expect(headersOf(fetch, 0)["X-Switch-Key"]).toBe("sync-key");
     c.close();
@@ -425,7 +436,7 @@ describe("createSwitchClient", () => {
     for (const value of bad) {
       for (const key of [value, async () => value]) {
         const fetch = vi.fn().mockImplementation(async () => reply({}));
-        const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key, fetch });
+        const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key, fetch });
         await c.ready;
         expect(fetch).toHaveBeenCalledTimes(1);
         expect(headersOf(fetch, 0)["X-Switch-Key"]).toBeUndefined();
@@ -433,7 +444,7 @@ describe("createSwitchClient", () => {
       }
     }
     const fetch = vi.fn().mockImplementation(async () => reply({}));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "x".repeat(128), fetch });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key: "x".repeat(128), fetch });
     await c.ready;
     expect(headersOf(fetch, 0)["X-Switch-Key"]).toBe("x".repeat(128));
     c.close();
@@ -444,6 +455,7 @@ describe("createSwitchClient", () => {
     const prod = PROD;
     const dev = "swt_" + "D".repeat(43);
     const a = createSwitchClient({
+      url: URL_DEFAULT,
       token: prod,
       defaults,
       storage: s,
@@ -456,7 +468,7 @@ describe("createSwitchClient", () => {
     expect(fingerprint(prod)).toMatch(/^[0-9a-f]{32}$/);
 
     const pending = vi.fn(() => new Promise<Response>(() => {}));
-    const b = createSwitchClient({ token: dev, defaults, storage: s, key: "k", fetch: pending });
+    const b = createSwitchClient({ url: URL_DEFAULT, token: dev, defaults, storage: s, key: "k", fetch: pending });
     expect(b.get("alpha")).toBe(false);
     await vi.advanceTimersByTimeAsync(0);
     expect(headersOf(pending, 0)["If-None-Match"]).toBeUndefined();
@@ -471,7 +483,7 @@ describe("createSwitchClient", () => {
     });
     expect(c.get("alpha")).toBe(false);
     c.close();
-    const d = createSwitchClient({ token: prod, defaults, storage: s, key: "k", fetch: pending });
+    const d = createSwitchClient({ url: URL_DEFAULT, token: prod, defaults, storage: s, key: "k", fetch: pending });
     expect(d.get("alpha")).toBe(true);
     d.close();
   });
@@ -479,6 +491,7 @@ describe("createSwitchClient", () => {
   it("ignores the old unscoped cache name", () => {
     const s = store({ plunz_switch_cache: JSON.stringify({ etag: "e", flags: { alpha: true }, revision: "r" }) });
     const c = createSwitchClient({
+      url: URL_DEFAULT,
       token: TOKEN,
       defaults,
       storage: s,
@@ -493,6 +506,7 @@ describe("createSwitchClient", () => {
     const s = store();
     const dev = "swt_" + "D".repeat(43);
     const good = createSwitchClient({
+      url: URL_DEFAULT,
       token: PROD,
       defaults,
       storage: s,
@@ -500,6 +514,7 @@ describe("createSwitchClient", () => {
       fetch: vi.fn().mockResolvedValue(reply({ alpha: true })),
     });
     const bad = createSwitchClient({
+      url: URL_DEFAULT,
       token: dev,
       defaults,
       storage: s,
@@ -517,7 +532,7 @@ describe("createSwitchClient", () => {
   it("a focus event partway through the 401 wait keeps the original retry time", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.5);
     const fetch = vi.fn().mockResolvedValue(new Response("{}", { status: 401 }));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "k", fetch, pollMs: 1000 });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key: "k", fetch, pollMs: 1000 });
     await c.ready;
     await vi.advanceTimersByTimeAsync(150_000);
     win.emit("focus");
@@ -532,7 +547,7 @@ describe("createSwitchClient", () => {
   it("a key function that never settles sends no key after 5 seconds", async () => {
     const fetch = vi.fn().mockImplementation(async () => reply({}));
     const key = vi.fn(() => new Promise<string>(() => {}));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key, fetch, pollMs: 1000 });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key, fetch, pollMs: 1000 });
     await vi.advanceTimersByTimeAsync(4_999);
     expect(fetch).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
@@ -549,7 +564,7 @@ describe("createSwitchClient", () => {
   it("regenerates a stored default key that is invalid", async () => {
     const s = store({ plunz_switch_key: "not a valid key" });
     const fetch = vi.fn().mockImplementation(async () => reply({}));
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: s, fetch });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: s, fetch });
     await c.ready;
     const id = headersOf(fetch, 0)["X-Switch-Key"];
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
@@ -558,7 +573,7 @@ describe("createSwitchClient", () => {
   });
 
   it("get ignores inherited properties", () => {
-    const c = createSwitchClient({ defaults, storage: null });
+    const c = createSwitchClient({ url: URL_DEFAULT, defaults, storage: null });
     expect(c.get("constructor" as never)).toBe(false);
     expect(c.get("toString" as never)).toBe(false);
     expect(c.get("__proto__" as never)).toBe(false);
@@ -569,7 +584,7 @@ describe("createSwitchClient", () => {
     const failing = new Response("oops", { status: 500 });
     const cancel = vi.spyOn(failing.body!, "cancel");
     const fetch = vi.fn().mockResolvedValue(failing);
-    const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "k", fetch });
+    const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key: "k", fetch });
     await c.ready;
     const init = (fetch.mock.calls[0] as unknown as [string, RequestInit])[1];
     expect(init.credentials).toBe("omit");
@@ -583,7 +598,7 @@ describe("createSwitchClient", () => {
     for (const r of [0, 1]) {
       vi.spyOn(Math, "random").mockReturnValue(r);
       const fetch = vi.fn().mockRejectedValue(new Error("offline"));
-      const c = createSwitchClient({ token: TOKEN, defaults, storage: null, key: "k", fetch, pollMs: 1000 });
+      const c = createSwitchClient({ url: URL_DEFAULT, token: TOKEN, defaults, storage: null, key: "k", fetch, pollMs: 1000 });
       await c.ready;
       const start = Date.now();
       let n = fetch.mock.calls.length;

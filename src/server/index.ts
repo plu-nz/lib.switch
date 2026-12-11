@@ -1,13 +1,9 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import {
   CACHE_CONTROL_ERROR,
   CACHE_CONTROL_OK,
-  CONTENT_TYPE_JSON,
-  CORS_ALLOW_HEADERS,
-  CORS_EXPOSE_HEADERS,
   CORS_MAX_AGE_SECONDS,
   ENVIRONMENT_RE,
-  ERROR_STATUS,
   FLAG_RE,
   FLAGS_PATH,
   HEADER_KEY,
@@ -20,47 +16,16 @@ import {
   VARY,
   tokenSecretName,
   type EnvironmentFlags,
-  type ErrorCode,
   type Snapshot,
   type SwitchEnv,
-  type SwitchWorker,
 } from "../contract.js";
 import { etagFor, evaluate, ifNoneMatchMatches, serializeBody, sha256Hex } from "../rollout.js";
+import { baseHeaders, errorResponse, safePath, withCors } from "./http.js";
 
-export type { Snapshot, SwitchEnv, SwitchWorker } from "../contract.js";
+export type { Snapshot, SwitchEnv } from "../contract.js";
 
 const BEARER_RE = /^Bearer ([^\s]+)$/i;
 const CHALLENGE = { "WWW-Authenticate": "Bearer realm=\"switch\"" };
-
-function isApiPath(path: string): boolean {
-  return path === "/v1" || path.startsWith("/v1/");
-}
-
-function withCors(headers: Headers, path: string): Headers {
-  if (isApiPath(path)) {
-    headers.set("Access-Control-Allow-Origin", "*");
-    headers.set("Access-Control-Allow-Headers", CORS_ALLOW_HEADERS);
-    headers.set("Access-Control-Expose-Headers", CORS_EXPOSE_HEADERS);
-  }
-  return headers;
-}
-
-function baseHeaders(cacheControl: string): Headers {
-  return new Headers({
-    "Content-Type": CONTENT_TYPE_JSON,
-    "Cache-Control": cacheControl,
-    "X-Content-Type-Options": "nosniff",
-  });
-}
-
-function errorResponse(code: ErrorCode, path: string, extra?: Record<string, string>): Response {
-  const headers = baseHeaders(CACHE_CONTROL_ERROR);
-  for (const [k, v] of Object.entries(extra ?? {})) headers.set(k, v);
-  return new Response(JSON.stringify({ error: code }), {
-    status: ERROR_STATUS[code],
-    headers: withCors(headers, path),
-  });
-}
 
 /** Constant-time comparison of two strings; no early exit on the first differing character. */
 function timingSafeEqual(a: string, b: string): boolean {
@@ -88,12 +53,16 @@ function normalizeSecret(value: string | undefined): string | undefined {
  * Finds the project and environment whose secret equals the token hash, checking
  * every pair. A hash that matches more than one pair is ambiguous and matches none.
  */
-function authenticate(snapshot: Snapshot, env: SwitchEnv, hash: string): Target | undefined {
+function authenticate(
+  snapshot: Snapshot,
+  readSecret: (name: string) => string | undefined,
+  hash: string,
+): Target | undefined {
   let found: Target | undefined;
   let matches = 0;
   for (const [project, p] of Object.entries(snapshot.projects)) {
     for (const [environment, flags] of Object.entries(p.environments)) {
-      const secret = normalizeSecret(env[tokenSecretName(project, environment)]);
+      const secret = normalizeSecret(readSecret(tokenSecretName(project, environment)));
       if (secret === undefined) continue;
       if (timingSafeEqual(secret, hash)) {
         matches++;
@@ -145,17 +114,25 @@ export function parseSnapshot(value: unknown): Snapshot {
   return value as unknown as Snapshot;
 }
 
+/** Where `createSwitchApp` reads token hashes from. */
+export interface SwitchAppOptions {
+  /**
+   * Returns the token hash (64 hex characters) stored for `SWITCH_TOKEN_<PROJECT>_<ENV>`, or
+   * `undefined`. The Hono context of the current request is passed as the second argument for
+   * runtimes whose secrets are per request (Cloudflare bindings); other runtimes ignore it.
+   */
+  secret(name: string, c: Context): string | undefined;
+}
 /**
- * Builds the Switch Worker for a compiled snapshot (validated at runtime; throws on invalid input). Tokens are verified against
- * the `SWITCH_TOKEN_<PROJECT>_<ENV>` secrets (hash values) of the Worker env.
- * The Worker never logs and never reads anything but the three request headers.
+ * Builds the runtime-neutral Switch app for a compiled snapshot (validated at runtime; throws on
+ * invalid input). Tokens are verified against the hashes returned by `options.secret`.
+ * The app never logs and never reads anything but the three request headers. It uses only the
+ * Fetch API and WebCrypto.
  */
-export function createSwitchWorker(input: unknown): SwitchWorker {
+export function createSwitchApp(input: unknown, options: SwitchAppOptions): Hono<{ Bindings: SwitchEnv }> {
   const snapshot = parseSnapshot(input);
-
   const app = new Hono<{ Bindings: SwitchEnv }>();
-
-  app.onError((_err, c) => errorResponse("internal", new URL(c.req.url).pathname));
+  app.onError((_err, c) => errorResponse("internal", safePath(c.req.raw)));
 
   app.all("*", async (c) => {
     const request = c.req.raw;
@@ -186,7 +163,7 @@ export function createSwitchWorker(input: unknown): SwitchWorker {
     if (bearer === undefined || !TOKEN_RE.test(bearer)) {
       return errorResponse("unauthorized", path, CHALLENGE);
     }
-    const target = authenticate(snapshot, c.env ?? {}, await sha256Hex(bearer));
+    const target = authenticate(snapshot, (name) => options.secret(name, c), await sha256Hex(bearer));
     if (!target) {
       return errorResponse("unauthorized", path, CHALLENGE);
     }
@@ -207,19 +184,5 @@ export function createSwitchWorker(input: unknown): SwitchWorker {
     return new Response(body, { status: 200, headers });
   });
 
-  return {
-    async fetch(request, env) {
-      try {
-        return await app.fetch(request, env);
-      } catch {
-        let path = "/";
-        try {
-          path = new URL(request.url).pathname;
-        } catch {
-          // keep "/"
-        }
-        return errorResponse("internal", path);
-      }
-    },
-  };
+  return app;
 }

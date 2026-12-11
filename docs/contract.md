@@ -1,6 +1,6 @@
 # Switch contract
 
-Version 0.1. Code mirror: [../src/contract.ts](../src/contract.ts) and [../src/rollout.ts](../src/rollout.ts). Test vectors: [../test/vectors.json](../test/vectors.json).
+Version 0.2 (unreleased). Code mirror: [../src/contract.ts](../src/contract.ts) and [../src/rollout.ts](../src/rollout.ts). Test vectors: [../test/vectors.json](../test/vectors.json).
 
 ## Names
 
@@ -48,11 +48,18 @@ Because a flag object holds both `description` and environment states, `descript
 {"schemaVersion":1,"revision":"<40-hex commit>","projects":{"stock":{"environments":{"dev":{"opening_csv":{"enabled":true,"rollout":100}},"prod":{"opening_csv":{"enabled":false,"rollout":100}}}}}}
 ```
 
-`revision` is a 40-character lowercase hex commit or `"local"`. Precedence: `--revision` flag, then `GITHUB_SHA`, then `git rev-parse HEAD`, then `"local"`. `createSwitchWorker` accepts `unknown`, validates the snapshot shape at runtime (`schemaVersion` 1, `revision`, names, states), and throws on invalid input, so a JSON import needs no cast.
+`revision` is a 40-character lowercase hex commit or `"local"`. Precedence: `--revision` flag, then `GITHUB_SHA`, then `git rev-parse HEAD`, then `"local"`. `createSwitchApp` and `createSwitchWorker` accept `unknown`, validates the snapshot shape at runtime (`schemaVersion` 1, `revision`, names, states), and throws on invalid input, so a JSON import needs no cast.
 
 ## HTTP API
 
-Origin `https://switch.plu.nz`.
+The origin is the address of the instance (`address` in `switch.config.yaml`); the package has no default origin. One origin serves the flag API and, from 0.3, the panel.
+
+Reserved paths. `/`, `/panel/`, and `/v1/rules` answer `404 not_found` in 0.2 for every method, like any unknown path. `/` and `/panel/` are reserved for the panel (0.3); `/v1/rules` is reserved for the server SDK (0.4). Instances must not rely on them staying 404. The list is `RESERVED_PATHS` in [../src/contract.ts](../src/contract.ts), and the conformance suite checks it.
+
+### Server and runtimes
+- `createSwitchApp(snapshot, { secret })` (`@plunz/switch/server`) returns a Hono app implementing this whole API. It is runtime-neutral: it uses only the Fetch API and WebCrypto. `secret(name, c)` returns the token hash stored for `SWITCH_TOKEN_<PROJECT>_<ENV>`, or `undefined`; `c` is the Hono context of the request, for runtimes whose secrets are per request. `parseSnapshot` is exported from here too.
+- `createSwitchWorker(snapshot)` (`@plunz/switch/cloudflare`) returns `{ fetch(request, env) }` and reads each secret from the Worker `env`. Its responses are the same as in 0.1.0. `@plunz/switch/worker` is a deprecated alias of `./cloudflare`, kept through 0.x.
+- Every runtime adapter must pass the conformance suite ([../test/conformance.ts](../test/conformance.ts)).
 
 ### GET /v1/flags
 
@@ -98,7 +105,7 @@ No token. Returns `{"ok":true,"revision":"<sha>"}` with `Cache-Control: no-store
 
 ### Logging
 
-The Worker never calls `console.*` and never logs headers. Consumers set `observability.enabled: false` and `workers_dev: false` in their wrangler configuration.
+The server and the adapters never call `console.*` and never logs headers. Consumers set `observability.enabled: false` and `workers_dev: false` in their wrangler configuration.
 
 ## Tokens
 
@@ -120,7 +127,7 @@ switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--ro
 ```
 
 - `<dir>` holds the `<project>.yaml` flags files (non-`.yaml` files are ignored, except `*.yml`, which is an error).
-- `check` validates every file and the cross-checks, and writes nothing.
+- `check` validates every file and the cross-checks, and writes nothing. It also validates the instance configuration: `--config <file>` names it (a missing file is an error); without the option it checks `switch.config.yaml` in the parent directory of `<dir>` (so `flags/` next to `switch.config.yaml`) when that file exists, and skips it otherwise. Problems from the config are prefixed `switch.config.yaml:`.
 - `compile` writes the snapshot (plus a trailing newline) to `<file>`, creating parent directories. `--revision` takes a 40-hex commit or `local`; anything else is a usage error.
 - `token` prints the token, its hash and the secret name; it writes nothing.
 - `set` changes `enabled` and/or `rollout` of one flag in `<dir>/<project>.yaml`, keeping comments and formatting, and re-validates. At least one of `--enabled` and `--rollout` is required. `--project`, `--env` and `--flag` must match the name rules above (and `--env` may not be `description`) before any path is built; otherwise it is a usage error.
@@ -132,7 +139,7 @@ Types: [../src/contract.ts](../src/contract.ts) (`SwitchClientOptions`, `SwitchC
 
 ```ts
 createSwitchClient<D extends Record<string, boolean>>(opts: {
-  url?: string;               // default "https://switch.plu.nz"
+  url: string;                // required: origin of your Switch instance; no default
   token?: string;             // absent: defaults only, never calls fetch
   defaults: D;
   key?: string | (() => string | Promise<string>); // default: random UUID stored at "plunz_switch_key"
@@ -158,7 +165,7 @@ Behaviour:
 
 ## Packaging and versioning
 
-- One package, `@plunz/switch`, with subpath exports `./client`, `./worker`, `./schema/flags.schema.json`, and the bin `switch`.
+- One package, `@plunz/switch`, with subpath exports `./client`, `./server`, `./cloudflare`, `./worker` (deprecated alias of `./cloudflare`), `./schema/flags.schema.json`, `./schema/config.schema.json`, and the bin `switch`.
 - Zero runtime dependencies. `hono`, `yaml`, `ajv`, and `esbuild` are exact-pinned devDependencies bundled into the committed `dist/`. There is no install or prepare script. CI fails if `dist/` is stale.
 - Consumers install by tag: `github:plu-nz/lib.switch#vX.Y.Z`.
 - Releases are annotated tags `vX.Y.Z` on `main` that match `package.json`. Tags are never moved.
