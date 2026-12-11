@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { CONFIG_FILE, ENVIRONMENT_RE, FLAG_RE, PROJECT_RE } from "../contract.js";
+import { basename, dirname, join, resolve } from "node:path";
+import { CONFIG_FILE, ENVIRONMENT_RE, FLAG_RE, INSTANCE_PATH, PROJECT_RE } from "../contract.js";
 import {
   CompileError,
   checkFiles,
@@ -14,6 +14,7 @@ import {
 } from "./compile.js";
 import { configValue, crossCheckConfig, isConfigKey, CONFIG_KEYS, parseConfigText } from "./config.js";
 import { packageVersion, resolveAnswers, writeInstance, INIT_DEFAULTS, type RawAnswers } from "./init.js";
+import { buildInstance, serializeInstance } from "./instance.js";
 import { provision, type Fetch } from "./provision.js";
 import { renderInstance } from "./templates.js";
 import { setFlag } from "./set.js";
@@ -34,7 +35,7 @@ export interface CliIo {
 
 const USAGE = `Usage:
   switch check <dir> [--config <file>]
-  switch compile <dir> --out <file> [--revision <sha>]
+  switch compile <dir> --out <file> [--revision <sha>] [--config <file>]
   switch config get <key> [--config <file>]
   switch init <dir> [--repository <owner/name>] [--address <https-origin>] [--worker-name <name>]
               [--project <name>] [--environments <a,b>] [--owner <@user>] [--account-id-var <NAME>]
@@ -145,7 +146,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         return 0;
       }
       case "compile": {
-        const parsed = parseArgs(rest, ["out", "revision"]);
+        const parsed = parseArgs(rest, ["out", "revision", "config"]);
         const [dir] = exactPositional(parsed, 1) as [string];
         const out = resolve(io.cwd, need(parsed, "out"));
         const revisionFlag = parsed.options.get("revision");
@@ -158,10 +159,34 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
           githubSha: io.env["GITHUB_SHA"],
           git: () => gitHead(root),
         });
-        const snapshot = compileFiles(readDir(root), revision);
+        const files = readDir(root);
+        const snapshot = compileFiles(files, revision);
+        // instance.json (panel data) is written next to --out when switch.config.yaml is found: --config,
+        // else the parent of <dir>. An explicit --config that is missing is an error; an invalid config fails.
+        const configFlag = parsed.options.get("config");
+        const configPath =
+          configFlag === undefined ? join(dirname(root), CONFIG_FILE) : resolve(io.cwd, configFlag);
+        let instance: string | undefined;
+        if (configFlag !== undefined || existsSync(configPath)) {
+          const config = parseConfigText(readFileSync(configPath, "utf8"));
+          const problems = config.problems.map((p) => `${CONFIG_FILE}: ${p}`);
+          if (config.data && problems.length === 0) {
+            problems.push(
+              ...crossCheckConfig(config.data, checkFiles(files).data).map((p) => `${CONFIG_FILE}: ${p}`),
+            );
+          }
+          if (problems.length > 0 || !config.data) throw new CompileError(problems);
+          instance = serializeInstance(buildInstance(config.data)) + "\n";
+        }
         mkdirSync(dirname(out), { recursive: true });
         writeFileSync(out, serializeSnapshot(snapshot) + "\n");
-        io.stdout(`wrote ${out} (revision ${revision})\n`);
+        let tail = "";
+        if (instance !== undefined) {
+          const instancePath = join(dirname(out), basename(INSTANCE_PATH));
+          writeFileSync(instancePath, instance);
+          tail = `; wrote ${instancePath}`;
+        }
+        io.stdout(`wrote ${out} (revision ${revision})${tail}\n`);
         return 0;
       }
       case "config": {

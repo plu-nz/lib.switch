@@ -1,14 +1,8 @@
 import { type Snapshot } from "../contract.js";
-import { type FlagsFile } from "./validate.js";
-export interface SourceFile {
-    /** File name such as "stock.yaml". */
-    name: string;
-    text: string;
-}
-export declare class CompileError extends Error {
-    readonly problems: string[];
-    constructor(problems: string[]);
-}
+import { CompileError } from "../flags/errors.js";
+import { type FlagsFile, type SourceFile } from "../flags/parse.js";
+export { CompileError };
+export type { SourceFile };
 export declare function isRevision(value: string): boolean;
 /**
  * Revision precedence: explicit flag, then GITHUB_SHA, then `git rev-parse HEAD`,

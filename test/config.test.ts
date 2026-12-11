@@ -120,12 +120,13 @@ describe("switch check with a config", () => {
     expect(missing.err.join("")).toContain("nope.yaml");
   });
 
-  it("reports flags and config problems together, and compile ignores the config", async () => {
+  it("reports config problems in check, and compile fails on an invalid config instead of writing a stale instance.json", async () => {
     const dir = instance("version: 9\n");
     const c = capture();
     expect(await run(["check", "flags"], c.io(dir))).toBe(1);
     const out = capture();
-    expect(await run(["compile", "flags", "--out", "s.json", "--revision", "local"], out.io(dir))).toBe(0);
+    expect(await run(["compile", "flags", "--out", "s.json", "--revision", "local"], out.io(dir))).toBe(1);
+    expect(out.err.join("")).toContain("switch.config.yaml");
   });
 });
 

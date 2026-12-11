@@ -6,6 +6,7 @@ YAML-to-snapshot compiler and the `switch` CLI. The only place that may use Node
 - [compile.ts](compile.ts): filename and uniqueness checks, deterministic snapshot, revision precedence (`--revision`, `GITHUB_SHA`, `git rev-parse HEAD`, `local`).
 - [token.ts](token.ts): token generation (`swt_` + 32 random bytes, base64url), hash, secret name.
 - [set.ts](set.ts): edits `enabled` and `rollout` by source range, so comments and formatting stay byte-identical, then re-validates.
+- [instance.ts](instance.ts): builds and serializes `.switch/instance.json` from the config; `compile` writes it next to `--out`.
 - [config.ts](config.ts): parses and validates `switch.config.yaml` against [the config schema](../../schema/config.schema.json).
 - [templates.ts](templates.ts): the files `switch init` writes (config, flags, Worker entry, wrangler, package, caller workflows, README, AGENTS), bundled into the CLI.
 - [init.ts](init.ts): answer defaults and validation, package version, refuse-to-overwrite writes.
@@ -17,7 +18,7 @@ Syntax (also in [the contract](../../docs/contract.md#cli)):
 
 ```
 switch check <dir> [--config <file>]
-switch compile <dir> --out <file> [--revision <sha>]
+switch compile <dir> --out <file> [--revision <sha>] [--config <file>]
 switch token <project> <env>
 switch config get <key> [--config <file>]
 switch init <dir> [--repository ...] [--address ...] [--worker-name ...] [--project ...] [--environments ...] [--owner ...]

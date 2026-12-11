@@ -37,7 +37,7 @@ export interface Snapshot {
 }
 export declare const FLAGS_PATH = "/v1/flags";
 export declare const HEALTH_PATH = "/healthz";
-/** Reserved: the panel (0.3) and the server SDK rules endpoint (0.4). They answer 404 not_found until then. */
+/** Answer 404 not_found unless the instance enables the panel ("/" and "/panel/" are then the panel) or the 0.4 rules endpoint exists. */
 export declare const RESERVED_PATHS: readonly string[];
 export declare const HEADER_KEY = "X-Switch-Key";
 export declare const CACHE_CONTROL_OK = "private, no-cache";
@@ -133,3 +133,159 @@ export interface SwitchConfig {
     };
     environments: Record<string, SwitchConfigEnvironment>;
 }
+export declare const INSTANCE_PATH = ".switch/instance.json";
+export declare const INSTANCE_SCHEMA_VERSION = 1;
+/** Written by `switch compile` from switch.config.yaml; read by the panel at runtime. No secrets. */
+export interface InstanceData {
+    schemaVersion: typeof INSTANCE_SCHEMA_VERSION;
+    /** `owner/name` of the instance repository. */
+    repository: string;
+    /** Public origin of the instance (https, no path). */
+    address: string;
+    /** Change policy per environment, in the order of switch.config.yaml. */
+    environments: Record<string, SwitchConfigEnvironment>;
+}
+export declare const PANEL_PREFIX = "/panel/";
+export declare const PANEL_ASSETS_PREFIX = "/panel/assets/";
+export declare const PANEL_AUTH_PREFIX = "/panel/auth/";
+export declare const PANEL_API_PREFIX = "/panel/api/";
+export declare const PANEL_LOGIN_PATH = "/panel/auth/login";
+export declare const PANEL_CALLBACK_PATH = "/panel/auth/callback";
+export declare const PANEL_LOGOUT_PATH = "/panel/auth/logout";
+export declare const PANEL_SESSION_PATH = "/panel/api/session";
+export declare const PANEL_STATE_PATH = "/panel/api/state";
+export declare const PANEL_CHANGES_PATH = "/panel/api/changes";
+export declare const PANEL_DEPLOYS_PATH = "/panel/api/deploys";
+/** Header every state-changing panel request must carry with the value "1". */
+export declare const PANEL_HEADER = "X-Switch-Panel";
+export declare const SESSION_COOKIE = "switch_session";
+export declare const OAUTH_COOKIE = "switch_oauth";
+/** Lifetime of the sign-in cookie holding `state` and the PKCE verifier. */
+export declare const OAUTH_COOKIE_MAX_AGE_SECONDS = 600;
+/** Runtime secrets of the panel, read through the same resolver as the token hashes. */
+export declare const SECRET_GITHUB_CLIENT_ID = "SWITCH_GITHUB_CLIENT_ID";
+export declare const SECRET_GITHUB_CLIENT_SECRET = "SWITCH_GITHUB_CLIENT_SECRET";
+/** 32 random bytes, base64url: the AES-GCM key of the session cookies. */
+export declare const SECRET_SESSION_KEY = "SWITCH_SESSION_KEY";
+/** Branch every direct commit and pull request targets. */
+export declare const MAIN_BRANCH = "main";
+/** Directory of the flags files in the repository. */
+export declare const FLAGS_DIR = "flags";
+/** Label of the pull requests opened by the panel. */
+export declare const PR_LABEL = "switch";
+export declare const DEPLOY_WORKFLOW = "deploy.yml";
+export type PanelErrorCode = "bad_request" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "branch_protected" | "invalid" | "upstream" | "not_configured" | "internal";
+export declare const PANEL_ERROR_STATUS: Record<PanelErrorCode, number>;
+/** Body of every panel API error. `problems` accompanies `invalid`; `fallback` accompanies `branch_protected`. */
+export interface PanelErrorResponse {
+    error: PanelErrorCode;
+    problems?: string[];
+    fallback?: "pull_request";
+}
+/** `GET /panel/api/session` */
+export interface PanelSession {
+    login: string;
+    avatarUrl: string;
+}
+export interface PanelFlag {
+    description: string;
+    /** Environment to state. */
+    states: Record<string, FlagState>;
+}
+export interface PanelProject {
+    /** Blob SHA of `flags/<project>.yaml` on main; send it back with every change to that file. */
+    sha: string;
+    environments: string[];
+    flags: Record<string, PanelFlag>;
+}
+export interface PanelPullRequest {
+    number: number;
+    title: string;
+    url: string;
+    author: string;
+    createdAt: string;
+}
+/** `GET /panel/api/state`: read live from `main`, not from the compiled snapshot. */
+export interface PanelState {
+    repository: string;
+    /** Commit of main the files were read at. */
+    revision: string;
+    /** Whether the signed-in user may push (and so change anything). */
+    canPush: boolean;
+    environments: Record<string, SwitchConfigEnvironment>;
+    projects: Record<string, PanelProject>;
+    /** Flags files on main that do not validate. */
+    invalid: {
+        file: string;
+        problems: string[];
+    }[];
+    pullRequests: PanelPullRequest[];
+}
+interface PanelChangeBase {
+    project: string;
+}
+interface PanelFileChange extends PanelChangeBase {
+    /** Blob SHA of the file the client based the change on; a mismatch answers 409 conflict. */
+    sha: string;
+}
+/** `POST /panel/api/changes` body: one change per request. */
+export type PanelChange = (PanelFileChange & {
+    type: "set";
+    environment: string;
+    flag: string;
+    enabled?: boolean;
+    rollout?: number;
+    /** "pull_request" forces a pull request on a direct environment; "emergency_off" commits a turn-off directly. */
+    route?: "pull_request" | "emergency_off";
+}) | (PanelFileChange & {
+    type: "create_flag";
+    flag: string;
+    description: string;
+    states?: Record<string, {
+        enabled: boolean;
+        rollout?: number;
+    }>;
+    route?: "pull_request";
+}) | (PanelFileChange & {
+    type: "describe_flag";
+    flag: string;
+    description: string;
+    route?: "pull_request";
+}) | (PanelFileChange & {
+    type: "delete_flag";
+    flag: string;
+    route?: "pull_request";
+}) | (PanelChangeBase & {
+    type: "create_project";
+});
+/** 200 from `POST /panel/api/changes`. */
+export interface PanelChangeResult {
+    route: "direct" | "pull_request";
+    /** Path of the changed file, e.g. `flags/stock.yaml`. */
+    file: string;
+    /** Blob SHA of the file after the change (on main for direct, on the branch for a pull request). */
+    sha: string;
+    commit: {
+        sha: string;
+        url: string;
+    };
+    pullRequest?: {
+        number: number;
+        url: string;
+        branch: string;
+    };
+}
+/** `GET /panel/api/deploys?sha=<commit>` */
+export interface PanelDeploys {
+    sha: string;
+    /** True when this Worker's compiled snapshot is that commit. */
+    live: boolean;
+    run: {
+        id: number;
+        status: string;
+        conclusion: string | null;
+        url: string;
+        createdAt: string;
+    } | null;
+}
+export {};

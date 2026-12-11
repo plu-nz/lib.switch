@@ -1,0 +1,280 @@
+/** The change engine: validates a panel change, edits the flags file, and commits it or opens a pull request. */
+import {
+  ENVIRONMENT_RE,
+  FLAG_RE,
+  FLAGS_DIR,
+  MAIN_BRANCH,
+  PR_LABEL,
+  PROJECT_RE,
+  type InstanceData,
+  type PanelChange,
+  type PanelChangeResult,
+} from "../../contract.js";
+import { CompileError } from "../../flags/errors.js";
+import { checkFile, createFlag, deleteFlag, describeFlag, newProjectFile, setFlag } from "../../flags/standalone.js";
+import { GithubError, failureOf, isProtectionRejection, type RepoApi } from "./github.js";
+import { PanelFailure } from "./failure.js";
+export interface ChangeContext {
+  api: RepoApi;
+  instance: InstanceData;
+  login: string;
+  now: () => number;
+}
+const BLOB_SHA_RE = /^[0-9a-f]{40}$/;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function bad(problem: string): never {
+  throw new PanelFailure("bad_request", [problem]);
+}
+function onlyKeys(body: Record<string, unknown>, allowed: string[]): void {
+  for (const key of Object.keys(body)) if (!allowed.includes(key)) bad(`unknown field "${key}"`);
+}
+function str(body: Record<string, unknown>, key: string, re?: RegExp): string {
+  const value = body[key];
+  if (typeof value !== "string" || (re && !re.test(value))) return bad(`invalid ${key}`);
+  return value;
+}
+function rolloutOf(value: unknown): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 100) {
+    return bad("rollout must be an integer from 0 to 100");
+  }
+  return value;
+}
+/** Validates the body of `POST /panel/api/changes`. */
+export function parseChange(body: unknown): PanelChange {
+  if (!isRecord(body)) return bad("body must be a JSON object");
+  const project = str(body, "project", PROJECT_RE);
+  const route = body["route"];
+  const pullRequestOnly = (): "pull_request" | undefined => {
+    if (route === undefined) return undefined;
+    if (route !== "pull_request") return bad("invalid route");
+    return route;
+  };
+  switch (body["type"]) {
+    case "create_project":
+      onlyKeys(body, ["type", "project"]);
+      return { type: "create_project", project };
+    case "set": {
+      onlyKeys(body, ["type", "project", "sha", "environment", "flag", "enabled", "rollout", "route"]);
+      const change: PanelChange = {
+        type: "set",
+        project,
+        sha: str(body, "sha", BLOB_SHA_RE),
+        environment: str(body, "environment", ENVIRONMENT_RE),
+        flag: str(body, "flag", FLAG_RE),
+      };
+      if (body["enabled"] !== undefined) {
+        if (typeof body["enabled"] !== "boolean") bad("enabled must be a boolean");
+        change.enabled = body["enabled"] as boolean;
+      }
+      if (body["rollout"] !== undefined) change.rollout = rolloutOf(body["rollout"]);
+      if (change.enabled === undefined && change.rollout === undefined) bad("set needs enabled or rollout");
+      if (route !== undefined) {
+        if (route !== "pull_request" && route !== "emergency_off") bad("invalid route");
+        change.route = route as "pull_request" | "emergency_off";
+      }
+      return change;
+    }
+    case "create_flag": {
+      onlyKeys(body, ["type", "project", "sha", "flag", "description", "states", "route"]);
+      const change: PanelChange = {
+        type: "create_flag",
+        project,
+        sha: str(body, "sha", BLOB_SHA_RE),
+        flag: str(body, "flag", FLAG_RE),
+        description: str(body, "description"),
+      };
+      const route2 = pullRequestOnly();
+      if (route2) change.route = route2;
+      const states = body["states"];
+      if (states !== undefined) {
+        if (!isRecord(states)) return bad("states must be an object");
+        change.states = {};
+        for (const [env, s] of Object.entries(states)) {
+          if (!ENVIRONMENT_RE.test(env) || !isRecord(s)) return bad(`invalid state for "${env}"`);
+          onlyKeys(s, ["enabled", "rollout"]);
+          if (typeof s["enabled"] !== "boolean") return bad(`invalid state for "${env}"`);
+          change.states[env] =
+            s["rollout"] === undefined
+              ? { enabled: s["enabled"] }
+              : { enabled: s["enabled"], rollout: rolloutOf(s["rollout"]) };
+        }
+      }
+      return change;
+    }
+    case "describe_flag": {
+      onlyKeys(body, ["type", "project", "sha", "flag", "description", "route"]);
+      const change: PanelChange = {
+        type: "describe_flag",
+        project,
+        sha: str(body, "sha", BLOB_SHA_RE),
+        flag: str(body, "flag", FLAG_RE),
+        description: str(body, "description"),
+      };
+      const route2 = pullRequestOnly();
+      if (route2) change.route = route2;
+      return change;
+    }
+    case "delete_flag": {
+      onlyKeys(body, ["type", "project", "sha", "flag", "route"]);
+      const change: PanelChange = {
+        type: "delete_flag",
+        project,
+        sha: str(body, "sha", BLOB_SHA_RE),
+        flag: str(body, "flag", FLAG_RE),
+      };
+      const route2 = pullRequestOnly();
+      if (route2) change.route = route2;
+      return change;
+    }
+    default:
+      return bad("unknown change type");
+  }
+}
+/** Maps a failed GitHub call to a panel failure. */
+export function githubFailure(error: unknown): PanelFailure {
+  if (error instanceof PanelFailure) return error;
+  if (error instanceof GithubError) {
+    if (isProtectionRejection(error)) return new PanelFailure("branch_protected", undefined, "pull_request");
+    const code = failureOf(error);
+    return new PanelFailure(code === "invalid" ? "invalid" : code, code === "invalid" && error.detail ? [error.detail] : undefined);
+  }
+  return new PanelFailure("internal");
+}
+function stamp(ms: number): string {
+  return new Date(ms).toISOString().replace(/[-:]/g, "").replace(".", "");
+}
+const toProblems = (error: unknown): never => {
+  if (error instanceof CompileError) throw new PanelFailure("invalid", error.problems);
+  throw error;
+};
+/** Applies one change. Throws `PanelFailure`. */
+export async function applyChange(ctx: ChangeContext, change: PanelChange): Promise<PanelChangeResult> {
+  const { api, instance } = ctx;
+  const path = `${FLAGS_DIR}/${change.project}.yaml`;
+  const name = `${change.project}.yaml`;
+  try {
+    if (!(await api.repo()).permissions.push) throw new PanelFailure("forbidden");
+    const mainSha = await api.head(MAIN_BRANCH);
+    const policy = (env: string) => instance.environments[env]?.change ?? "pull_request";
+    let text: string;
+    let message: string;
+    let route: "direct" | "pull_request";
+    let fileSha: string | undefined;
+    if (change.type === "create_project") {
+      if (await api.read(path, mainSha)) throw new PanelFailure("conflict");
+      try {
+        text = newProjectFile(change.project, Object.keys(instance.environments));
+      } catch (error) {
+        return toProblems(error);
+      }
+      message = `flags: create project ${change.project}`;
+      route = "pull_request";
+    } else {
+      const file = await api.read(path, mainSha);
+      if (!file) throw new PanelFailure("not_found");
+      if (file.sha !== change.sha) throw new PanelFailure("conflict");
+      fileSha = file.sha;
+      const checked = checkFile({ name, text: file.text });
+      if (!checked.data) throw new PanelFailure("invalid", checked.problems);
+      const data = checked.data;
+      const anyPullRequest = data.environments.some((e) => policy(e) === "pull_request");
+      const forced = change.route === "pull_request";
+      try {
+        switch (change.type) {
+          case "set": {
+            if (!data.environments.includes(change.environment)) {
+              throw new PanelFailure("invalid", [`unknown environment "${change.environment}"`]);
+            }
+            text = setFlag(file.text, {
+              name,
+              project: change.project,
+              env: change.environment,
+              flag: change.flag,
+              enabled: change.enabled,
+              rollout: change.rollout,
+            });
+            const summary =
+              (change.enabled === undefined ? "" : ` enabled=${change.enabled}`) +
+              (change.rollout === undefined ? "" : ` rollout=${change.rollout}`);
+            message = `flags: set ${change.project}/${change.environment}/${change.flag}${summary}`;
+            if (change.route === "emergency_off") {
+              const onlyOff = change.enabled === false && change.rollout === undefined;
+              if (!instance.environments[change.environment]?.emergency_off || !onlyOff) {
+                throw new PanelFailure("invalid", [
+                  "emergency_off is not enabled for this environment, or the change is not a plain turn-off",
+                ]);
+              }
+              route = "direct";
+            } else {
+              route = forced ? "pull_request" : policy(change.environment);
+            }
+            break;
+          }
+          case "create_flag":
+            text = createFlag(file.text, {
+              name,
+              project: change.project,
+              flag: change.flag,
+              description: change.description,
+              states: change.states,
+            });
+            message = `flags: create ${change.project}/${change.flag}`;
+            route = forced || anyPullRequest ? "pull_request" : "direct";
+            break;
+          case "describe_flag":
+            text = describeFlag(file.text, {
+              name,
+              project: change.project,
+              flag: change.flag,
+              description: change.description,
+            });
+            message = `flags: describe ${change.project}/${change.flag}`;
+            route = forced || anyPullRequest ? "pull_request" : "direct";
+            break;
+          case "delete_flag": {
+            const flag = data.flags[change.flag];
+            if (!flag) throw new PanelFailure("invalid", [`unknown flag "${change.flag}"`]);
+            const on = data.environments.filter((e) => (flag[e] as { enabled?: boolean } | undefined)?.enabled === true);
+            if (on.length > 0) {
+              throw new PanelFailure("invalid", [`flag "${change.flag}" is on in ${on.join(", ")}; turn it off everywhere first`]);
+            }
+            text = deleteFlag(file.text, { name, project: change.project, flag: change.flag });
+            message = `flags: delete ${change.project}/${change.flag}`;
+            route = forced || anyPullRequest ? "pull_request" : "direct";
+            break;
+          }
+        }
+      } catch (error) {
+        return toProblems(error);
+      }
+      if (text === file.text) throw new PanelFailure("invalid", ["no change: the file already has this content"]);
+    }
+    if (route === "direct") {
+      try {
+        const put = await api.put({ path, branch: MAIN_BRANCH, message, text, sha: fileSha });
+        return { route, file: path, sha: put.sha, commit: put.commit };
+      } catch (error) {
+        throw githubFailure(error);
+      }
+    }
+    const branch = `switch/${ctx.login}/${stamp(ctx.now())}`;
+    await api.createBranch(branch, mainSha);
+    const put = await api.put({ path, branch, message, text, sha: fileSha });
+    const pr = await api.openPullRequest({
+      title: message,
+      body: `Opened from the Switch panel by @${ctx.login.replace(/[^A-Za-z0-9-]/g, "")}.`,
+      head: branch,
+      base: MAIN_BRANCH,
+    });
+    try {
+      await api.label(pr.number, PR_LABEL);
+    } catch {
+      // The pull request exists; a missing label only hides it from the panel's list.
+    }
+    return { route, file: path, sha: put.sha, commit: put.commit, pullRequest: { ...pr, branch } };
+  } catch (error) {
+    throw githubFailure(error);
+  }
+}
