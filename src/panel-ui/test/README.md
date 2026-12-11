@@ -1,0 +1,8 @@
+# src/panel-ui/test
+Vitest tests for the app (run by `pnpm test`; the component test uses happy-dom).
+- [i18n.test.ts](i18n.test.ts): catalogs have the same keys and placeholders; locale priority.
+- [api.test.ts](api.test.ts): headers, serialization of calls, errors.
+- [store.test.ts](store.test.ts): conflict, branch protection fallback, deploy polling, sign-out.
+- [app.test.tsx](app.test.tsx): rendering, read-only mode, signed-out view.
+- [fixtures.ts](fixtures.ts): a fake API and sample state.
+Parent: [../README.md](../README.md)

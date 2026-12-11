@@ -1,0 +1,75 @@
+/* Panel layout. Colors, focus, and controls come from the PLUNZ design system tokens (--plz-*). */
+html,body{margin:0;padding:0}
+body{background:#0f0f0f}
+@media(prefers-color-scheme:light){body{background:#f7f7f9}}
+.sw-app{min-height:100dvh;font-family:system-ui,sans-serif;line-height:1.5}
+.sw-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sw-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--plz-space-3);padding:var(--plz-space-3) var(--plz-space-4);border-bottom:1px solid var(--plz-line);background:var(--plz-surface)}
+.sw-header__title{margin:0;font-size:1.25rem}
+.sw-header__tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--plz-space-3)}
+.sw-header select,.sw-dialog select{min-height:40px;padding:6px 10px;border:1px solid var(--plz-subtle);border-radius:var(--plz-radius);background:var(--plz-bg);color:var(--plz-text);font:inherit}
+.sw-header select:focus-visible,.sw-switch:focus-visible,.sw-radios input:focus-visible,.sw-dialog a:focus-visible,.sw-main a:focus-visible{outline:2px solid var(--plz-focus);outline-offset:3px}
+.sw-avatar{border-radius:50%;display:block}
+.sw-login{font-weight:700}
+.sw-main{max-width:56rem;margin:0 auto;padding:var(--plz-space-4);display:flex;flex-direction:column;gap:var(--plz-space-4)}
+.sw-center{display:flex;flex-direction:column;align-items:center;gap:var(--plz-space-4);padding:var(--plz-space-6) var(--plz-space-4)}
+.sw-signin{display:flex;flex-direction:column;gap:var(--plz-space-4);width:min(100%,24rem);align-items:flex-start}
+.sw-signin h2{margin:0}
+.sw-repo{display:flex;align-items:center;justify-content:space-between;gap:var(--plz-space-3)}
+.sw-hint{color:var(--plz-muted);font-size:.875rem;margin:0}
+.sw-error{margin:0;padding:var(--plz-space-3);border:1px solid var(--plz-red);border-radius:var(--plz-radius);color:var(--plz-text)}
+.sw-banner{margin:0;padding:var(--plz-space-3);border:1px solid var(--plz-yellow);border-radius:var(--plz-radius)}
+.sw-project{display:flex;flex-direction:column;gap:var(--plz-space-3)}
+.sw-project__head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--plz-space-3)}
+.sw-project__head h3{margin:0;font-size:1.125rem}
+.sw-project__head .sw-hint{flex:1}
+.sw-flags{display:grid;gap:var(--plz-space-3);grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))}
+.sw-flag__head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--plz-space-2)}
+.sw-flag__name{margin:0;font:700 1rem ui-monospace,monospace;overflow-wrap:anywhere}
+.sw-flag__tools{display:flex;gap:var(--plz-space-1)}
+.sw-flag__desc{margin:var(--plz-space-2) 0 var(--plz-space-3);color:var(--plz-muted)}
+.sw-envs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--plz-space-2)}
+.sw-env{display:grid;grid-template-columns:1fr auto;align-items:center;gap:var(--plz-space-2) var(--plz-space-3);padding-top:var(--plz-space-2);border-top:1px solid var(--plz-line)}
+.sw-env__who{display:flex;flex-wrap:wrap;align-items:center;gap:var(--plz-space-2)}
+.sw-env__name{font-weight:700}
+.sw-env__state{display:flex;flex-direction:column;font-weight:700;color:var(--plz-subtle);grid-column:1}
+.sw-env__state[data-on=true]{color:var(--plz-accent)}
+.sw-env__state small{font-weight:400;color:var(--plz-muted)}
+.sw-env .sw-switch{grid-column:2;grid-row:1 / span 2;justify-self:end}
+.sw-env .plz-button{grid-column:2;justify-self:end}
+.sw-badge{font-size:.75rem;padding:2px 8px;border:1px solid var(--plz-subtle);border-radius:999px;color:var(--plz-muted)}
+.sw-badge[data-policy=pull_request]{border-color:var(--plz-mauve)}
+.sw-project__new{display:flex}
+.sw-prs h3{margin:0 0 var(--plz-space-2)}
+.sw-prs ul{margin:0;padding-left:var(--plz-space-4)}
+.sw-prs a,.sw-status a{color:var(--plz-accent)}
+.sw-switch{position:relative;width:52px;min-height:44px;padding:0;border:0;background:transparent;cursor:pointer;flex:none}
+.sw-switch::before{content:"";position:absolute;left:0;top:10px;width:52px;height:24px;border-radius:999px;background:var(--plz-subtle);transition:background-color .15s}
+.sw-switch[aria-checked=true]::before{background:var(--plz-accent)}
+.sw-switch__thumb{position:absolute;left:3px;top:13px;width:18px;height:18px;border-radius:50%;background:var(--plz-bg);transition:transform .15s}
+.sw-switch[aria-checked=true] .sw-switch__thumb{transform:translateX(28px)}
+.sw-switch:disabled{opacity:.5;cursor:not-allowed}
+.sw-status{display:flex;flex-wrap:wrap;align-items:center;gap:var(--plz-space-3);padding:var(--plz-space-3);border:1px solid var(--plz-line);border-left:4px solid var(--plz-blue);border-radius:var(--plz-radius);background:var(--plz-surface)}
+.sw-status[data-step=live],.sw-status[data-step=opened]{border-left-color:var(--plz-green)}
+.sw-status[data-step=failed],.sw-status[data-step=timeout]{border-left-color:var(--plz-red)}
+.sw-status__text{flex:1;min-width:12rem}
+.sw-dialog{width:min(100% - 24px,30rem);max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--plz-line);border-radius:var(--plz-radius,0);background:var(--plz-surface);color:var(--plz-text)}
+.sw-dialog::backdrop{background:rgb(0 0 0 / .6)}
+.sw-dialog__body{padding:var(--plz-space-4)}
+.sw-dialog__title{margin:0 0 var(--plz-space-3);font-size:1.125rem;overflow-wrap:anywhere}
+.sw-form{display:flex;flex-direction:column;gap:var(--plz-space-4)}
+.sw-form p{margin:0}
+.sw-summary{font-weight:700;overflow-wrap:anywhere}
+.sw-row{display:flex;align-items:center;justify-content:space-between;gap:var(--plz-space-3)}
+.sw-radios{display:flex;flex-direction:column;gap:var(--plz-space-2);margin:0;padding:var(--plz-space-3);border:1px solid var(--plz-line);border-radius:var(--plz-radius)}
+.sw-radios legend{padding:0 var(--plz-space-2);font-size:.8125rem;font-weight:700}
+.sw-radios label{display:flex;align-items:flex-start;gap:var(--plz-space-2);min-height:32px}
+.sw-radios input[type=radio]{margin-top:4px;accent-color:var(--plz-accent)}
+.sw-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--plz-space-2)}
+@media(prefers-reduced-motion:reduce){.sw-switch::before,.sw-switch__thumb{transition:none}}
+@media(min-width:40rem){.sw-env{grid-template-columns:1fr auto auto auto}.sw-env__state{grid-column:auto}.sw-env .sw-switch,.sw-env .plz-button{grid-column:auto;grid-row:auto}}
+
+/* The design system's accent text on outline buttons is too light on the light surface (below 4.5:1); use body text and keep the accent as the border. */
+.sw-app .plz-button--outline {
+  color: var(--plz-text);
+}
