@@ -9,6 +9,12 @@ All notable changes are recorded here. Versions follow the policy in [docs/contr
 - `switch.config.yaml` and `schema/config.schema.json` (exported as `@plunz/switch/schema/config.schema.json`): `version`, `repository`, `address`, optional `panel_address`, `runtime: cloudflare` with `cloudflare.worker_name` and `cloudflare.account_id_var`, and per-environment `change` and `emergency_off`.
 - `switch check <dir> [--config <file>]` validates the configuration: the given file, or `switch.config.yaml` in the parent of `<dir>` when it exists.
 - The HTTP tests are now a conformance suite that every runtime adapter must pass.
+- Reusable workflows `instance-check.yml`, `instance-deploy.yml`, and `instance-toggle.yml` (`workflow_call`), ported from the reference instance; address, Worker name, and account variable come from `switch.config.yaml`.
+- `switch config get <key>`: prints one value of the instance configuration.
+- `switch init <dir>`: scaffolds an instance (config, flags, Worker entry, wrangler, package pinning the release tarball, caller workflows, CODEOWNERS, README, AGENTS). It never overwrites files.
+- `switch provision`: sets one hashed token secret per project and environment on the Worker through the Cloudflare API, idempotent, with `--rotate` and optional `gh` setup of the GitHub secret and variable.
+- `switch check` cross-checks the config against the flags files: every environment used must be listed, and every listed environment must be used.
+- `docs/adopting.md` (stub) with the Cloudflare token permissions.
 ### Changed
 - **Breaking:** `createSwitchClient` requires `url`; the `https://switch.plu.nz` default (`API_ORIGIN`, `DEFAULT_URL`) is removed. A missing `url` throws a `TypeError`.
 - `/`, `/panel/`, and `/v1/rules` are documented as reserved; they still answer 404.

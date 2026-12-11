@@ -11,11 +11,15 @@ Status: 0.1.0 released; 0.2 (the self-hosted kit) is in progress, see [docs/plan
   ```bash
   switch check <dir> [--config <file>]
   switch compile <dir> --out <file> [--revision <sha>]
+  switch config get <key>
+  switch init <dir> --repository <owner/name> --address <https-origin>
+  switch provision [<dir>]
   switch token <project> <env>
   switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
   ```
 
 - **Server** (`@plunz/switch/server`): `createSwitchApp(snapshot, { secret })` returns a runtime-neutral Hono app serving the HTTP API with token auth and ETag. `parseSnapshot` is exported too.
+- **Instance kit**: `switch init <dir>` scaffolds an instance, `switch provision` creates its Worker secrets, and `.github/workflows/instance-*.yml` are reusable workflows (check, deploy, toggle). See [docs/adopting.md](docs/adopting.md).
 - **Cloudflare Worker** (`@plunz/switch/cloudflare`): `createSwitchWorker(snapshot)` wires the server to the Worker `env`. `@plunz/switch/worker` is a deprecated alias.
 - **SDK** (`@plunz/switch/client`): `createSwitchClient({ url, defaults, token, ... })` (`url` is required) returns a client with `get`, `subscribe`, `ready`, `refresh`, and `close`. Local defaults are mandatory and used when offline or without a token.
 - **Schemas**: `@plunz/switch/schema/flags.schema.json` and `@plunz/switch/schema/config.schema.json` (for `switch.config.yaml`).

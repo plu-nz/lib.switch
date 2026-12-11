@@ -1,0 +1,102 @@
+name: Instance deploy
+
+# Reusable workflow for Switch instances. Call it from the instance repository, pinned to a
+# release tag of plu-nz/lib.switch, and pass the secret explicitly:
+#   secrets:
+#     CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+# The Cloudflare account ID is read from the repository variable named by
+# `cloudflare.account_id_var` in switch.config.yaml. Address and Worker name come from the
+# same file.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit SHA to deploy. Defaults to the commit of the calling workflow.
+        type: string
+        required: false
+        default: ''
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        description: Cloudflare API token that may deploy the Worker and its custom domain.
+        required: true
+
+permissions:
+  contents: read
+
+# Do not set the same group in a calling workflow: it would block this one.
+concurrency:
+  group: switch-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - name: Resolve deployed revision
+        id: rev
+        run: |
+          {
+            echo "sha=$(git rev-parse HEAD)"
+            echo "commit_ts=$(git log -1 --format=%ct)"
+          } >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Read the instance configuration
+        id: cfg
+        run: |
+          {
+            echo "address=$(pnpm exec switch config get address)"
+            echo "worker_name=$(pnpm exec switch config get worker_name)"
+            echo "account_id_var=$(pnpm exec switch config get account_id_var)"
+          } >> "$GITHUB_OUTPUT"
+      # Stamps the deployed SHA: GITHUB_SHA is the triggering commit, which is stale when a
+      # toggle workflow calls this one.
+      - name: Validate and compile
+        env:
+          DEPLOY_SHA: ${{ steps.rev.outputs.sha }}
+        run: |
+          pnpm exec switch check flags
+          pnpm exec switch compile flags --out .switch/snapshot.json --revision "$DEPLOY_SHA"
+          pnpm exec tsc --noEmit
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars[steps.cfg.outputs.account_id_var] }}
+          WORKER_NAME: ${{ steps.cfg.outputs.worker_name }}
+        run: pnpm exec wrangler deploy --name "$WORKER_NAME"
+      - name: Measure propagation
+        env:
+          ADDRESS: ${{ steps.cfg.outputs.address }}
+          DEPLOY_SHA: ${{ steps.rev.outputs.sha }}
+          COMMIT_TS: ${{ steps.rev.outputs.commit_ts }}
+        run: |
+          deadline=$((SECONDS + 120))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            live=$(curl -fsS --max-time 5 "$ADDRESS/healthz" | jq -r '.revision' || true)
+            if [ "$live" = "$DEPLOY_SHA" ]; then
+              elapsed=$(( $(date +%s) - COMMIT_TS ))
+              {
+                echo "### Switch propagation"
+                echo "Revision \`$DEPLOY_SHA\` was live ${elapsed}s after the commit timestamp."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 3
+          done
+          {
+            echo "### Switch propagation"
+            echo "Revision \`$DEPLOY_SHA\` was not live within 120s."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::$ADDRESS did not report the deployed revision within 120s"
+          exit 1

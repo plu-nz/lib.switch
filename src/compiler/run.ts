@@ -12,7 +12,10 @@ import {
   serializeSnapshot,
   type SourceFile,
 } from "./compile.js";
-import { parseConfigText } from "./config.js";
+import { configValue, crossCheckConfig, isConfigKey, CONFIG_KEYS, parseConfigText } from "./config.js";
+import { packageVersion, resolveAnswers, writeInstance, INIT_DEFAULTS, type RawAnswers } from "./init.js";
+import { provision, type Fetch } from "./provision.js";
+import { renderInstance } from "./templates.js";
 import { setFlag } from "./set.js";
 import { generateToken } from "./token.js";
 
@@ -21,11 +24,21 @@ export interface CliIo {
   stderr(text: string): void;
   env: Record<string, string | undefined>;
   cwd: string;
+  /** Asks one question and returns the answer; absent when there is no terminal. */
+  prompt?: (question: string, fallback?: string) => Promise<string>;
+  /** Cloudflare API transport for `provision`; defaults to the global fetch. */
+  fetch?: Fetch;
+  /** Runs an external command (the GitHub CLI); `input` goes to its stdin. */
+  exec?: (command: string, args: string[], input?: string) => { status: number | null; stdout: string };
 }
 
 const USAGE = `Usage:
   switch check <dir> [--config <file>]
   switch compile <dir> --out <file> [--revision <sha>]
+  switch config get <key> [--config <file>]
+  switch init <dir> [--repository <owner/name>] [--address <https-origin>] [--worker-name <name>]
+              [--project <name>] [--environments <a,b>] [--owner <@user>] [--account-id-var <NAME>]
+  switch provision [<dir>] [--account-id <id>] [--rotate <project/env>[,...]] [--github | --no-github]
   switch token <project> <env>
   switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
 `;
@@ -37,13 +50,22 @@ interface Parsed {
   options: Map<string, string>;
 }
 
-function parseArgs(args: readonly string[], allowed: readonly string[]): Parsed {
+function parseArgs(
+  args: readonly string[],
+  allowed: readonly string[],
+  booleans: readonly string[] = [],
+): Parsed {
   const positional: string[] = [];
   const options = new Map<string, string>();
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] as string;
     if (arg.startsWith("--")) {
       const name = arg.slice(2);
+      if (booleans.includes(name)) {
+        if (options.has(name)) throw new UsageError(`${arg} given twice`);
+        options.set(name, "true");
+        continue;
+      }
       if (!allowed.includes(name)) throw new UsageError(`unknown option ${arg}`);
       const value = args[++i];
       if (value === undefined) throw new UsageError(`${arg} needs a value`);
@@ -111,11 +133,11 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         const checkConfig = configFlag !== undefined || existsSync(configPath);
         const { data, problems } = checkFiles(readDir(root));
         if (checkConfig) {
-          problems.push(
-            ...parseConfigText(readFileSync(configPath, "utf8")).problems.map(
-              (p) => `${CONFIG_FILE}: ${p}`,
-            ),
-          );
+          const config = parseConfigText(readFileSync(configPath, "utf8"));
+          problems.push(...config.problems.map((p) => `${CONFIG_FILE}: ${p}`));
+          if (config.data && problems.length === 0) {
+            problems.push(...crossCheckConfig(config.data, data).map((p) => `${CONFIG_FILE}: ${p}`));
+          }
         }
         if (problems.length > 0) throw new CompileError(problems);
         const tail = checkConfig ? `; ${CONFIG_FILE} ok` : "";
@@ -140,6 +162,144 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         mkdirSync(dirname(out), { recursive: true });
         writeFileSync(out, serializeSnapshot(snapshot) + "\n");
         io.stdout(`wrote ${out} (revision ${revision})\n`);
+        return 0;
+      }
+      case "config": {
+        const parsed = parseArgs(rest, ["config"]);
+        const [action, key] = exactPositional(parsed, 2) as [string, string];
+        if (action !== "get") throw new UsageError(`unknown config command "${action}"; use "get"`);
+        if (!isConfigKey(key)) throw new UsageError(`unknown key "${key}"; one of ${CONFIG_KEYS.join(", ")}`);
+        const file = resolve(io.cwd, parsed.options.get("config") ?? CONFIG_FILE);
+        const config = parseConfigText(readFileSync(file, "utf8"));
+        if (!config.data) throw new CompileError(config.problems.map((p) => `${CONFIG_FILE}: ${p}`));
+        const value = configValue(config.data, key);
+        if (value === undefined) throw new CompileError([`${CONFIG_FILE}: ${key} is not set`]);
+        io.stdout(`${value}\n`);
+        return 0;
+      }
+      case "init": {
+        const parsed = parseArgs(rest, [
+          "repository",
+          "address",
+          "worker-name",
+          "project",
+          "environments",
+          "owner",
+          "account-id-var",
+        ]);
+        const [dir] = exactPositional(parsed, 1) as [string];
+        const o = parsed.options;
+        const raw: RawAnswers = {
+          repository: o.get("repository"),
+          address: o.get("address"),
+          workerName: o.get("worker-name"),
+          accountIdVar: o.get("account-id-var"),
+          project: o.get("project"),
+          environments: o.get("environments"),
+          owner: o.get("owner"),
+        };
+        const ask = async (key: keyof RawAnswers, question: string, fallback?: string): Promise<void> => {
+          if (raw[key] !== undefined || io.prompt === undefined) return;
+          const answer = (await io.prompt(question, fallback)).trim();
+          raw[key] = answer === "" ? fallback : answer;
+        };
+        await ask("repository", "Instance repository (owner/name)");
+        await ask("address", "Public address (https://host)");
+        await ask("workerName", "Worker name", INIT_DEFAULTS.workerName);
+        await ask("project", "First project", INIT_DEFAULTS.project);
+        await ask("environments", "Environments (comma separated)", INIT_DEFAULTS.environments);
+        await ask("owner", "CODEOWNERS owner (@user or @org/team)", `@${(raw.repository ?? "").split("/")[0] ?? ""}`);
+        const { answers, problems } = resolveAnswers(raw);
+        if (!answers) {
+          const missing = [
+            raw.repository === undefined ? "--repository" : "",
+            raw.address === undefined ? "--address" : "",
+          ].filter(Boolean);
+          throw new CompileError([
+            ...problems,
+            ...(missing.length > 0 ? [`${missing.join(" and ")} required without a terminal`] : []),
+          ]);
+        }
+        const root = resolve(io.cwd, dir);
+        const written = writeInstance(root, renderInstance(answers, packageVersion()));
+        io.stdout(`wrote ${written.length} files to ${root}\nNext: pnpm install, commit pnpm-lock.yaml, then see README.md.\n`);
+        return 0;
+      }
+      case "provision": {
+        const parsed = parseArgs(rest, ["account-id", "rotate"], ["github", "no-github"]);
+        if (parsed.positional.length > 1) throw new UsageError("expected at most 1 argument");
+        if (parsed.options.has("github") && parsed.options.has("no-github")) {
+          throw new UsageError("--github and --no-github exclude each other");
+        }
+        const root = resolve(io.cwd, parsed.positional[0] ?? ".");
+        const apiToken = io.env["CLOUDFLARE_API_TOKEN"];
+        if (!apiToken) throw new UsageError("CLOUDFLARE_API_TOKEN must hold a token for this run");
+        const accountId = parsed.options.get("account-id") ?? io.env["CLOUDFLARE_ACCOUNT_ID"];
+        if (!accountId) throw new UsageError("--account-id or CLOUDFLARE_ACCOUNT_ID is required");
+        const rotate = (parsed.options.get("rotate") ?? "").split(",").filter((r) => r !== "");
+        const config = parseConfigText(readFileSync(join(root, CONFIG_FILE), "utf8"));
+        const { data: flags, problems } = checkFiles(readDir(join(root, "flags")));
+        if (!config.data) problems.push(...config.problems.map((p) => `${CONFIG_FILE}: ${p}`));
+        else if (problems.length === 0) {
+          problems.push(...crossCheckConfig(config.data, flags).map((p) => `${CONFIG_FILE}: ${p}`));
+        }
+        if (problems.length > 0 || !config.data) throw new CompileError(problems);
+        const cfg = config.data;
+        const pairs = flags.flatMap((f) => f.environments.map((environment) => ({ project: f.project, environment })));
+        for (const r of rotate) {
+          if (!pairs.some((p) => `${p.project}/${p.environment}` === r)) {
+            throw new UsageError(`--rotate ${r}: not a project/environment of this instance`);
+          }
+        }
+        const doFetch: Fetch = io.fetch ?? ((url, init) => globalThis.fetch(url, init));
+        const result = await provision({
+          apiToken,
+          accountId,
+          workerName: cfg.cloudflare.worker_name,
+          address: cfg.address,
+          pairs,
+          rotate,
+          fetch: doFetch,
+        });
+        io.stdout(`zone ${result.zone ?? "?"} found in account ${accountId}\n`);
+        // GitHub: the deploy workflow needs a secret and a variable.
+        const secretCmd = `gh secret set CLOUDFLARE_API_TOKEN --repo ${cfg.repository}`;
+        const varCmd = `gh variable set ${cfg.cloudflare.account_id_var} --repo ${cfg.repository} --body ${accountId}`;
+        const exec = io.exec;
+        const ghReady = exec !== undefined && exec("gh", ["auth", "status"]).status === 0;
+        let setGithub = false;
+        if (parsed.options.has("github")) {
+          if (!ghReady || exec === undefined) throw new CompileError(["--github needs the GitHub CLI (gh) installed and authenticated"]);
+          setGithub = true;
+        } else if (!parsed.options.has("no-github") && ghReady && io.prompt) {
+          setGithub = /^y(es)?$/i.test((await io.prompt(`Set the GitHub secret and variable on ${cfg.repository} with gh? [y/N]`, "n")).trim());
+        }
+        if (setGithub && exec) {
+          const a = exec("gh", ["secret", "set", "CLOUDFLARE_API_TOKEN", "--repo", cfg.repository], apiToken);
+          const b = exec("gh", ["variable", "set", cfg.cloudflare.account_id_var, "--repo", cfg.repository, "--body", accountId]);
+          if (a.status !== 0 || b.status !== 0) throw new CompileError(["gh could not set the secret or variable"]);
+          io.stdout(`set secret CLOUDFLARE_API_TOKEN and variable ${cfg.cloudflare.account_id_var} on ${cfg.repository}\n`);
+          io.stdout("note: the secret holds the token used for this run; use a token that may deploy the Worker and its custom domain\n");
+        } else {
+          io.stdout(
+            `GitHub setup for the deploy workflow (the secret needs a token that may deploy the Worker and its custom domain; see docs/adopting.md):\n  ${secretCmd}\n  ${varCmd}\n`,
+          );
+        }
+        if (result.workerMissing) {
+          io.stderr(
+            `error: Worker "${cfg.cloudflare.worker_name}" does not exist yet, so no secret was set.\nPush to main so the deploy workflow creates it (it needs the GitHub secret and variable above), then run \`switch provision\` again.\n`,
+          );
+          return 1;
+        }
+        for (const name of result.skipped) io.stdout(`exists, skipped: ${name}\n`);
+        if (result.created.length > 0) {
+          io.stdout("Tokens (shown once; store them now, only their hashes are kept):\n");
+          for (const t of result.created) {
+            io.stdout(`  ${t.project}/${t.environment}  ${t.secretName}  ${t.token}\n`);
+          }
+        } else {
+          io.stdout("Nothing to do: every token secret exists. Use --rotate <project>/<env> to replace one.\n");
+        }
         return 0;
       }
       case "token": {

@@ -8644,27 +8644,27 @@ var require_stringifyString = __commonJS({
       return true;
     }
     function doubleQuotedString(value, ctx) {
-      const json = JSON.stringify(value);
+      const json2 = JSON.stringify(value);
       if (ctx.options.doubleQuotedAsJSON)
-        return json;
+        return json2;
       const { implicitKey } = ctx;
       const minMultiLineLength = ctx.options.doubleQuotedMinMultiLineLength;
       const indent = ctx.indent || (containsDocumentMarker(value) ? "  " : "");
       let str = "";
       let start = 0;
-      for (let i = 0, ch = json[i]; ch; ch = json[++i]) {
-        if (ch === " " && json[i + 1] === "\\" && json[i + 2] === "n") {
-          str += json.slice(start, i) + "\\ ";
+      for (let i = 0, ch = json2[i]; ch; ch = json2[++i]) {
+        if (ch === " " && json2[i + 1] === "\\" && json2[i + 2] === "n") {
+          str += json2.slice(start, i) + "\\ ";
           i += 1;
           start = i;
           ch = "\\";
         }
         if (ch === "\\")
-          switch (json[i + 1]) {
+          switch (json2[i + 1]) {
             case "u":
               {
-                str += json.slice(start, i);
-                const code = json.substr(i + 2, 4);
+                str += json2.slice(start, i);
+                const code = json2.substr(i + 2, 4);
                 switch (code) {
                   case "0000":
                     str += "\\0";
@@ -8694,23 +8694,23 @@ var require_stringifyString = __commonJS({
                     if (code.substr(0, 2) === "00")
                       str += "\\x" + code.substr(2);
                     else
-                      str += json.substr(i, 6);
+                      str += json2.substr(i, 6);
                 }
                 i += 5;
                 start = i + 1;
               }
               break;
             case "n":
-              if (implicitKey || json[i + 2] === '"' || json.length < minMultiLineLength) {
+              if (implicitKey || json2[i + 2] === '"' || json2.length < minMultiLineLength) {
                 i += 1;
               } else {
-                str += json.slice(start, i) + "\n\n";
-                while (json[i + 2] === "\\" && json[i + 3] === "n" && json[i + 4] !== '"') {
+                str += json2.slice(start, i) + "\n\n";
+                while (json2[i + 2] === "\\" && json2[i + 3] === "n" && json2[i + 4] !== '"') {
                   str += "\n";
                   i += 2;
                 }
                 str += indent;
-                if (json[i + 2] === " ")
+                if (json2[i + 2] === " ")
                   str += "\\";
                 i += 1;
                 start = i + 1;
@@ -8720,7 +8720,7 @@ var require_stringifyString = __commonJS({
               i += 1;
           }
       }
-      str = start ? str + json.slice(start) : json;
+      str = start ? str + json2.slice(start) : json2;
       return implicitKey ? str : foldFlowLines.foldFlowLines(str, indent, foldFlowLines.FOLD_QUOTED, getFoldOptions(ctx, false));
     }
     function singleQuotedString(value, ctx) {
@@ -11142,11 +11142,11 @@ var require_Document = __commonJS({
           throw new Error(`With a null YAML version, the { schema: Schema } option is required`);
       }
       // json & jsonArg are only used from toJSON()
-      toJS({ json, jsonArg, mapAsMap, maxAliasCount, onAnchor, reviver } = {}) {
+      toJS({ json: json2, jsonArg, mapAsMap, maxAliasCount, onAnchor, reviver } = {}) {
         const ctx = {
           anchors: /* @__PURE__ */ new Map(),
           doc: this,
-          keep: !json,
+          keep: !json2,
           mapAsMap: mapAsMap === true,
           mapKeyWarned: false,
           maxAliasCount: typeof maxAliasCount === "number" ? maxAliasCount : 100
@@ -14847,10 +14847,14 @@ var require_dist = __commonJS({
   }
 });
 
+// src/compiler/cli.ts
+import { spawnSync } from "node:child_process";
+import { createInterface } from "node:readline/promises";
+
 // src/compiler/run.ts
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync as readFileSync3, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync as existsSync2, mkdirSync as mkdirSync2, readdirSync, readFileSync as readFileSync4, writeFileSync as writeFileSync2 } from "node:fs";
+import { dirname as dirname2, join as join2, resolve } from "node:path";
 
 // src/contract.ts
 var PROJECT_RE = /^[a-z][a-z0-9]{0,30}$/;
@@ -15016,6 +15020,469 @@ function parseConfigText(text) {
   if (!validateSchema2(data)) return { problems: schemaProblems(validateSchema2.errors) };
   return { data, problems: [] };
 }
+var CONFIG_KEYS = [
+  "repository",
+  "address",
+  "panel_address",
+  "runtime",
+  "worker_name",
+  "account_id_var",
+  "environments"
+];
+function isConfigKey(value) {
+  return CONFIG_KEYS.includes(value);
+}
+function configValue(config, key) {
+  switch (key) {
+    case "worker_name":
+      return config.cloudflare.worker_name;
+    case "account_id_var":
+      return config.cloudflare.account_id_var;
+    case "environments":
+      return Object.keys(config.environments).join("\n");
+    default:
+      return config[key];
+  }
+}
+function crossCheckConfig(config, flags) {
+  const used = new Set(flags.flatMap((f) => f.environments));
+  const listed = new Set(Object.keys(config.environments));
+  const problems = [];
+  for (const name of [...used].sort()) {
+    if (!listed.has(name)) problems.push(`/environments: "${name}" is used in flags but not listed`);
+  }
+  for (const name of [...listed].sort()) {
+    if (!used.has(name)) problems.push(`/environments/${name}: not used by any flags file`);
+  }
+  return problems;
+}
+
+// src/compiler/init.ts
+import { existsSync, mkdirSync, readFileSync as readFileSync3, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+// src/compiler/templates.ts
+var ENGINE_REPOSITORY = "plu-nz/lib.switch";
+var WORKFLOW_PATH = ".github/workflows";
+var COMPATIBILITY_DATE = "2026-12-07";
+var INSTANCE_DEV_DEPENDENCIES = {
+  "@types/node": "24.19.4",
+  typescript: "7.0.2",
+  vitest: "5.1.2",
+  wrangler: "4.171.1"
+};
+function tarballUrl(version) {
+  return `https://github.com/${ENGINE_REPOSITORY}/releases/download/v${version}/plunz-switch-${version}.tgz`;
+}
+function reusable(file, version) {
+  return `${ENGINE_REPOSITORY}/${WORKFLOW_PATH}/${file}@v${version}`;
+}
+function json(value) {
+  return JSON.stringify(value, null, 2) + "\n";
+}
+function environmentsYaml(environments) {
+  return environments.map((e) => {
+    const prod = e === "prod";
+    return `  ${e}:
+    change: ${prod ? "pull_request" : "direct"}
+    emergency_off: ${prod}
+`;
+  }).join("");
+}
+function callerCi(version) {
+  return `name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ${reusable("instance-check.yml", version)}
+`;
+}
+function callerDeploy(version) {
+  return `name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Do not set a concurrency group here: the reusable workflow sets its own.
+jobs:
+  deploy:
+    uses: ${reusable("instance-deploy.yml", version)}
+    secrets:
+      CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+`;
+}
+function callerToggle(version) {
+  return `name: Toggle flag
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Project (for example stock)
+        type: string
+        required: true
+      environment:
+        description: Environment (for example dev or prod)
+        type: string
+        required: true
+      flag:
+        description: Flag name
+        type: string
+        required: true
+      enabled:
+        description: Set the flag on or off, or leave it unchanged
+        type: choice
+        options: [unchanged, 'true', 'false']
+        default: unchanged
+        required: true
+      rollout:
+        description: Rollout percentage, 0 to 100. Leave empty to keep the current rollout.
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  toggle:
+    permissions:
+      contents: write
+    uses: ${reusable("instance-toggle.yml", version)}
+    with:
+      project: \${{ inputs.project }}
+      environment: \${{ inputs.environment }}
+      flag: \${{ inputs.flag }}
+      enabled: \${{ inputs.enabled }}
+      rollout: \${{ inputs.rollout }}
+
+  deploy:
+    needs: toggle
+    permissions:
+      contents: read
+    uses: ${reusable("instance-deploy.yml", version)}
+    with:
+      ref: \${{ needs.toggle.outputs.sha }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+`;
+}
+function callerWorkflows(version) {
+  return {
+    "ci.yml": callerCi(version),
+    "deploy.yml": callerDeploy(version),
+    "toggle.yml": callerToggle(version)
+  };
+}
+function renderInstance(a, version) {
+  const host = new URL(a.address).host;
+  const files = {};
+  files[CONFIG_FILE] = `version: 1
+repository: ${a.repository}
+address: ${a.address}
+runtime: cloudflare
+cloudflare:
+  worker_name: ${a.workerName}
+  account_id_var: ${a.accountIdVar}
+environments:
+${environmentsYaml(a.environments)}`;
+  files[`flags/${a.project}.yaml`] = `project: ${a.project}
+environments: [${a.environments.join(", ")}]
+flags:
+  example_flag:
+    description: Example flag. Replace it with your own.
+${a.environments.map((e) => `    ${e}: { enabled: false }
+`).join("")}`;
+  files["src/index.ts"] = `import { createSwitchWorker } from "@plunz/switch/cloudflare";
+import snapshot from "../.switch/snapshot.json";
+
+export default createSwitchWorker(snapshot);
+`;
+  files["wrangler.jsonc"] = json({
+    $schema: "node_modules/wrangler/config-schema.json",
+    name: a.workerName,
+    main: "src/index.ts",
+    compatibility_date: COMPATIBILITY_DATE,
+    routes: [{ pattern: host, custom_domain: true }],
+    workers_dev: false,
+    preview_urls: false,
+    observability: { enabled: false }
+  });
+  files["package.json"] = json({
+    name: a.repository.split("/")[1],
+    version: "0.0.0",
+    private: true,
+    description: "Switch instance: flags, Worker entry, and deploy workflows.",
+    type: "module",
+    packageManager: "pnpm@12.16.1",
+    engines: { node: ">=24" },
+    scripts: {
+      build: "switch compile flags --out .switch/snapshot.json && tsc --noEmit",
+      check: "switch check flags && switch compile flags --out .switch/snapshot.json && tsc --noEmit && vitest run --passWithNoTests",
+      dev: "pnpm build && wrangler dev",
+      "dry-run": "pnpm build && wrangler deploy --dry-run"
+    },
+    devDependencies: {
+      "@plunz/switch": tarballUrl(version),
+      ...INSTANCE_DEV_DEPENDENCIES
+    }
+  });
+  files["pnpm-workspace.yaml"] = "allowBuilds:\n  esbuild: true\n  workerd: true\n";
+  files["tsconfig.json"] = json({
+    compilerOptions: {
+      target: "ES2023",
+      lib: ["ES2023", "DOM", "DOM.Iterable"],
+      module: "ESNext",
+      moduleResolution: "Bundler",
+      resolveJsonModule: true,
+      strict: true,
+      noUncheckedIndexedAccess: true,
+      exactOptionalPropertyTypes: true,
+      verbatimModuleSyntax: true,
+      isolatedModules: true,
+      skipLibCheck: true,
+      noEmit: true,
+      types: ["node"]
+    },
+    include: ["src", "test"]
+  });
+  files[".gitignore"] = "node_modules/\n.switch/\n.dev.vars\n.wrangler/\n*.log\n";
+  files[".github/CODEOWNERS"] = `# Replace the owner if needed. Flags and workflows change what production serves.
+* ${a.owner}
+/flags/ ${a.owner}
+/switch.config.yaml ${a.owner}
+/.github/ ${a.owner}
+`;
+  for (const [name, text] of Object.entries(callerWorkflows(version))) {
+    files[`${WORKFLOW_PATH}/${name}`] = text;
+  }
+  files["README.md"] = `# ${a.repository.split("/")[1]}
+
+A [Switch](https://github.com/${ENGINE_REPOSITORY}) instance: feature flags served from \`${a.address}\` by the Cloudflare Worker \`${a.workerName}\`.
+
+- \`flags/\`: one YAML file per project. Edit with \`pnpm exec switch set flags ...\` or a pull request.
+- \`switch.config.yaml\`: address, Worker, and environments.
+- \`.github/workflows/\`: thin callers of the reusable workflows of \`${ENGINE_REPOSITORY}\`, pinned at \`v${version}\`.
+
+## First setup
+
+1. \`pnpm install\` and commit \`pnpm-lock.yaml\`.
+2. Create a Cloudflare API token that can deploy the Worker and its custom domain, and store it as the repository secret \`CLOUDFLARE_API_TOKEN\`. Store the account ID as the repository variable \`${a.accountIdVar}\`.
+3. Push to \`main\`. The deploy workflow creates the Worker and the custom domain \`${new URL(a.address).host}\`.
+4. Run \`pnpm exec switch provision\` to create one token per project and environment and set their hashes as Worker secrets. The raw tokens print once.
+
+Flags control UI only, never authorization.
+`;
+  files["AGENTS.md"] = `# Agent instructions: ${a.repository.split("/")[1]}
+
+A Switch instance. The engine is \`@plunz/switch\` (${ENGINE_REPOSITORY}), pinned to release \`v${version}\`; change behaviour there, not here.
+
+## Architecture
+
+- \`flags/<project>.yaml\`: source of truth. Flags control UI only, never authorization.
+- \`switch.config.yaml\`: address, Worker name, environments.
+- \`src/index.ts\`: \`createSwitchWorker(snapshot)\` over \`.switch/snapshot.json\` (generated, git-ignored). No logic.
+- \`wrangler.jsonc\`: custom domain, \`workers_dev\` and \`preview_urls\` off, observability off.
+- \`.github/workflows/\`: thin callers of the engine's reusable workflows. Keep the pinned tag in sync with the \`@plunz/switch\` tarball in \`package.json\`.
+
+## Commands
+
+\`\`\`bash
+pnpm install --frozen-lockfile
+pnpm check     # switch check, compile, tsc --noEmit, vitest
+pnpm dry-run   # build, then wrangler deploy --dry-run
+\`\`\`
+
+## Conventions
+
+- Never commit tokens, token hashes, \`.dev.vars\`, or \`.switch/\`.
+- Workflows: actions pinned by commit SHA, minimal \`permissions\`, untrusted values only through \`env:\`.
+- Do not deploy or call Cloudflare from an agent; the owner sets the secrets.
+`;
+  return files;
+}
+
+// src/compiler/init.ts
+var INIT_DEFAULTS = {
+  workerName: "switch",
+  accountIdVar: "CLOUDFLARE_ACCOUNT_ID",
+  project: "example",
+  environments: "dev,prod"
+};
+var OWNER_RE = /^@[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\/[A-Za-z0-9._-]{1,100})?$/;
+function packageVersion() {
+  const pkg = JSON.parse(
+    readFileSync3(new URL("../../package.json", import.meta.url), "utf8")
+  );
+  return pkg.version;
+}
+function resolveAnswers(raw) {
+  const repository = (raw.repository ?? "").trim();
+  const owner = (raw.owner ?? `@${repository.split("/")[0] ?? ""}`).trim();
+  const answers = {
+    repository,
+    address: (raw.address ?? "").trim().replace(/\/+$/, ""),
+    workerName: (raw.workerName ?? INIT_DEFAULTS.workerName).trim(),
+    accountIdVar: (raw.accountIdVar ?? INIT_DEFAULTS.accountIdVar).trim(),
+    project: (raw.project ?? INIT_DEFAULTS.project).trim(),
+    environments: (raw.environments ?? INIT_DEFAULTS.environments).split(",").map((e) => e.trim()),
+    owner
+  };
+  const problems = [];
+  if (!OWNER_RE.test(answers.owner)) {
+    problems.push(`owner: "${answers.owner}" must look like @user or @org/team`);
+  }
+  let files = {};
+  try {
+    files = renderInstance(answers, "0.0.0");
+  } catch {
+    problems.push("address: not a valid URL");
+  }
+  const config = files[CONFIG_FILE];
+  if (config !== void 0) {
+    problems.push(...parseConfigText(config).problems.map((p) => `${CONFIG_FILE}: ${p}`));
+  }
+  const flags = files[`flags/${answers.project}.yaml`];
+  if (flags !== void 0) {
+    problems.push(...parseFlagsText(flags).problems.map((p) => `flags: ${p}`));
+  }
+  return problems.length > 0 ? { problems } : { answers, problems };
+}
+function writeInstance(root, files) {
+  const names = Object.keys(files).sort();
+  const existing = names.filter((n) => existsSync(join(root, n)));
+  if (existing.length > 0) {
+    throw new CompileError(existing.map((n) => `${n}: already exists; init never overwrites files`));
+  }
+  for (const name of names) {
+    const path = join(root, name);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, files[name], { flag: "wx" });
+  }
+  return names;
+}
+
+// src/rollout.ts
+var encoder = new TextEncoder();
+function toBytes(data) {
+  return typeof data === "string" ? encoder.encode(data) : new Uint8Array(data);
+}
+async function sha256(data) {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", toBytes(data)));
+}
+function toHex(bytes) {
+  let out = "";
+  for (const b of bytes) out += b.toString(16).padStart(2, "0");
+  return out;
+}
+async function sha256Hex(data) {
+  return toHex(await sha256(data));
+}
+
+// src/compiler/token.ts
+function base64url(bytes) {
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function generateToken(project, environment) {
+  const token = `swt_${base64url(crypto.getRandomValues(new Uint8Array(32)))}`;
+  return { token, hash: await sha256Hex(token), secretName: tokenSecretName(project, environment) };
+}
+
+// src/compiler/provision.ts
+var API = "https://api.cloudflare.com/client/v4";
+var ApiError = class extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+  status;
+};
+async function call(input, method, path, body) {
+  const init = {
+    method,
+    headers: {
+      Authorization: `Bearer ${input.apiToken}`,
+      ...body === void 0 ? {} : { "Content-Type": "application/json" }
+    },
+    ...body === void 0 ? {} : { body: JSON.stringify(body) }
+  };
+  const res = await input.fetch(`${API}${path}`, init);
+  let envelope = {};
+  try {
+    envelope = await res.json();
+  } catch {
+  }
+  if (!res.ok || envelope.success === false) {
+    const detail = (envelope.errors ?? []).map((e) => e.message ?? String(e.code)).join("; ");
+    throw new ApiError(`Cloudflare API ${method} ${path}: ${res.status}${detail ? ` ${detail}` : ""}`, res.status);
+  }
+  return envelope;
+}
+function zoneCandidates(host) {
+  const labels = host.split(".");
+  const out = [];
+  for (let i = 0; i <= labels.length - 2; i++) out.push(labels.slice(i).join("."));
+  return out;
+}
+async function findZone(input, host) {
+  for (const name of zoneCandidates(host)) {
+    const query = `name=${encodeURIComponent(name)}&account.id=${encodeURIComponent(input.accountId)}`;
+    const { result } = await call(input, "GET", `/zones?${query}`);
+    if (Array.isArray(result) && result.length > 0) return name;
+  }
+  return void 0;
+}
+async function provision(input) {
+  const account = encodeURIComponent(input.accountId);
+  const script = encodeURIComponent(input.workerName);
+  const host = new URL(input.address).hostname;
+  const zone = await findZone(input, host);
+  if (zone === void 0) {
+    throw new CompileError([`no zone for ${host} in account ${input.accountId}; add the domain to Cloudflare first`]);
+  }
+  let existing;
+  try {
+    const { result: result2 } = await call(input, "GET", `/accounts/${account}/workers/scripts/${script}/secrets`);
+    existing = new Set(
+      (Array.isArray(result2) ? result2 : []).flatMap((s) => s.name ? [s.name] : [])
+    );
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      return { workerMissing: true, zone, created: [], skipped: [] };
+    }
+    throw error;
+  }
+  const result = { workerMissing: false, zone, created: [], skipped: [] };
+  for (const { project, environment } of input.pairs) {
+    const secretName = tokenSecretName(project, environment);
+    if (existing.has(secretName) && !input.rotate.includes(`${project}/${environment}`)) {
+      result.skipped.push(secretName);
+      continue;
+    }
+    const t = await generateToken(project, environment);
+    await call(input, "PUT", `/accounts/${account}/workers/scripts/${script}/secrets`, {
+      name: secretName,
+      text: t.hash,
+      type: "secret_text"
+    });
+    result.created.push({ secretName, project, environment, token: t.token });
+  }
+  return result;
+}
 
 // src/compiler/set.ts
 var import_yaml2 = __toESM(require_dist(), 1);
@@ -15074,50 +15541,31 @@ function setFlag(text, opts) {
   return next;
 }
 
-// src/rollout.ts
-var encoder = new TextEncoder();
-function toBytes(data) {
-  return typeof data === "string" ? encoder.encode(data) : new Uint8Array(data);
-}
-async function sha256(data) {
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", toBytes(data)));
-}
-function toHex(bytes) {
-  let out = "";
-  for (const b of bytes) out += b.toString(16).padStart(2, "0");
-  return out;
-}
-async function sha256Hex(data) {
-  return toHex(await sha256(data));
-}
-
-// src/compiler/token.ts
-function base64url(bytes) {
-  let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-async function generateToken(project, environment) {
-  const token = `swt_${base64url(crypto.getRandomValues(new Uint8Array(32)))}`;
-  return { token, hash: await sha256Hex(token), secretName: tokenSecretName(project, environment) };
-}
-
 // src/compiler/run.ts
 var USAGE = `Usage:
   switch check <dir> [--config <file>]
   switch compile <dir> --out <file> [--revision <sha>]
+  switch config get <key> [--config <file>]
+  switch init <dir> [--repository <owner/name>] [--address <https-origin>] [--worker-name <name>]
+              [--project <name>] [--environments <a,b>] [--owner <@user>] [--account-id-var <NAME>]
+  switch provision [<dir>] [--account-id <id>] [--rotate <project/env>[,...]] [--github | --no-github]
   switch token <project> <env>
   switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
 `;
 var UsageError = class extends Error {
 };
-function parseArgs(args, allowed) {
+function parseArgs(args, allowed, booleans = []) {
   const positional = [];
   const options = /* @__PURE__ */ new Map();
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg.startsWith("--")) {
       const name = arg.slice(2);
+      if (booleans.includes(name)) {
+        if (options.has(name)) throw new UsageError(`${arg} given twice`);
+        options.set(name, "true");
+        continue;
+      }
       if (!allowed.includes(name)) throw new UsageError(`unknown option ${arg}`);
       const value = args[++i];
       if (value === void 0) throw new UsageError(`${arg} needs a value`);
@@ -15148,7 +15596,7 @@ function readDir(dir) {
       yml.map((e) => `${e.name}: unsupported extension; rename it to ${e.name.slice(0, -4)}.yaml`)
     );
   }
-  return entries.filter((e) => e.isFile() && e.name.endsWith(".yaml")).map((e) => ({ name: e.name, text: readFileSync3(join(dir, e.name), "utf8") })).sort((a, b) => a.name < b.name ? -1 : 1);
+  return entries.filter((e) => e.isFile() && e.name.endsWith(".yaml")).map((e) => ({ name: e.name, text: readFileSync4(join2(dir, e.name), "utf8") })).sort((a, b) => a.name < b.name ? -1 : 1);
 }
 function gitHead(cwd) {
   try {
@@ -15170,15 +15618,15 @@ async function run(argv, io) {
         const [dir] = exactPositional(parsed, 1);
         const root = resolve(io.cwd, dir);
         const configFlag = parsed.options.get("config");
-        const configPath = configFlag === void 0 ? join(dirname(root), CONFIG_FILE) : resolve(io.cwd, configFlag);
-        const checkConfig = configFlag !== void 0 || existsSync(configPath);
+        const configPath = configFlag === void 0 ? join2(dirname2(root), CONFIG_FILE) : resolve(io.cwd, configFlag);
+        const checkConfig = configFlag !== void 0 || existsSync2(configPath);
         const { data, problems } = checkFiles(readDir(root));
         if (checkConfig) {
-          problems.push(
-            ...parseConfigText(readFileSync3(configPath, "utf8")).problems.map(
-              (p) => `${CONFIG_FILE}: ${p}`
-            )
-          );
+          const config = parseConfigText(readFileSync4(configPath, "utf8"));
+          problems.push(...config.problems.map((p) => `${CONFIG_FILE}: ${p}`));
+          if (config.data && problems.length === 0) {
+            problems.push(...crossCheckConfig(config.data, data).map((p) => `${CONFIG_FILE}: ${p}`));
+          }
         }
         if (problems.length > 0) throw new CompileError(problems);
         const tail = checkConfig ? `; ${CONFIG_FILE} ok` : "";
@@ -15201,10 +15649,159 @@ async function run(argv, io) {
           git: () => gitHead(root)
         });
         const snapshot = compileFiles(readDir(root), revision);
-        mkdirSync(dirname(out), { recursive: true });
-        writeFileSync(out, serializeSnapshot(snapshot) + "\n");
+        mkdirSync2(dirname2(out), { recursive: true });
+        writeFileSync2(out, serializeSnapshot(snapshot) + "\n");
         io.stdout(`wrote ${out} (revision ${revision})
 `);
+        return 0;
+      }
+      case "config": {
+        const parsed = parseArgs(rest, ["config"]);
+        const [action, key] = exactPositional(parsed, 2);
+        if (action !== "get") throw new UsageError(`unknown config command "${action}"; use "get"`);
+        if (!isConfigKey(key)) throw new UsageError(`unknown key "${key}"; one of ${CONFIG_KEYS.join(", ")}`);
+        const file = resolve(io.cwd, parsed.options.get("config") ?? CONFIG_FILE);
+        const config = parseConfigText(readFileSync4(file, "utf8"));
+        if (!config.data) throw new CompileError(config.problems.map((p) => `${CONFIG_FILE}: ${p}`));
+        const value = configValue(config.data, key);
+        if (value === void 0) throw new CompileError([`${CONFIG_FILE}: ${key} is not set`]);
+        io.stdout(`${value}
+`);
+        return 0;
+      }
+      case "init": {
+        const parsed = parseArgs(rest, [
+          "repository",
+          "address",
+          "worker-name",
+          "project",
+          "environments",
+          "owner",
+          "account-id-var"
+        ]);
+        const [dir] = exactPositional(parsed, 1);
+        const o = parsed.options;
+        const raw = {
+          repository: o.get("repository"),
+          address: o.get("address"),
+          workerName: o.get("worker-name"),
+          accountIdVar: o.get("account-id-var"),
+          project: o.get("project"),
+          environments: o.get("environments"),
+          owner: o.get("owner")
+        };
+        const ask = async (key, question, fallback) => {
+          if (raw[key] !== void 0 || io.prompt === void 0) return;
+          const answer = (await io.prompt(question, fallback)).trim();
+          raw[key] = answer === "" ? fallback : answer;
+        };
+        await ask("repository", "Instance repository (owner/name)");
+        await ask("address", "Public address (https://host)");
+        await ask("workerName", "Worker name", INIT_DEFAULTS.workerName);
+        await ask("project", "First project", INIT_DEFAULTS.project);
+        await ask("environments", "Environments (comma separated)", INIT_DEFAULTS.environments);
+        await ask("owner", "CODEOWNERS owner (@user or @org/team)", `@${(raw.repository ?? "").split("/")[0] ?? ""}`);
+        const { answers, problems } = resolveAnswers(raw);
+        if (!answers) {
+          const missing = [
+            raw.repository === void 0 ? "--repository" : "",
+            raw.address === void 0 ? "--address" : ""
+          ].filter(Boolean);
+          throw new CompileError([
+            ...problems,
+            ...missing.length > 0 ? [`${missing.join(" and ")} required without a terminal`] : []
+          ]);
+        }
+        const root = resolve(io.cwd, dir);
+        const written = writeInstance(root, renderInstance(answers, packageVersion()));
+        io.stdout(`wrote ${written.length} files to ${root}
+Next: pnpm install, commit pnpm-lock.yaml, then see README.md.
+`);
+        return 0;
+      }
+      case "provision": {
+        const parsed = parseArgs(rest, ["account-id", "rotate"], ["github", "no-github"]);
+        if (parsed.positional.length > 1) throw new UsageError("expected at most 1 argument");
+        if (parsed.options.has("github") && parsed.options.has("no-github")) {
+          throw new UsageError("--github and --no-github exclude each other");
+        }
+        const root = resolve(io.cwd, parsed.positional[0] ?? ".");
+        const apiToken = io.env["CLOUDFLARE_API_TOKEN"];
+        if (!apiToken) throw new UsageError("CLOUDFLARE_API_TOKEN must hold a token for this run");
+        const accountId = parsed.options.get("account-id") ?? io.env["CLOUDFLARE_ACCOUNT_ID"];
+        if (!accountId) throw new UsageError("--account-id or CLOUDFLARE_ACCOUNT_ID is required");
+        const rotate = (parsed.options.get("rotate") ?? "").split(",").filter((r) => r !== "");
+        const config = parseConfigText(readFileSync4(join2(root, CONFIG_FILE), "utf8"));
+        const { data: flags, problems } = checkFiles(readDir(join2(root, "flags")));
+        if (!config.data) problems.push(...config.problems.map((p) => `${CONFIG_FILE}: ${p}`));
+        else if (problems.length === 0) {
+          problems.push(...crossCheckConfig(config.data, flags).map((p) => `${CONFIG_FILE}: ${p}`));
+        }
+        if (problems.length > 0 || !config.data) throw new CompileError(problems);
+        const cfg = config.data;
+        const pairs = flags.flatMap((f) => f.environments.map((environment) => ({ project: f.project, environment })));
+        for (const r of rotate) {
+          if (!pairs.some((p) => `${p.project}/${p.environment}` === r)) {
+            throw new UsageError(`--rotate ${r}: not a project/environment of this instance`);
+          }
+        }
+        const doFetch = io.fetch ?? ((url, init) => globalThis.fetch(url, init));
+        const result = await provision({
+          apiToken,
+          accountId,
+          workerName: cfg.cloudflare.worker_name,
+          address: cfg.address,
+          pairs,
+          rotate,
+          fetch: doFetch
+        });
+        io.stdout(`zone ${result.zone ?? "?"} found in account ${accountId}
+`);
+        const secretCmd = `gh secret set CLOUDFLARE_API_TOKEN --repo ${cfg.repository}`;
+        const varCmd = `gh variable set ${cfg.cloudflare.account_id_var} --repo ${cfg.repository} --body ${accountId}`;
+        const exec = io.exec;
+        const ghReady = exec !== void 0 && exec("gh", ["auth", "status"]).status === 0;
+        let setGithub = false;
+        if (parsed.options.has("github")) {
+          if (!ghReady || exec === void 0) throw new CompileError(["--github needs the GitHub CLI (gh) installed and authenticated"]);
+          setGithub = true;
+        } else if (!parsed.options.has("no-github") && ghReady && io.prompt) {
+          setGithub = /^y(es)?$/i.test((await io.prompt(`Set the GitHub secret and variable on ${cfg.repository} with gh? [y/N]`, "n")).trim());
+        }
+        if (setGithub && exec) {
+          const a = exec("gh", ["secret", "set", "CLOUDFLARE_API_TOKEN", "--repo", cfg.repository], apiToken);
+          const b = exec("gh", ["variable", "set", cfg.cloudflare.account_id_var, "--repo", cfg.repository, "--body", accountId]);
+          if (a.status !== 0 || b.status !== 0) throw new CompileError(["gh could not set the secret or variable"]);
+          io.stdout(`set secret CLOUDFLARE_API_TOKEN and variable ${cfg.cloudflare.account_id_var} on ${cfg.repository}
+`);
+          io.stdout("note: the secret holds the token used for this run; use a token that may deploy the Worker and its custom domain\n");
+        } else {
+          io.stdout(
+            `GitHub setup for the deploy workflow (the secret needs a token that may deploy the Worker and its custom domain; see docs/adopting.md):
+  ${secretCmd}
+  ${varCmd}
+`
+          );
+        }
+        if (result.workerMissing) {
+          io.stderr(
+            `error: Worker "${cfg.cloudflare.worker_name}" does not exist yet, so no secret was set.
+Push to main so the deploy workflow creates it (it needs the GitHub secret and variable above), then run \`switch provision\` again.
+`
+          );
+          return 1;
+        }
+        for (const name of result.skipped) io.stdout(`exists, skipped: ${name}
+`);
+        if (result.created.length > 0) {
+          io.stdout("Tokens (shown once; store them now, only their hashes are kept):\n");
+          for (const t of result.created) {
+            io.stdout(`  ${t.project}/${t.environment}  ${t.secretName}  ${t.token}
+`);
+          }
+        } else {
+          io.stdout("Nothing to do: every token secret exists. Use --rotate <project>/<env> to replace one.\n");
+        }
         return 0;
       }
       case "token": {
@@ -15238,8 +15835,8 @@ secret: ${t.secretName}
           throw new UsageError("--rollout must be an integer from 0 to 100");
         }
         const name = `${project}.yaml`;
-        const path = join(resolve(io.cwd, dir), name);
-        const next = setFlag(readFileSync3(path, "utf8"), {
+        const path = join2(resolve(io.cwd, dir), name);
+        const next = setFlag(readFileSync4(path, "utf8"), {
           name,
           project,
           env: envName,
@@ -15247,7 +15844,7 @@ secret: ${t.secretName}
           enabled: enabledText === void 0 ? void 0 : enabledText === "true",
           rollout: rolloutText === void 0 ? void 0 : Number(rolloutText)
         });
-        writeFileSync(path, next);
+        writeFileSync2(path, next);
         io.stdout(`updated ${path}
 `);
         return 0;
@@ -15277,9 +15874,24 @@ ${USAGE}`);
 }
 
 // src/compiler/cli.ts
+var interactive = process.stdin.isTTY === true && process.stderr.isTTY === true;
 process.exitCode = await run(process.argv.slice(2), {
   stdout: (text) => void process.stdout.write(text),
   stderr: (text) => void process.stderr.write(text),
   env: process.env,
-  cwd: process.cwd()
+  cwd: process.cwd(),
+  ...interactive ? {
+    prompt: async (question, fallback) => {
+      const rl = createInterface({ input: process.stdin, output: process.stderr });
+      try {
+        return await rl.question(fallback ? `${question} [${fallback}]: ` : `${question}: `);
+      } finally {
+        rl.close();
+      }
+    }
+  } : {},
+  exec: (command, args, input) => {
+    const r = spawnSync(command, args, { input, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"] });
+    return { status: r.status, stdout: r.stdout ?? "" };
+  }
 });

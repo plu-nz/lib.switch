@@ -1,0 +1,121 @@
+name: Instance toggle
+
+# Reusable workflow for Switch instances. Call it from the instance repository, pinned to a
+# release tag of plu-nz/lib.switch, from a `workflow_dispatch` workflow, with
+# `permissions: contents: write` on the calling job. It edits a flag, validates the result,
+# and commits and pushes to `main` as the dispatching user. It does not deploy: a push made
+# with GITHUB_TOKEN triggers no workflow, so the caller runs `instance-deploy.yml` next,
+# with `ref` set to this workflow's `sha` output.
+on:
+  workflow_call:
+    inputs:
+      project:
+        description: Project (for example stock)
+        type: string
+        required: true
+      environment:
+        description: Environment; it must be listed in switch.config.yaml
+        type: string
+        required: true
+      flag:
+        description: Flag name
+        type: string
+        required: true
+      enabled:
+        description: "unchanged, 'true', or 'false'"
+        type: string
+        required: false
+        default: unchanged
+      rollout:
+        description: Rollout percentage, 0 to 100. Empty keeps the current rollout.
+        type: string
+        required: false
+        default: ''
+    outputs:
+      sha:
+        description: Commit to deploy after the edit.
+        value: ${{ jobs.edit.outputs.sha }}
+
+permissions:
+  contents: read
+
+jobs:
+  edit:
+    # Edits always target main, never another branch.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: switch-edit
+      cancel-in-progress: false
+    outputs:
+      sha: ${{ steps.push.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Edit, check, commit, push
+        id: push
+        env:
+          PROJECT: ${{ inputs.project }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          FLAG: ${{ inputs.flag }}
+          FLAG_ENABLED: ${{ inputs.enabled }}
+          ROLLOUT: ${{ inputs.rollout }}
+          ACTOR: ${{ github.actor }}
+          ACTOR_ID: ${{ github.actor_id }}
+        run: |
+          set -euo pipefail
+          if ! pnpm exec switch config get environments | grep -Fxq -- "$ENVIRONMENT"; then
+            echo "::error::environment is not listed in switch.config.yaml"
+            exit 1
+          fi
+          if [ "$FLAG_ENABLED" != "unchanged" ] && [ "$FLAG_ENABLED" != "true" ] && [ "$FLAG_ENABLED" != "false" ]; then
+            echo "::error::enabled must be unchanged, true, or false"
+            exit 1
+          fi
+          if [ -n "$ROLLOUT" ] && { ! [[ "$ROLLOUT" =~ ^[0-9]+$ ]] || [ "${#ROLLOUT}" -gt 3 ] || [ "$ROLLOUT" -gt 100 ]; }; then
+            echo "::error::rollout must be empty or an integer from 0 to 100"
+            exit 1
+          fi
+          if [ "$FLAG_ENABLED" = "unchanged" ] && [ -z "$ROLLOUT" ]; then
+            echo "::error::nothing to change: choose enabled true or false, or set a rollout"
+            exit 1
+          fi
+          args=(--project "$PROJECT" --env "$ENVIRONMENT" --flag "$FLAG")
+          summary=""
+          if [ "$FLAG_ENABLED" != "unchanged" ]; then
+            args+=(--enabled "$FLAG_ENABLED")
+            summary+=" enabled=$FLAG_ENABLED"
+          fi
+          if [ -n "$ROLLOUT" ]; then
+            args+=(--rollout "$ROLLOUT")
+            summary+=" rollout=$ROLLOUT"
+          fi
+          git config user.name "$ACTOR"
+          git config user.email "${ACTOR_ID}+${ACTOR}@users.noreply.github.com"
+
+          pnpm exec switch set flags "${args[@]}"
+          pnpm exec switch check flags
+          if git diff --quiet; then
+            echo "No change: the flag already has this state."
+          else
+            git add flags
+            git commit -m "flags: set $PROJECT/$ENVIRONMENT/$FLAG$summary"
+            if ! git push origin HEAD:main; then
+              git pull --rebase origin main
+              pnpm exec switch check flags
+              git push origin HEAD:main
+            fi
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

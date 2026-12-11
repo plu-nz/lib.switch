@@ -1,0 +1,24 @@
+export declare const ENGINE_REPOSITORY = "plu-nz/lib.switch";
+export declare const WORKFLOW_PATH = ".github/workflows";
+/** Same compatibility date and pins as the reference instance. */
+export declare const COMPATIBILITY_DATE = "2026-12-07";
+export declare const INSTANCE_DEV_DEPENDENCIES: Readonly<Record<string, string>>;
+export interface InstanceAnswers {
+    repository: string;
+    /** Public origin, `https://host`. */
+    address: string;
+    workerName: string;
+    accountIdVar: string;
+    project: string;
+    environments: readonly string[];
+    /** GitHub user or team for CODEOWNERS, starting with `@`. */
+    owner: string;
+}
+/** Release tarball URL of the engine. */
+export declare function tarballUrl(version: string): string;
+/** Reusable workflow reference, pinned to the release tag. */
+export declare function reusable(file: string, version: string): string;
+/** The three caller workflows, keyed by file name. Exported for the workflow policy test. */
+export declare function callerWorkflows(version: string): Record<string, string>;
+/** Every file of a new instance, keyed by path relative to the instance root. */
+export declare function renderInstance(a: InstanceAnswers, version: string): Record<string, string>;

@@ -128,3 +128,56 @@ describe("switch check with a config", () => {
     expect(await run(["compile", "flags", "--out", "s.json", "--revision", "local"], out.io(dir))).toBe(0);
   });
 });
+
+describe("config cross-check and config get", () => {
+  const flagsIn = (dir: string, envs: string[]) =>
+    writeFileSync(
+      join(dir, "flags", "shop.yaml"),
+      `project: shop\nenvironments: [${envs.join(", ")}]\nflags:\n  f:\n    description: d\n${envs.map((e) => `    ${e}: { enabled: false }\n`).join("")}`,
+    );
+
+  it("fails when flags use an environment the config does not list", async () => {
+    const dir = instance(VALID.replace("  dev:\n    change: direct\n    emergency_off: false\n", ""));
+    const c = capture();
+    expect(await run(["check", "flags"], c.io(dir))).toBe(1);
+    expect(c.err.join("")).toContain('switch.config.yaml: /environments: "dev" is used in flags but not listed');
+  });
+
+  it("fails when a listed environment is used by no flags file", async () => {
+    const dir = instance(VALID + "  staging:\n    change: direct\n    emergency_off: false\n");
+    const c = capture();
+    expect(await run(["check", "flags"], c.io(dir))).toBe(1);
+    expect(c.err.join("")).toContain("switch.config.yaml: /environments/staging: not used by any flags file");
+  });
+
+  it("passes when the environments match across files", async () => {
+    const dir = instance(VALID);
+    flagsIn(dir, ["prod", "dev"]);
+    expect(await run(["check", "flags"], capture().io(dir))).toBe(0);
+  });
+
+  it.each([
+    ["repository", "plu-nz/ops.switch"],
+    ["address", "https://switch.plu.nz"],
+    ["runtime", "cloudflare"],
+    ["worker_name", "switch"],
+    ["account_id_var", "CLOUDFLARE_ACCOUNT_ID"],
+    ["environments", "dev\nprod"],
+  ])("config get %s", async (key, expected) => {
+    const dir = instance(VALID);
+    const c = capture();
+    expect(await run(["config", "get", key], c.io(dir))).toBe(0);
+    expect(c.out.join("")).toBe(`${expected}\n`);
+  });
+
+  it("config get fails for an unset or unknown key, an invalid file, or a missing file", async () => {
+    const dir = instance(VALID);
+    const unset = capture();
+    expect(await run(["config", "get", "panel_address"], unset.io(dir))).toBe(1);
+    expect(await run(["config", "get", "nope"], capture().io(dir))).toBe(2);
+    expect(await run(["config", "set", "address"], capture().io(dir))).toBe(2);
+    const bad = instance("version: 3\n");
+    expect(await run(["config", "get", "address"], capture().io(bad))).toBe(1);
+    expect(await run(["config", "get", "address"], capture().io(instance()))).toBe(1);
+  });
+});
