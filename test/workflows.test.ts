@@ -114,7 +114,8 @@ describe("reusable workflows", () => {
 
   it("toggle validates the environment against the config and commits as the dispatching user", () => {
     const text = read("instance-toggle.yml");
-    expect(text).toContain('pnpm exec switch config get environments | grep -Fxq -- "$ENVIRONMENT"');
+    expect(text).toContain('environments=$(pnpm exec switch config get environments)');
+    expect(text).toContain('grep -Fxq -- "$ENVIRONMENT"');
     expect(text).toContain('git config user.name "$ACTOR"');
     expect(text).toContain('git config user.email "${ACTOR_ID}+${ACTOR}@users.noreply.github.com"');
     expect(text).toContain("if: github.ref == 'refs/heads/main'");
@@ -141,6 +142,67 @@ describe("reusable workflows", () => {
     ]) {
       expect(text).toContain(step);
     }
+  });
+});
+
+describe("config get inside scripts", () => {
+  it.each(reusable)("%s runs every `config get` in a strict script and never inside echo", (file) => {
+    const text = read(file);
+    for (const line of text.split("\n")) {
+      if (/echo .*\$\(pnpm exec switch config get/.test(line)) throw new Error(`unchecked config get: ${line.trim()}`);
+    }
+    if (/\$\(pnpm exec switch config get/.test(text)) expect(text).toContain("set -euo pipefail");
+  });
+
+  it("deploy fails on an empty config value", () => {
+    expect(read("instance-deploy.yml")).toContain("::error::switch.config.yaml has an empty");
+  });
+});
+
+describe("release.yml", () => {
+  const text = read("release.yml");
+
+  it("runs only on version tags, with read-only defaults and write rights on the one job", () => {
+    expect(text).toMatch(/\non:\n {2}push:\n {4}tags: \['v\*'\]\n/);
+    expect(text).not.toMatch(/\n {2}(pull_request|workflow_dispatch|schedule|workflow_call):/);
+    expect(text).toMatch(/\npermissions:\n {2}contents: read\n/);
+    expect(text).toMatch(/\n {4}permissions:\n {6}contents: write\n {6}id-token: write\n {6}attestations: write\n/);
+    expect(text.match(/\bcontents: write\b/g)).toHaveLength(1);
+    expect(text).not.toMatch(/^ {4}environment:/m);
+  });
+
+  it("pins every action by commit SHA, including the attestation action", () => {
+    const refs = usesOf(text);
+    for (const ref of refs) expect(ref, ref).toMatch(/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/);
+    expect(refs.some((r) => r.startsWith("actions/attest-build-provenance@"))).toBe(true);
+  });
+
+  it("never interpolates untrusted values into run scripts", () => {
+    expect(runLines(text).filter((l) => UNTRUSTED.test(l))).toEqual([]);
+    expect(runLines(text).filter((l) => /\$\{\{/.test(l))).toEqual([]);
+  });
+
+  it("verifies the tag, the tree, and the tarball, then releases with gh", () => {
+    expect(text).toContain('"$TAG" != "v$version"');
+    expect(text).toContain("pnpm install --frozen-lockfile");
+    expect(text).toContain("pnpm verify");
+    expect(text).toContain("pnpm build");
+    expect(text).toContain("git status --porcelain");
+    expect(text).toContain("pnpm pack");
+    expect(text).toContain('sha256sum "$TARBALL"');
+    expect(text).toContain("subject-path: ${{ steps.tag.outputs.tarball }}");
+    expect(text).toContain('gh release create "$TAG" "$TARBALL" "$TARBALL.sha256"');
+    expect(text).toContain("--notes-file notes.md");
+    expect(text).toContain("--prerelease");
+    expect(text).not.toMatch(/softprops|ncipollo|action-gh-release/);
+  });
+
+  it("orders the checks before the attestation and the release", () => {
+    const at = (s: string) => text.indexOf(s);
+    expect(at("pnpm verify")).toBeLessThan(at("pnpm pack"));
+    expect(at("git status --porcelain")).toBeLessThan(at("pnpm pack"));
+    expect(at("pnpm pack")).toBeLessThan(at("attest-build-provenance"));
+    expect(at("attest-build-provenance")).toBeLessThan(at("gh release create"));
   });
 });
 

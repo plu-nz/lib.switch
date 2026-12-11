@@ -1,6 +1,6 @@
 # Switch contract
 
-Version 0.2 (unreleased). Code mirror: [../src/contract.ts](../src/contract.ts) and [../src/rollout.ts](../src/rollout.ts). Test vectors: [../test/vectors.json](../test/vectors.json).
+Version 0.2. Code mirror: [../src/contract.ts](../src/contract.ts) and [../src/rollout.ts](../src/rollout.ts). Test vectors: [../test/vectors.json](../test/vectors.json).
 
 ## Names
 
@@ -209,7 +209,9 @@ Behaviour:
 
 - One package, `@plunz/switch`, with subpath exports `./client`, `./server`, `./cloudflare`, `./worker` (deprecated alias of `./cloudflare`), `./schema/flags.schema.json`, `./schema/config.schema.json`, and the bin `switch`.
 - Zero runtime dependencies. `hono`, `yaml`, `ajv`, and `esbuild` are exact-pinned devDependencies bundled into the committed `dist/`. There is no install or prepare script. CI fails if `dist/` is stale.
-- Consumers install by tag: `github:plu-nz/lib.switch#vX.Y.Z`.
-- Releases are annotated tags `vX.Y.Z` on `main` that match `package.json`. Tags are never moved.
+- Consumers install the release tarball by URL: `https://github.com/plu-nz/lib.switch/releases/download/vX.Y.Z/plunz-switch-X.Y.Z.tgz` (the file `pnpm pack` makes). Git-tag installs (`github:plu-nz/lib.switch#vX.Y.Z`) keep working for 0.1.x because `dist/` is committed.
+- Releases are tags `vX.Y.Z` (or `vX.Y.Z-rc.N`) on `main` whose name equals `v` plus the `package.json` version. Tags are never moved. `.github/workflows/release.yml` fails unless the tag matches and is on `main`, `pnpm verify` and `pnpm build` pass, and the build leaves the tree unchanged (a stale `dist/` fails).
+- Each GitHub Release has three assets: `plunz-switch-<version>.tgz`, `plunz-switch-<version>.tgz.sha256`, and the notes from the CHANGELOG section of that version (the release fails without one). The tarball carries a build provenance attestation (`actions/attest-build-provenance`); verify it with `gh attestation verify plunz-switch-<version>.tgz -R plu-nz/lib.switch`.
+- A version with a suffix (`0.2.0-rc.1`) is published as a GitHub prerelease. `switch init` pins the tarball and the reusable workflows at the CLI's own version, suffix included.
 - In 0.x a minor bump may be breaking. Changes are recorded in [../CHANGELOG.md](../CHANGELOG.md).
 - The API (`/v1`) and `schemaVersion` are versioned independently of the package.
