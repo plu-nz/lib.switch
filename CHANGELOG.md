@@ -3,6 +3,8 @@
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
 ## Unreleased
+
+## 0.2.0-rc.1 - 2026-12-11
 ### Added
 - `createSwitchApp(snapshot, { secret })` (`@plunz/switch/server`): the runtime-neutral Hono app behind the HTTP API (Fetch API and WebCrypto only).
 - `@plunz/switch/cloudflare`: the Cloudflare adapter `createSwitchWorker`, with responses identical to 0.1.0.
@@ -14,7 +16,10 @@ All notable changes are recorded here. Versions follow the policy in [docs/contr
 - `switch init <dir>`: scaffolds an instance (config, flags, Worker entry, wrangler, package pinning the release tarball, caller workflows, CODEOWNERS, README, AGENTS). It never overwrites files.
 - `switch provision`: sets one hashed token secret per project and environment on the Worker through the Cloudflare API, idempotent, with `--rotate` and optional `gh` setup of the GitHub secret and variable.
 - `switch check` cross-checks the config against the flags files: every environment used must be listed, and every listed environment must be used.
-- `docs/adopting.md` (stub) with the Cloudflare token permissions.
+- `docs/adopting.md`: the adoption guide, with the Cloudflare token permissions.
+- `release.yml`: on a `vX.Y.Z` tag it verifies, builds, packs `plunz-switch-X.Y.Z.tgz`, attests it with build provenance, and publishes a GitHub Release (prerelease for a version with a suffix) with the tarball, its SHA-256, and the changelog section.
+### Fixed
+- `instance-deploy.yml` and `instance-toggle.yml` fail when `switch config get` fails or returns an empty value, instead of continuing with an empty address or Worker name.
 ### Changed
 - **Breaking:** `createSwitchClient` requires `url`; the `https://switch.plu.nz` default (`API_ORIGIN`, `DEFAULT_URL`) is removed. A missing `url` throws a `TypeError`.
 - `/`, `/panel/`, and `/v1/rules` are documented as reserved; they still answer 404.

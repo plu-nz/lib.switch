@@ -76,7 +76,8 @@ jobs:
           ACTOR_ID: ${{ github.actor_id }}
         run: |
           set -euo pipefail
-          if ! pnpm exec switch config get environments | grep -Fxq -- "$ENVIRONMENT"; then
+          environments=$(pnpm exec switch config get environments)
+          if ! printf '%s\n' "$environments" | grep -Fxq -- "$ENVIRONMENT"; then
             echo "::error::environment is not listed in switch.config.yaml"
             exit 1
           fi

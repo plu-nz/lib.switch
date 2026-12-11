@@ -2,7 +2,7 @@
 
 Switch is the PLUNZ feature-flag engine: GitOps flags, evaluated on a Cloudflare Worker, read by a small SDK. This repository is the reusable engine only; it holds no flags and deploys nothing.
 
-Status: 0.1.0 released; 0.2 (the self-hosted kit) is in progress, see [docs/plan-0.2.md](docs/plan-0.2.md).
+Status: 0.2.0-rc.1, the self-hosted kit, see [docs/plan-0.2.md](docs/plan-0.2.md).
 
 ## Usage
 
@@ -26,11 +26,14 @@ Status: 0.1.0 released; 0.2 (the self-hosted kit) is in progress, see [docs/plan
 
 ## Install
 
-Consumers pin a Git tag; there is no npm publishing.
+Releases are GitHub Releases with the tarball `plunz-switch-X.Y.Z.tgz`, a SHA-256 file, and a build provenance attestation; there is no npm publishing.
 
 ```bash
-pnpm add -D github:plu-nz/lib.switch#vX.Y.Z
+gh attestation verify plunz-switch-X.Y.Z.tgz -R plu-nz/lib.switch
+pnpm add -D https://github.com/plu-nz/lib.switch/releases/download/vX.Y.Z/plunz-switch-X.Y.Z.tgz
 ```
+
+See [docs/adopting.md](docs/adopting.md) for the whole path from `switch init` to a running instance.
 
 ## Contents
 

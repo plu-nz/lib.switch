@@ -55,10 +55,21 @@ jobs:
       - name: Read the instance configuration
         id: cfg
         run: |
+          set -euo pipefail
+          # Assign first: a failing `config get` inside `$(...)` would not stop a bare `echo`.
+          address=$(pnpm exec switch config get address)
+          worker_name=$(pnpm exec switch config get worker_name)
+          account_id_var=$(pnpm exec switch config get account_id_var)
+          for pair in "address=$address" "worker_name=$worker_name" "account_id_var=$account_id_var"; do
+            if [ -z "${pair#*=}" ]; then
+              echo "::error::switch.config.yaml has an empty ${pair%%=*}"
+              exit 1
+            fi
+          done
           {
-            echo "address=$(pnpm exec switch config get address)"
-            echo "worker_name=$(pnpm exec switch config get worker_name)"
-            echo "account_id_var=$(pnpm exec switch config get account_id_var)"
+            echo "address=$address"
+            echo "worker_name=$worker_name"
+            echo "account_id_var=$account_id_var"
           } >> "$GITHUB_OUTPUT"
       # Stamps the deployed SHA: GITHUB_SHA is the triggering commit, which is stale when a
       # toggle workflow calls this one.

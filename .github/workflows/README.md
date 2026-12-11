@@ -2,6 +2,7 @@
 
 - [ci.yml](ci.yml): runs on pushes to `main` and on pull requests. It calls the shared `pnpm-ci.yml` from `plu-nz/ops.workflows`, pinned by commit SHA. That workflow installs with `--frozen-lockfile`, runs the `verify` script (`pnpm check && pnpm test`: typecheck, dist freshness, and the test suite), then `pnpm run build`.
 
+- [release.yml](release.yml): on `v*` tags, verifies, packs, attests, and publishes the GitHub Release. See [the contract](../../docs/contract.md#packaging-and-versioning).
 - [instance-check.yml](instance-check.yml), [instance-deploy.yml](instance-deploy.yml), [instance-toggle.yml](instance-toggle.yml): reusable workflows (`workflow_call`) for Switch instances, called pinned to a release tag. See [the contract](../../docs/contract.md#reusable-workflows). They are not triggered in this repository.
 
 When bumping the pinned SHA, review the changes to `pnpm-ci.yml` in `plu-nz/ops.workflows` first.
