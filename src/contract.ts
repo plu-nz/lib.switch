@@ -51,9 +51,10 @@ export interface Snapshot {
 
 // ---- HTTP API --------------------------------------------------------------
 
-export const API_ORIGIN = "https://switch.plu.nz";
 export const FLAGS_PATH = "/v1/flags";
 export const HEALTH_PATH = "/healthz";
+/** Reserved: the panel (0.3) and the server SDK rules endpoint (0.4). They answer 404 not_found until then. */
+export const RESERVED_PATHS: readonly string[] = ["/", "/panel/", "/v1/rules"];
 
 export const HEADER_KEY = "X-Switch-Key";
 export const CACHE_CONTROL_OK = "private, no-cache";
@@ -101,7 +102,7 @@ export function tokenSecretName(project: string, environment: string): string {
   return `SWITCH_TOKEN_${project.toUpperCase()}_${environment.toUpperCase()}`;
 }
 
-// ---- Worker factory (types only; implemented in the Worker front) ----------
+// ---- Runtime adapters (types only; implemented in src/runtimes/) -----------
 
 /** Worker bindings: one secret per token, value = lowercase hex SHA-256 of the token. */
 export type SwitchEnv = Record<string, string | undefined>;
@@ -112,7 +113,6 @@ export interface SwitchWorker {
 
 // ---- Client SDK (types only; implemented in the SDK front) -----------------
 
-export const DEFAULT_URL = API_ORIGIN;
 export const DEFAULT_POLL_MS = 30_000;
 export const DEFAULT_KEY_STORAGE_NAME = "plunz_switch_key";
 /** Prefix: the entry for a client is stored at `${CACHE_STORAGE_NAME}:${fingerprint}`. */
@@ -125,8 +125,8 @@ export interface SwitchCache {
 }
 
 export interface SwitchClientOptions<D extends Record<string, boolean>> {
-  /** Default "https://switch.plu.nz". */
-  url?: string;
+  /** Origin of the Switch instance, e.g. "https://switch.example.com". Required; there is no default. */
+  url: string;
   /** When absent the client returns defaults only and never calls fetch. */
   token?: string;
   /** Mandatory local defaults; every flag the app reads must be listed. */
@@ -150,4 +150,39 @@ export interface SwitchClient<D extends Record<string, boolean>> {
   ready: Promise<void>;
   refresh(): Promise<void>;
   close(): void;
+}
+
+// ---- Instance configuration (switch.config.yaml) ---------------------------
+
+export const CONFIG_FILE = "switch.config.yaml";
+export const CONFIG_VERSION = 1;
+export const CONFIG_RUNTIMES: readonly string[] = ["cloudflare"];
+export const CONFIG_CHANGE_MODES: readonly string[] = ["direct", "pull_request"];
+/** `owner/name` of a GitHub repository. */
+export const REPOSITORY_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
+/** Cloudflare Worker name. */
+export const WORKER_NAME_RE = /^[a-z0-9](?:[a-z0-9-]{0,62})$/;
+/** Name of a GitHub Actions variable. */
+export const VARIABLE_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,99}$/;
+
+export interface SwitchConfigEnvironment {
+  change: "direct" | "pull_request";
+  emergency_off: boolean;
+}
+
+export interface SwitchConfig {
+  version: typeof CONFIG_VERSION;
+  repository: string;
+  /** Public origin of the instance (https, no path). */
+  address: string;
+  /** Accepted for a split panel setup; unused until 0.3. */
+  panel_address?: string;
+  runtime: "cloudflare";
+  /** Settings of the Cloudflare runtime; required when `runtime` is "cloudflare". */
+  cloudflare: {
+    worker_name: string;
+    /** Name of the GitHub variable that holds the Cloudflare account ID. */
+    account_id_var: string;
+  };
+  environments: Record<string, SwitchConfigEnvironment>;
 }

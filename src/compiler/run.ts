@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { ENVIRONMENT_RE, FLAG_RE, PROJECT_RE } from "../contract.js";
+import { CONFIG_FILE, ENVIRONMENT_RE, FLAG_RE, PROJECT_RE } from "../contract.js";
 import {
   CompileError,
   checkFiles,
@@ -12,6 +12,7 @@ import {
   serializeSnapshot,
   type SourceFile,
 } from "./compile.js";
+import { parseConfigText } from "./config.js";
 import { setFlag } from "./set.js";
 import { generateToken } from "./token.js";
 
@@ -23,7 +24,7 @@ export interface CliIo {
 }
 
 const USAGE = `Usage:
-  switch check <dir>
+  switch check <dir> [--config <file>]
   switch compile <dir> --out <file> [--revision <sha>]
   switch token <project> <env>
   switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
@@ -100,10 +101,25 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
   try {
     switch (command) {
       case "check": {
-        const [dir] = exactPositional(parseArgs(rest, []), 1) as [string];
-        const { data, problems } = checkFiles(readDir(resolve(io.cwd, dir)));
+        const parsed = parseArgs(rest, ["config"]);
+        const [dir] = exactPositional(parsed, 1) as [string];
+        const root = resolve(io.cwd, dir);
+        const configFlag = parsed.options.get("config");
+        // Default: switch.config.yaml in the parent of <dir>, checked only when it exists.
+        const configPath =
+          configFlag === undefined ? join(dirname(root), CONFIG_FILE) : resolve(io.cwd, configFlag);
+        const checkConfig = configFlag !== undefined || existsSync(configPath);
+        const { data, problems } = checkFiles(readDir(root));
+        if (checkConfig) {
+          problems.push(
+            ...parseConfigText(readFileSync(configPath, "utf8")).problems.map(
+              (p) => `${CONFIG_FILE}: ${p}`,
+            ),
+          );
+        }
         if (problems.length > 0) throw new CompileError(problems);
-        io.stdout(`ok: ${data.length} project${data.length === 1 ? "" : "s"} (${data.map((d) => d.project).join(", ")})\n`);
+        const tail = checkConfig ? `; ${CONFIG_FILE} ok` : "";
+        io.stdout(`ok: ${data.length} project${data.length === 1 ? "" : "s"} (${data.map((d) => d.project).join(", ")})${tail}\n`);
         return 0;
       }
       case "compile": {

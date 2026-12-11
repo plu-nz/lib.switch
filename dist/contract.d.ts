@@ -35,9 +35,10 @@ export interface Snapshot {
     revision: string;
     projects: Record<string, ProjectSnapshot>;
 }
-export declare const API_ORIGIN = "https://switch.plu.nz";
 export declare const FLAGS_PATH = "/v1/flags";
 export declare const HEALTH_PATH = "/healthz";
+/** Reserved: the panel (0.3) and the server SDK rules endpoint (0.4). They answer 404 not_found until then. */
+export declare const RESERVED_PATHS: readonly string[];
 export declare const HEADER_KEY = "X-Switch-Key";
 export declare const CACHE_CONTROL_OK = "private, no-cache";
 export declare const CACHE_CONTROL_ERROR = "no-store";
@@ -67,7 +68,6 @@ export type SwitchEnv = Record<string, string | undefined>;
 export interface SwitchWorker {
     fetch(request: Request, env: SwitchEnv): Promise<Response>;
 }
-export declare const DEFAULT_URL = "https://switch.plu.nz";
 export declare const DEFAULT_POLL_MS = 30000;
 export declare const DEFAULT_KEY_STORAGE_NAME = "plunz_switch_key";
 /** Prefix: the entry for a client is stored at `${CACHE_STORAGE_NAME}:${fingerprint}`. */
@@ -78,8 +78,8 @@ export interface SwitchCache {
     revision: string;
 }
 export interface SwitchClientOptions<D extends Record<string, boolean>> {
-    /** Default "https://switch.plu.nz". */
-    url?: string;
+    /** Origin of the Switch instance, e.g. "https://switch.example.com". Required; there is no default. */
+    url: string;
     /** When absent the client returns defaults only and never calls fetch. */
     token?: string;
     /** Mandatory local defaults; every flag the app reads must be listed. */
@@ -102,4 +102,34 @@ export interface SwitchClient<D extends Record<string, boolean>> {
     ready: Promise<void>;
     refresh(): Promise<void>;
     close(): void;
+}
+export declare const CONFIG_FILE = "switch.config.yaml";
+export declare const CONFIG_VERSION = 1;
+export declare const CONFIG_RUNTIMES: readonly string[];
+export declare const CONFIG_CHANGE_MODES: readonly string[];
+/** `owner/name` of a GitHub repository. */
+export declare const REPOSITORY_RE: RegExp;
+/** Cloudflare Worker name. */
+export declare const WORKER_NAME_RE: RegExp;
+/** Name of a GitHub Actions variable. */
+export declare const VARIABLE_NAME_RE: RegExp;
+export interface SwitchConfigEnvironment {
+    change: "direct" | "pull_request";
+    emergency_off: boolean;
+}
+export interface SwitchConfig {
+    version: typeof CONFIG_VERSION;
+    repository: string;
+    /** Public origin of the instance (https, no path). */
+    address: string;
+    /** Accepted for a split panel setup; unused until 0.3. */
+    panel_address?: string;
+    runtime: "cloudflare";
+    /** Settings of the Cloudflare runtime; required when `runtime` is "cloudflare". */
+    cloudflare: {
+        worker_name: string;
+        /** Name of the GitHub variable that holds the Cloudflare account ID. */
+        account_id_var: string;
+    };
+    environments: Record<string, SwitchConfigEnvironment>;
 }

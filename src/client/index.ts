@@ -2,7 +2,6 @@ import {
   CACHE_STORAGE_NAME,
   DEFAULT_KEY_STORAGE_NAME,
   DEFAULT_POLL_MS,
-  DEFAULT_URL,
   FLAGS_PATH,
   HEADER_KEY,
   KEY_RE,
@@ -70,7 +69,10 @@ export function createSwitchClient<D extends Record<string, boolean>>(
   options: SwitchClientOptions<D>,
 ): SwitchClient<D> {
   const defaults = options.defaults;
-  const baseUrl = (options.url ?? DEFAULT_URL).replace(/\/+$/, "");
+  if (typeof options.url !== "string" || options.url === "") {
+    throw new TypeError("createSwitchClient: url is required (the origin of your Switch instance)");
+  }
+  const baseUrl = options.url.replace(/\/+$/, "");
   const pollMs = options.pollMs ?? DEFAULT_POLL_MS;
   const token = options.token;
   const store: Store = options.storage ?? (options.storage === null ? memoryStore() : defaultStore());

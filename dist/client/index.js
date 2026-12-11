@@ -1,9 +1,7 @@
 // src/contract.ts
 var KEY_RE = /^[\x21-\x7E]{1,128}$/;
-var API_ORIGIN = "https://switch.plu.nz";
 var FLAGS_PATH = "/v1/flags";
 var HEADER_KEY = "X-Switch-Key";
-var DEFAULT_URL = API_ORIGIN;
 var DEFAULT_POLL_MS = 3e4;
 var DEFAULT_KEY_STORAGE_NAME = "plunz_switch_key";
 var CACHE_STORAGE_NAME = "plunz_switch_cache";
@@ -169,7 +167,10 @@ function booleans(raw) {
 }
 function createSwitchClient(options) {
   const defaults = options.defaults;
-  const baseUrl = (options.url ?? DEFAULT_URL).replace(/\/+$/, "");
+  if (typeof options.url !== "string" || options.url === "") {
+    throw new TypeError("createSwitchClient: url is required (the origin of your Switch instance)");
+  }
+  const baseUrl = options.url.replace(/\/+$/, "");
   const pollMs = options.pollMs ?? DEFAULT_POLL_MS;
   const token = options.token;
   const store = options.storage ?? (options.storage === null ? memoryStore() : defaultStore());
