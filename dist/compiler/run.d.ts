@@ -6,6 +6,8 @@ export interface CliIo {
     cwd: string;
     /** Asks one question and returns the answer; absent when there is no terminal. */
     prompt?: (question: string, fallback?: string) => Promise<string>;
+    /** Like `prompt`, but the answer is not echoed. Absent when there is no terminal. */
+    promptSecret?: (question: string) => Promise<string>;
     /** Cloudflare API transport for `provision`; defaults to the global fetch. */
     fetch?: Fetch;
     /** Runs an external command (the GitHub CLI); `input` goes to its stdin. */

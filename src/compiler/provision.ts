@@ -1,5 +1,5 @@
 import { CompileError } from "./compile.js";
-import { tokenSecretName } from "../contract.js";
+import { SECRET_GITHUB_CLIENT_ID, SECRET_GITHUB_CLIENT_SECRET, SECRET_SESSION_KEY, tokenSecretName } from "../contract.js";
 import { generateToken } from "./token.js";
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -16,6 +16,15 @@ export interface ProvisionInput {
   pairs: readonly { project: string; environment: string }[];
   /** `project/env` pairs whose token is replaced. */
   rotate: readonly string[];
+  /**
+   * Also set the panel's three Worker secrets. The GitHub App values are asked for only when a secret
+   * has to be written, so a repeated run needs no input. `rotate` replaces all three (and so signs everyone out).
+   */
+  panel?: {
+    rotate: boolean;
+    clientId: () => Promise<string>;
+    clientSecret: () => Promise<string>;
+  };
   fetch: Fetch;
 }
 
@@ -25,6 +34,8 @@ export interface ProvisionResult {
   zone?: string;
   created: { secretName: string; project: string; environment: string; token: string }[];
   skipped: string[];
+  /** Panel secrets written and skipped (names only; values are never returned). */
+  panel?: { created: string[]; skipped: string[] };
 }
 
 const API = "https://api.cloudflare.com/client/v4";
@@ -112,6 +123,33 @@ export async function provision(input: ProvisionInput): Promise<ProvisionResult>
   }
 
   const result: ProvisionResult = { workerMissing: false, zone, created: [], skipped: [] };
+  // Panel secrets first: a missing input must fail before anything is written, or the tokens printed after would be lost.
+  if (input.panel) {
+    const panel = { created: [] as string[], skipped: [] as string[] };
+    const wanted = [SECRET_SESSION_KEY, SECRET_GITHUB_CLIENT_ID, SECRET_GITHUB_CLIENT_SECRET];
+    const todo = wanted.filter((name) => input.panel?.rotate || !existing.has(name));
+    // Ask for every missing input before the first write, so a bad answer leaves nothing half set.
+    const values = new Map<string, string>();
+    if (todo.includes(SECRET_GITHUB_CLIENT_ID)) values.set(SECRET_GITHUB_CLIENT_ID, (await input.panel.clientId()).trim());
+    if (todo.includes(SECRET_GITHUB_CLIENT_SECRET)) {
+      values.set(SECRET_GITHUB_CLIENT_SECRET, (await input.panel.clientSecret()).trim());
+    }
+    if (todo.includes(SECRET_SESSION_KEY)) values.set(SECRET_SESSION_KEY, generateSessionKey());
+    for (const name of wanted) {
+      const text = values.get(name);
+      if (text === undefined) {
+        panel.skipped.push(name);
+        continue;
+      }
+      await call(input, "PUT", `/accounts/${account}/workers/scripts/${script}/secrets`, {
+        name,
+        text,
+        type: "secret_text",
+      });
+      panel.created.push(name);
+    }
+    result.panel = panel;
+  }
   for (const { project, environment } of input.pairs) {
     const secretName = tokenSecretName(project, environment);
     if (existing.has(secretName) && !input.rotate.includes(`${project}/${environment}`)) {
@@ -127,4 +165,11 @@ export async function provision(input: ProvisionInput): Promise<ProvisionResult>
     result.created.push({ secretName, project, environment, token: t.token });
   }
   return result;
+}
+
+/** 32 random bytes in base64url: the key that seals the panel's session cookie. */
+export function generateSessionKey(): string {
+  let binary = "";
+  for (const b of crypto.getRandomValues(new Uint8Array(32))) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }

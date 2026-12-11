@@ -19,6 +19,7 @@ Vitest suites, run with `pnpm test`.
 - [panel.test.ts](panel.test.ts): the panel against a mocked GitHub: sign-in, session and refresh, request protection, state, changes and routing, deploys, assets.
 - [panel-browser.test.ts](panel-browser.test.ts): headless Chromium against the built Worker and the mock GitHub: sign-in, changes, emergency off, conflict, delete, create, language, sign-out. Also runs axe-core in both themes. Skipped when Chromium cannot launch; `SWITCH_PANEL_SHOTS=<dir>` also saves mobile screenshots.
 - [ui-budget.test.ts](ui-budget.test.ts): the panel assets stay under 150 KB gzipped, hashed, without `eval`.
+- [github-app.test.ts](github-app.test.ts): the registration URL parameters and `switch github-app`.
 - [github-mock.ts](github-mock.ts): the in-memory GitHub REST and OAuth used by the panel tests.
 - [bundle.test.ts](bundle.test.ts): the built Worker bundles contain no `eval` or `new Function` and run the panel.
 - [fixtures/](fixtures/README.md): YAML inputs and the hand-written golden snapshot.

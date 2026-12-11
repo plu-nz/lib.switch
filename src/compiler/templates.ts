@@ -169,9 +169,10 @@ flags:
     description: Example flag. Replace it with your own.
 ${a.environments.map((e) => `    ${e}: { enabled: false }\n`).join("")}`;
   files["src/index.ts"] = `import { createSwitchWorker } from "@plunz/switch/cloudflare";
+import instance from "../.switch/instance.json";
 import snapshot from "../.switch/snapshot.json";
 
-export default createSwitchWorker(snapshot);
+export default createSwitchWorker(snapshot, { instance });
 `;
   files["wrangler.jsonc"] = json({
     $schema: "node_modules/wrangler/config-schema.json",
@@ -247,6 +248,12 @@ A [Switch](https://github.com/${ENGINE_REPOSITORY}) instance: feature flags serv
 3. Push to \`main\`. The deploy workflow creates the Worker and the custom domain \`${new URL(a.address).host}\`.
 4. Run \`pnpm exec switch provision\` to create one token per project and environment and set their hashes as Worker secrets. The raw tokens print once.
 
+## The panel (optional web editor)
+The Worker also serves a panel at \`${a.address}/\`: sign in with GitHub, flip flags, and open pull requests, all as your own GitHub user. It is enabled because \`src/index.ts\` passes \`.switch/instance.json\` (written by \`switch compile\`) to \`createSwitchWorker\`. To use it:
+1. Run \`pnpm exec switch github-app --org <org>\` (or \`--user\`) and open the printed URL to register a GitHub App. Generate a client secret and install the App on this repository only.
+2. Run \`pnpm exec switch provision --panel\` (needs the same Cloudflare token as above). It sets \`SWITCH_GITHUB_CLIENT_ID\`, \`SWITCH_GITHUB_CLIENT_SECRET\`, and \`SWITCH_SESSION_KEY\` as Worker secrets; \`--rotate-panel\` replaces them and signs everyone out.
+3. For environments with \`change: pull_request\`, protect \`main\` (require a pull request and a CODEOWNERS review) so the panel's pull requests are the only way in. \`emergency_off: true\` lets the panel turn a flag off directly there.
+Until step 2 is done the panel answers \`503 not_configured\`; the flags API is unaffected.
 Flags control UI only, never authorization.
 `;
   files["AGENTS.md"] = `# Agent instructions: ${a.repository.split("/")[1]}
@@ -257,7 +264,7 @@ A Switch instance. The engine is \`@plunz/switch\` (${ENGINE_REPOSITORY}), pinne
 
 - \`flags/<project>.yaml\`: source of truth. Flags control UI only, never authorization.
 - \`switch.config.yaml\`: address, Worker name, environments.
-- \`src/index.ts\`: \`createSwitchWorker(snapshot)\` over \`.switch/snapshot.json\` (generated, git-ignored). No logic.
+- \`src/index.ts\`: \`createSwitchWorker(snapshot, { instance })\` over \`.switch/snapshot.json\` and \`.switch/instance.json\` (generated, git-ignored). No logic. \`instance\` enables the panel.
 - \`wrangler.jsonc\`: custom domain, \`workers_dev\` and \`preview_urls\` off, observability off.
 - \`.github/workflows/\`: thin callers of the engine's reusable workflows. Keep the pinned tag in sync with the \`@plunz/switch\` tarball in \`package.json\`.
 
@@ -271,7 +278,7 @@ pnpm dry-run   # build, then wrangler deploy --dry-run
 
 ## Conventions
 
-- Never commit tokens, token hashes, \`.dev.vars\`, or \`.switch/\`.
+- Never commit tokens, token hashes, the GitHub App client secret, \`.dev.vars\`, or \`.switch/\`.
 - Workflows: actions pinned by commit SHA, minimal \`permissions\`, untrusted values only through \`env:\`.
 - Do not deploy or call Cloudflare from an agent; the owner sets the secrets.
 `;
