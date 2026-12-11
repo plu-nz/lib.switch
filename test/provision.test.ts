@@ -226,3 +226,88 @@ describe("switch provision (mocked Cloudflare API)", () => {
     });
   });
 });
+
+describe("switch provision --panel (mocked Cloudflare API)", () => {
+  const PANEL = ["SWITCH_GITHUB_CLIENT_ID", "SWITCH_GITHUB_CLIENT_SECRET", "SWITCH_SESSION_KEY"];
+  const inputs = { SWITCH_GITHUB_CLIENT_ID: "Iv1.abc", SWITCH_GITHUB_CLIENT_SECRET: "client-secret-value" };
+
+  it("sets the three panel secrets once, never printing the values", async () => {
+    const dir = instance();
+    const cf = new FakeCloudflare();
+    const h = harness(cf, {}, inputs);
+    expect(await run(["provision", "--no-github", "--panel"], h.io(dir)), h.errText()).toBe(0);
+    for (const name of PANEL) expect(cf.secrets.has(name)).toBe(true);
+    expect(cf.secrets.get("SWITCH_GITHUB_CLIENT_ID")).toBe("Iv1.abc");
+    expect(cf.secrets.get("SWITCH_GITHUB_CLIENT_SECRET")).toBe("client-secret-value");
+    const key = cf.secrets.get("SWITCH_SESSION_KEY") as string;
+    expect(key).toMatch(/^[A-Za-z0-9_-]{43}$/); // 32 bytes, base64url
+    expect(h.text() + h.errText()).not.toContain("client-secret-value");
+    expect(h.text() + h.errText()).not.toContain(key);
+    expect(h.text()).toContain("set panel secret SWITCH_SESSION_KEY");
+  });
+  it("takes the client id from --client-id and the secret from the hidden prompt", async () => {
+    const dir = instance();
+    const cf = new FakeCloudflare();
+    const asked: string[] = [];
+    const h = harness(cf, {
+      promptSecret: async (q) => {
+        asked.push(q);
+        return "typed-secret";
+      },
+    });
+    expect(await run(["provision", "--no-github", "--panel", "--client-id", "Iv1.flag"], h.io(dir)), h.errText()).toBe(0);
+    expect(cf.secrets.get("SWITCH_GITHUB_CLIENT_ID")).toBe("Iv1.flag");
+    expect(cf.secrets.get("SWITCH_GITHUB_CLIENT_SECRET")).toBe("typed-secret");
+    expect(asked).toHaveLength(1);
+    expect(h.text() + h.errText()).not.toContain("typed-secret");
+  });
+  it("is idempotent: existing panel secrets are skipped and nothing is asked", async () => {
+    const dir = instance();
+    const cf = new FakeCloudflare();
+    expect(await run(["provision", "--no-github", "--panel"], harness(cf, {}, inputs).io(dir))).toBe(0);
+    const before = new Map(cf.secrets);
+    cf.calls.length = 0;
+    const h = harness(cf); // no env, no terminal: any question would fail
+    expect(await run(["provision", "--no-github", "--panel"], h.io(dir)), h.errText()).toBe(0);
+    expect(cf.secrets).toEqual(before);
+    expect(cf.calls.some((c) => c.startsWith("PUT"))).toBe(false);
+    expect(h.text()).toContain("Panel: every secret exists");
+  });
+  it("--rotate-panel replaces all three and says everyone is signed out", async () => {
+    const dir = instance();
+    const cf = new FakeCloudflare();
+    await run(["provision", "--no-github", "--panel"], harness(cf, {}, inputs).io(dir));
+    const oldKey = cf.secrets.get("SWITCH_SESSION_KEY");
+    const h = harness(cf, {}, { SWITCH_GITHUB_CLIENT_ID: "Iv1.new", SWITCH_GITHUB_CLIENT_SECRET: "new-secret" });
+    expect(await run(["provision", "--no-github", "--panel", "--rotate-panel"], h.io(dir)), h.errText()).toBe(0);
+    expect(cf.secrets.get("SWITCH_SESSION_KEY")).not.toBe(oldKey);
+    expect(cf.secrets.get("SWITCH_GITHUB_CLIENT_ID")).toBe("Iv1.new");
+    expect(cf.secrets.get("SWITCH_GITHUB_CLIENT_SECRET")).toBe("new-secret");
+    expect(h.text()).toContain("signed out");
+  });
+  it("fails before writing anything when an input is missing", async () => {
+    const dir = instance();
+    const cf = new FakeCloudflare();
+    const h = harness(cf, {}, { SWITCH_GITHUB_CLIENT_ID: "Iv1.abc" }); // no secret, no terminal
+    expect(await run(["provision", "--no-github", "--panel"], h.io(dir))).toBe(2);
+    expect(h.errText()).toContain("SWITCH_GITHUB_CLIENT_SECRET");
+    expect(cf.secrets.size).toBe(0); // not even the token hashes: their raw tokens would be lost
+    const noId = harness(cf, {}, { SWITCH_GITHUB_CLIENT_SECRET: "s" });
+    expect(await run(["provision", "--no-github", "--panel"], noId.io(dir))).toBe(2);
+    expect(noId.errText()).toContain("Client ID");
+  });
+  it("rejects the panel options without --panel", async () => {
+    const dir = instance();
+    const h = harness(new FakeCloudflare());
+    expect(await run(["provision", "--rotate-panel"], h.io(dir))).toBe(2);
+    expect(await run(["provision", "--client-id", "x"], harness(new FakeCloudflare()).io(dir))).toBe(2);
+  });
+  it("sets nothing when the Worker does not exist yet", async () => {
+    const dir = instance();
+    const cf = new FakeCloudflare();
+    cf.workerExists = false;
+    const h = harness(cf, {}, inputs);
+    expect(await run(["provision", "--no-github", "--panel"], h.io(dir))).toBe(1);
+    expect(cf.secrets.size).toBe(0);
+  });
+});

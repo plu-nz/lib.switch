@@ -22,6 +22,41 @@ process.exitCode = await run(process.argv.slice(2), {
         },
       }
     : {}),
+  ...(interactive
+    ? {
+        promptSecret: (question: string) =>
+          new Promise<string>((done, fail) => {
+            const stdin = process.stdin;
+            process.stderr.write(`${question}: `);
+            let value = "";
+            stdin.setRawMode(true);
+            stdin.resume();
+            stdin.setEncoding("utf8");
+            const finish = (): void => {
+              stdin.setRawMode(false);
+              stdin.pause();
+              stdin.off("data", onData);
+              process.stderr.write("\n");
+            };
+            const onData = (chunk: string): void => {
+              for (const ch of chunk) {
+                if (ch === "\r" || ch === "\n" || ch === "\u0004") {
+                  finish();
+                  done(value);
+                  return;
+                }
+                if (ch === "\u0003") {
+                  finish();
+                  fail(new Error("interrupted"));
+                  return;
+                }
+                value = ch === "\u007f" || ch === "\b" ? value.slice(0, -1) : value + ch;
+              }
+            };
+            stdin.on("data", onData);
+          }),
+      }
+    : {}),
   exec: (command, args, input) => {
     const r = spawnSync(command, args, { input, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"] });
     return { status: r.status, stdout: r.stdout ?? "" };

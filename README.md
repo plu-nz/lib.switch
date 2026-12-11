@@ -2,7 +2,7 @@
 
 Switch is the PLUNZ feature-flag engine: GitOps flags, evaluated on a Cloudflare Worker, read by a small SDK. This repository is the reusable engine only; it holds no flags and deploys nothing.
 
-Status: 0.2.0, the self-hosted kit, see [docs/plan-0.2.md](docs/plan-0.2.md).
+Status: 0.3.0-rc.1, the kit plus the panel (a web editor for the flags), see [docs/plan-0.3.md](docs/plan-0.3.md) and [docs/plan-0.2.md](docs/plan-0.2.md).
 
 ## Usage
 
@@ -13,13 +13,15 @@ Status: 0.2.0, the self-hosted kit, see [docs/plan-0.2.md](docs/plan-0.2.md).
   switch compile <dir> --out <file> [--revision <sha>]
   switch config get <key>
   switch init <dir> --repository <owner/name> --address <https-origin>
-  switch provision [<dir>]
+  switch provision [<dir>] [--panel]
+  switch github-app (--org <org> | --user) [--address <https-origin>]
   switch token <project> <env>
   switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
   ```
 
 - **Server** (`@plunz/switch/server`): `createSwitchApp(snapshot, { secret })` returns a runtime-neutral Hono app serving the HTTP API with token auth and ETag. `parseSnapshot` is exported too.
 - **Instance kit**: `switch init <dir>` scaffolds an instance, `switch provision` creates its Worker secrets, and `.github/workflows/instance-*.yml` are reusable workflows (check, deploy, toggle). See [docs/adopting.md](docs/adopting.md).
+- **Panel**: the Worker also serves a web app at `/` where signed-in users (GitHub App, their own token) change flags, open pull requests for protected environments, and follow the deploy. Enabled by passing `.switch/instance.json` to `createSwitchWorker`; `switch github-app` and `switch provision --panel` set it up. See [docs/adopting.md](docs/adopting.md#the-panel).
 - **Cloudflare Worker** (`@plunz/switch/cloudflare`): `createSwitchWorker(snapshot)` wires the server to the Worker `env`. `@plunz/switch/worker` is a deprecated alias.
 - **SDK** (`@plunz/switch/client`): `createSwitchClient({ url, defaults, token, ... })` (`url` is required) returns a client with `get`, `subscribe`, `ready`, `refresh`, and `close`. Local defaults are mandatory and used when offline or without a token.
 - **Schemas**: `@plunz/switch/schema/flags.schema.json` and `@plunz/switch/schema/config.schema.json` (for `switch.config.yaml`).

@@ -2,7 +2,16 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { CONFIG_FILE, ENVIRONMENT_RE, FLAG_RE, INSTANCE_PATH, PROJECT_RE } from "../contract.js";
+import {
+  CONFIG_FILE,
+  ENVIRONMENT_RE,
+  FLAG_RE,
+  INSTANCE_PATH,
+  PROJECT_RE,
+  SECRET_GITHUB_CLIENT_ID,
+  SECRET_GITHUB_CLIENT_SECRET,
+  SECRET_SESSION_KEY,
+} from "../contract.js";
 import {
   CompileError,
   checkFiles,
@@ -14,6 +23,7 @@ import {
 } from "./compile.js";
 import { configValue, crossCheckConfig, isConfigKey, CONFIG_KEYS, parseConfigText } from "./config.js";
 import { packageVersion, resolveAnswers, writeInstance, INIT_DEFAULTS, type RawAnswers } from "./init.js";
+import { githubAppNextSteps, githubAppUrl } from "./github-app.js";
 import { buildInstance, serializeInstance } from "./instance.js";
 import { provision, type Fetch } from "./provision.js";
 import { renderInstance } from "./templates.js";
@@ -27,6 +37,8 @@ export interface CliIo {
   cwd: string;
   /** Asks one question and returns the answer; absent when there is no terminal. */
   prompt?: (question: string, fallback?: string) => Promise<string>;
+  /** Like `prompt`, but the answer is not echoed. Absent when there is no terminal. */
+  promptSecret?: (question: string) => Promise<string>;
   /** Cloudflare API transport for `provision`; defaults to the global fetch. */
   fetch?: Fetch;
   /** Runs an external command (the GitHub CLI); `input` goes to its stdin. */
@@ -40,6 +52,8 @@ const USAGE = `Usage:
   switch init <dir> [--repository <owner/name>] [--address <https-origin>] [--worker-name <name>]
               [--project <name>] [--environments <a,b>] [--owner <@user>] [--account-id-var <NAME>]
   switch provision [<dir>] [--account-id <id>] [--rotate <project/env>[,...]] [--github | --no-github]
+                   [--panel [--client-id <id>] [--rotate-panel]]
+  switch github-app (--org <org> | --user) [--address <https-origin>] [--name <name>] [--config <file>]
   switch token <project> <env>
   switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
 `;
@@ -250,8 +264,45 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         io.stdout(`wrote ${written.length} files to ${root}\nNext: pnpm install, commit pnpm-lock.yaml, then see README.md.\n`);
         return 0;
       }
+      case "github-app": {
+        const parsed = parseArgs(rest, ["org", "address", "name", "config"], ["user"]);
+        if (parsed.positional.length > 0) throw new UsageError("expected no arguments");
+        const org = parsed.options.get("org");
+        const user = parsed.options.has("user");
+        if (org === undefined && !user) throw new UsageError("give --org <org> or --user");
+        if (org !== undefined && user) throw new UsageError("--org and --user exclude each other");
+        // The address defaults from switch.config.yaml (--config, else the current directory).
+        const configFlag = parsed.options.get("config");
+        const configPath = resolve(io.cwd, configFlag ?? CONFIG_FILE);
+        let address = parsed.options.get("address");
+        let repository: string | undefined;
+        if (existsSync(configPath)) {
+          const config = parseConfigText(readFileSync(configPath, "utf8"));
+          if (config.data) {
+            address ??= config.data.address;
+            repository = config.data.repository;
+          } else if (address === undefined) {
+            throw new CompileError(config.problems.map((p) => `${CONFIG_FILE}: ${p}`));
+          }
+        } else if (configFlag !== undefined) {
+          throw new CompileError([`${configFlag}: not found`]);
+        }
+        if (address === undefined) throw new UsageError(`--address is required when there is no ${CONFIG_FILE}`);
+        const { url } = githubAppUrl({ org, address, name: parsed.options.get("name") });
+        io.stdout(`${url}\n\n${githubAppNextSteps(repository)}`);
+        return 0;
+      }
       case "provision": {
-        const parsed = parseArgs(rest, ["account-id", "rotate"], ["github", "no-github"]);
+        const parsed = parseArgs(
+          rest,
+          ["account-id", "rotate", "client-id"],
+          ["github", "no-github", "panel", "rotate-panel"],
+        );
+        if (!parsed.options.has("panel")) {
+          for (const o of ["client-id", "rotate-panel"]) {
+            if (parsed.options.has(o)) throw new UsageError(`--${o} needs --panel`);
+          }
+        }
         if (parsed.positional.length > 1) throw new UsageError("expected at most 1 argument");
         if (parsed.options.has("github") && parsed.options.has("no-github")) {
           throw new UsageError("--github and --no-github exclude each other");
@@ -277,6 +328,32 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
           }
         }
         const doFetch: Fetch = io.fetch ?? ((url, init) => globalThis.fetch(url, init));
+        // GitHub App values for --panel: flag or environment, else a prompt (the secret is never echoed,
+        // never a flag, never written anywhere). Asked only when a secret must be written.
+        const panel = parsed.options.has("panel")
+          ? {
+              rotate: parsed.options.has("rotate-panel"),
+              clientId: async (): Promise<string> => {
+                const value =
+                  parsed.options.get("client-id") ??
+                  io.env[SECRET_GITHUB_CLIENT_ID] ??
+                  (io.prompt ? await io.prompt("GitHub App Client ID") : undefined);
+                if (!value?.trim()) {
+                  throw new UsageError(`--client-id, ${SECRET_GITHUB_CLIENT_ID}, or a terminal is required for the GitHub App Client ID`);
+                }
+                return value;
+              },
+              clientSecret: async (): Promise<string> => {
+                const value =
+                  io.env[SECRET_GITHUB_CLIENT_SECRET] ??
+                  (io.promptSecret ? await io.promptSecret("GitHub App client secret (not shown)") : undefined);
+                if (!value?.trim()) {
+                  throw new UsageError(`${SECRET_GITHUB_CLIENT_SECRET} or a terminal is required for the GitHub App client secret`);
+                }
+                return value;
+              },
+            }
+          : undefined;
         const result = await provision({
           apiToken,
           accountId,
@@ -284,6 +361,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
           address: cfg.address,
           pairs,
           rotate,
+          ...(panel ? { panel } : {}),
           fetch: doFetch,
         });
         io.stdout(`zone ${result.zone ?? "?"} found in account ${accountId}\n`);
@@ -317,6 +395,14 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
           return 1;
         }
         for (const name of result.skipped) io.stdout(`exists, skipped: ${name}\n`);
+        if (result.panel) {
+          for (const name of result.panel.skipped) io.stdout(`exists, skipped: ${name}\n`);
+          for (const name of result.panel.created) io.stdout(`set panel secret ${name}\n`);
+          if (result.panel.created.includes(SECRET_SESSION_KEY) && parsed.options.has("rotate-panel")) {
+            io.stdout("The session key was replaced: everyone is signed out of the panel.\n");
+          }
+          if (result.panel.created.length === 0) io.stdout("Panel: every secret exists. Use --rotate-panel to replace them (signs everyone out).\n");
+        }
         if (result.created.length > 0) {
           io.stdout("Tokens (shown once; store them now, only their hashes are kept):\n");
           for (const t of result.created) {

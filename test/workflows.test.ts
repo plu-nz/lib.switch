@@ -145,6 +145,19 @@ describe("reusable workflows", () => {
   });
 });
 
+describe("instance.json in instance CI", () => {
+  // `switch compile flags --out .switch/snapshot.json` finds switch.config.yaml in the parent of
+  // flags/ and writes .switch/instance.json next to the snapshot; the entry imports it, so the
+  // typecheck that follows needs it. A --config flag would break that default.
+  it.each(["instance-check.yml", "instance-deploy.yml"])("%s compiles before it typechecks, with the default config path", (file) => {
+    const text = readFileSync(new URL(file, dir), "utf8");
+    const compile = text.indexOf("switch compile flags --out .switch/snapshot.json");
+    const tsc = text.indexOf("tsc --noEmit");
+    expect(compile).toBeGreaterThan(-1);
+    expect(tsc).toBeGreaterThan(compile);
+    expect(text).not.toMatch(/switch compile[^\n]*--config/);
+  });
+});
 describe("config get inside scripts", () => {
   it.each(reusable)("%s runs every `config get` in a strict script and never inside echo", (file) => {
     const text = read(file);

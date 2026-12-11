@@ -74,6 +74,21 @@ pnpm exec switch provision          # add --github to set the GitHub secret and 
 
 It checks the zone, then sets one Worker secret per project and environment (only the token hash is stored) and prints the raw tokens once. Store each token in the secret store of the application that uses it. Running it again changes nothing; it only fills in tokens for projects and environments added since.
 
+## The panel
+The Worker also serves a web app at your address (`https://<host>/`): people sign in with GitHub, flip flags, and open pull requests, as themselves. Nothing changes for the flags API. You need a GitHub App and three Worker secrets.
+1. **Create the GitHub App.** Run `pnpm exec switch github-app --org <org>` (or `--user` for a personal account) in the instance repository. It prints a prefilled registration URL; open it, check the form, and register. The App needs only repository permissions Contents (write), Pull requests (write), Actions (read), and Metadata (read), no webhook, and a callback URL of `<address>/panel/auth/callback`. On the App page keep "Expire user authorization tokens" on (the URL cannot set it).
+2. **Client secret.** On the App page copy the Client ID and generate a client secret (shown once).
+3. **Install the App** on the instance repository only ("Only select repositories"). People can only change what their own GitHub account may change there.
+4. **Set the secrets.** With the Cloudflare token and account in the environment as for the first provisioning:
+   ```bash
+   pnpm exec switch provision --panel     # asks for the Client ID and the client secret (not echoed)
+   ```
+   It sets `SWITCH_GITHUB_CLIENT_ID`, `SWITCH_GITHUB_CLIENT_SECRET`, and a freshly generated `SWITCH_SESSION_KEY` as Worker secrets. Existing ones are skipped. `--rotate-panel` replaces all three and signs everyone out of the panel (the session key seals the cookie).
+5. **Deploy** (push to `main`) so the Worker has the panel entry, then open the address and sign in. Until the secrets exist the panel answers `503 not_configured`.
+`switch init` already generates the entry that enables the panel: `createSwitchWorker(snapshot, { instance })` with `.switch/instance.json`, which `switch compile` writes and the CI and deploy workflows run. An instance created with 0.2 needs that one change in `src/index.ts` (import `../.switch/instance.json` and pass `{ instance }`) after the upgrade.
+**Policies.** Each environment in `switch.config.yaml` is `change: direct` (the panel commits to `main`) or `change: pull_request` (it opens a pull request labelled `switch` from a `switch/<login>/<time>` branch). Deleting a flag or creating a file goes through a pull request when any environment of the file requires one. Users without push permission see the panel read-only.
+**Branch protection and CODEOWNERS.** For `pull_request` environments, protect `main`: require a pull request and a review from code owners, and keep `.github/CODEOWNERS` as generated (`/flags/` belongs to your owner). The panel then cannot bypass review, because it acts with the user's own token; if `main` is protected and a direct commit is refused, the panel offers a pull request instead.
+**Emergency off.** With `emergency_off: true` on a `pull_request` environment, turning a flag off can be committed directly to `main` (the panel offers it as a separate choice), so an incident does not wait for review. Turning on, rollout changes, and everything else still need the pull request. Protect `main` so that the direct commit is allowed for this purpose only by the people who may push.
 ## Use the SDK
 
 ```ts
@@ -96,7 +111,7 @@ Without `token` the client returns the defaults and never calls the network. Fla
 - Or run the Toggle workflow (Actions, Toggle flag): it commits the change to `main` as you and deploys that commit.
 - Locally: `pnpm exec switch set flags --project <p> --env <e> --flag <f> --enabled false`.
 
-`prod` is marked `change: pull_request` and `emergency_off: true` in the generated config. Version 0.2 validates these fields; it does not enforce them yet.
+`prod` is marked `change: pull_request` and `emergency_off: true` in the generated config. Version 0.2 validated these fields; it does not enforce them yet.
 
 ## Rotate a token
 

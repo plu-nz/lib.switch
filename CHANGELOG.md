@@ -2,8 +2,12 @@
 
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
-## Unreleased
+## 0.3.0-rc.1 - 2026-12-11
+The panel: a web editor for the flags, served by the same Worker. Prerelease.
 ### Added
+- `switch github-app (--org <org> | --user)`: prints a prefilled GitHub App registration URL (name, url, callback, no webhook, private, Contents and Pull requests write, Actions and Metadata read) and the next steps.
+- `switch provision --panel [--client-id <id>] [--rotate-panel]`: sets `SWITCH_GITHUB_CLIENT_ID`, `SWITCH_GITHUB_CLIENT_SECRET` (hidden prompt or environment, never written) and a generated `SWITCH_SESSION_KEY` as Worker secrets; idempotent. `--rotate-panel` replaces them and signs everyone out.
+- `docs/adopting.md`: the panel setup, policies, branch protection with CODEOWNERS, and emergency off.
 - The panel server side: `createSwitchWorker(snapshot, { instance, assets })` and `createSwitchApp(snapshot, { secret, panel })` serve the single-page app, GitHub App sign-in (state and PKCE S256, AES-GCM session cookie, transparent refresh), and the panel API (`/panel/api/session`, `state`, `changes`, `deploys`) over the user's own GitHub token. See [docs/contract.md](docs/contract.md#panel).
 - Changes route by policy: direct commit to `main`, or a `switch/<login>/<timestamp>` branch with a pull request labelled `switch`; `emergency_off` allows a direct turn-off; blob-SHA conflicts answer 409; branch protection answers `branch_protected` with a pull-request fallback.
 - Comment-preserving create, describe, and delete of flags and creation of a project file (`src/flags/`), validated with a generated standalone Ajv validator so the Worker needs no `eval` or `new Function`.
@@ -14,6 +18,8 @@ All notable changes are recorded here. Versions follow the policy in [docs/contr
 - Tests: component and unit tests (happy-dom) and a headless Chromium test of the built Worker against the in-memory GitHub (`test/panel-browser.test.ts`, skipped when Chromium cannot start).
 - Accessibility guard: `src/panel-ui/test/contrast.test.ts` checks WCAG contrast of the resolved color tokens in both themes, and the browser test runs axe-core (A/AA) on the list and the dialogs in light and dark.
 ### Changed
+- `switch init` generates a Worker entry that passes `.switch/instance.json` to `createSwitchWorker`, which enables the panel (an instance created with 0.2 adds that import by hand), and a README and AGENTS.md that explain the panel setup. The reusable check and deploy workflows already compile `instance.json` with `switch compile` and typecheck it.
+- Package version 0.3.0-rc.1; `switch init` pins tarball and workflows to `v0.3.0-rc.1`.
 - The built app replaces the placeholder page as the default panel `assets`; `assets` stays injectable, and an empty map still serves no page.
 - Without `panel` options the Worker is unchanged; the conformance suite now also runs with the panel enabled, and asserts that `/v1/` and `/healthz` never read or set cookies.
 - The Cloudflare bundle grows from about 70 KB to about 340 KB because it bundles `yaml` and the standalone validator.

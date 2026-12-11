@@ -14,6 +14,15 @@ export interface ProvisionInput {
     }[];
     /** `project/env` pairs whose token is replaced. */
     rotate: readonly string[];
+    /**
+     * Also set the panel's three Worker secrets. The GitHub App values are asked for only when a secret
+     * has to be written, so a repeated run needs no input. `rotate` replaces all three (and so signs everyone out).
+     */
+    panel?: {
+        rotate: boolean;
+        clientId: () => Promise<string>;
+        clientSecret: () => Promise<string>;
+    };
     fetch: Fetch;
 }
 export interface ProvisionResult {
@@ -27,6 +36,11 @@ export interface ProvisionResult {
         token: string;
     }[];
     skipped: string[];
+    /** Panel secrets written and skipped (names only; values are never returned). */
+    panel?: {
+        created: string[];
+        skipped: string[];
+    };
 }
 /** Candidate zone names for a host, longest first: `a.b.example.com` gives `a.b.example.com`, `b.example.com`, `example.com`. */
 export declare function zoneCandidates(host: string): string[];
@@ -36,3 +50,5 @@ export declare function zoneCandidates(host: string): string[];
  * skipped unless listed in `rotate`. Raw tokens are returned once and never stored.
  */
 export declare function provision(input: ProvisionInput): Promise<ProvisionResult>;
+/** 32 random bytes in base64url: the key that seals the panel's session cookie. */
+export declare function generateSessionKey(): string;

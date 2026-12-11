@@ -10,8 +10,9 @@ YAML-to-snapshot compiler and the `switch` CLI. The only place that may use Node
 - [config.ts](config.ts): parses and validates `switch.config.yaml` against [the config schema](../../schema/config.schema.json).
 - [templates.ts](templates.ts): the files `switch init` writes (config, flags, Worker entry, wrangler, package, caller workflows, README, AGENTS), bundled into the CLI.
 - [init.ts](init.ts): answer defaults and validation, package version, refuse-to-overwrite writes.
+- [github-app.ts](github-app.ts): `switch github-app`: the prefilled GitHub App registration URL and next steps (parameter names cited in the file).
 - [provision.ts](provision.ts): Cloudflare API calls for `switch provision` (zone check, secrets, rotate); the fetch is injected.
-- [run.ts](run.ts): CLI commands `check`, `compile`, `token`, `set`, `config get`, `init`, `provision` (injectable I/O for tests).
+- [run.ts](run.ts): CLI commands `check`, `compile`, `token`, `set`, `config get`, `init`, `provision`, `github-app` (injectable I/O for tests).
 - [cli.ts](cli.ts): bin entry point, bundled to `dist/compiler/cli.js`.
 
 Syntax (also in [the contract](../../docs/contract.md#cli)):
@@ -22,7 +23,8 @@ switch compile <dir> --out <file> [--revision <sha>] [--config <file>]
 switch token <project> <env>
 switch config get <key> [--config <file>]
 switch init <dir> [--repository ...] [--address ...] [--worker-name ...] [--project ...] [--environments ...] [--owner ...]
-switch provision [<dir>] [--account-id <id>] [--rotate <project/env>] [--github | --no-github]
+switch provision [<dir>] [--account-id <id>] [--rotate <project/env>] [--github | --no-github] [--panel [--client-id <id>] [--rotate-panel]]
+switch github-app (--org <org> | --user) [--address <https-origin>] [--name <name>] [--config <file>]
 switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout <0-100>]
 ```
 

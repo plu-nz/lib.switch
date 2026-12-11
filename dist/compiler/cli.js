@@ -14869,6 +14869,10 @@ function tokenSecretName(project, environment) {
 var CONFIG_FILE = "switch.config.yaml";
 var INSTANCE_PATH = ".switch/instance.json";
 var INSTANCE_SCHEMA_VERSION = 1;
+var PANEL_CALLBACK_PATH = "/panel/auth/callback";
+var SECRET_GITHUB_CLIENT_ID = "SWITCH_GITHUB_CLIENT_ID";
+var SECRET_GITHUB_CLIENT_SECRET = "SWITCH_GITHUB_CLIENT_SECRET";
+var SECRET_SESSION_KEY = "SWITCH_SESSION_KEY";
 
 // src/flags/errors.ts
 var CompileError = class extends Error {
@@ -15219,9 +15223,10 @@ flags:
 ${a.environments.map((e) => `    ${e}: { enabled: false }
 `).join("")}`;
   files["src/index.ts"] = `import { createSwitchWorker } from "@plunz/switch/cloudflare";
+import instance from "../.switch/instance.json";
 import snapshot from "../.switch/snapshot.json";
 
-export default createSwitchWorker(snapshot);
+export default createSwitchWorker(snapshot, { instance });
 `;
   files["wrangler.jsonc"] = json({
     $schema: "node_modules/wrangler/config-schema.json",
@@ -15296,6 +15301,12 @@ A [Switch](https://github.com/${ENGINE_REPOSITORY}) instance: feature flags serv
 3. Push to \`main\`. The deploy workflow creates the Worker and the custom domain \`${new URL(a.address).host}\`.
 4. Run \`pnpm exec switch provision\` to create one token per project and environment and set their hashes as Worker secrets. The raw tokens print once.
 
+## The panel (optional web editor)
+The Worker also serves a panel at \`${a.address}/\`: sign in with GitHub, flip flags, and open pull requests, all as your own GitHub user. It is enabled because \`src/index.ts\` passes \`.switch/instance.json\` (written by \`switch compile\`) to \`createSwitchWorker\`. To use it:
+1. Run \`pnpm exec switch github-app --org <org>\` (or \`--user\`) and open the printed URL to register a GitHub App. Generate a client secret and install the App on this repository only.
+2. Run \`pnpm exec switch provision --panel\` (needs the same Cloudflare token as above). It sets \`SWITCH_GITHUB_CLIENT_ID\`, \`SWITCH_GITHUB_CLIENT_SECRET\`, and \`SWITCH_SESSION_KEY\` as Worker secrets; \`--rotate-panel\` replaces them and signs everyone out.
+3. For environments with \`change: pull_request\`, protect \`main\` (require a pull request and a CODEOWNERS review) so the panel's pull requests are the only way in. \`emergency_off: true\` lets the panel turn a flag off directly there.
+Until step 2 is done the panel answers \`503 not_configured\`; the flags API is unaffected.
 Flags control UI only, never authorization.
 `;
   files["AGENTS.md"] = `# Agent instructions: ${a.repository.split("/")[1]}
@@ -15306,7 +15317,7 @@ A Switch instance. The engine is \`@plunz/switch\` (${ENGINE_REPOSITORY}), pinne
 
 - \`flags/<project>.yaml\`: source of truth. Flags control UI only, never authorization.
 - \`switch.config.yaml\`: address, Worker name, environments.
-- \`src/index.ts\`: \`createSwitchWorker(snapshot)\` over \`.switch/snapshot.json\` (generated, git-ignored). No logic.
+- \`src/index.ts\`: \`createSwitchWorker(snapshot, { instance })\` over \`.switch/snapshot.json\` and \`.switch/instance.json\` (generated, git-ignored). No logic. \`instance\` enables the panel.
 - \`wrangler.jsonc\`: custom domain, \`workers_dev\` and \`preview_urls\` off, observability off.
 - \`.github/workflows/\`: thin callers of the engine's reusable workflows. Keep the pinned tag in sync with the \`@plunz/switch\` tarball in \`package.json\`.
 
@@ -15320,7 +15331,7 @@ pnpm dry-run   # build, then wrangler deploy --dry-run
 
 ## Conventions
 
-- Never commit tokens, token hashes, \`.dev.vars\`, or \`.switch/\`.
+- Never commit tokens, token hashes, the GitHub App client secret, \`.dev.vars\`, or \`.switch/\`.
 - Workflows: actions pinned by commit SHA, minimal \`permissions\`, untrusted values only through \`env:\`.
 - Do not deploy or call Cloudflare from an agent; the owner sets the secrets.
 `;
@@ -15385,6 +15396,55 @@ function writeInstance(root, files) {
     writeFileSync(path, files[name], { flag: "wx" });
   }
   return names;
+}
+
+// src/compiler/github-app.ts
+var APP_PERMISSIONS = {
+  actions: "read",
+  contents: "write",
+  metadata: "read",
+  pull_requests: "write"
+};
+var ORG_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37})$/;
+var NAME_MAX = 34;
+function githubAppUrl(input) {
+  const problems = [];
+  let origin;
+  try {
+    origin = new URL(input.address);
+  } catch {
+  }
+  if (!origin || origin.protocol !== "https:" || origin.pathname !== "/" || origin.search !== "" || origin.hash !== "") {
+    problems.push(`address "${input.address}" must be an https origin such as https://flags.example.com`);
+  }
+  if (input.org !== void 0 && !ORG_RE.test(input.org)) problems.push(`invalid organization "${input.org}"`);
+  const name = (input.name ?? `Switch ${origin?.host ?? ""}`).trim();
+  if (name === "" || name.length > NAME_MAX) problems.push(`--name must be 1 to ${NAME_MAX} characters`);
+  if (problems.length > 0 || !origin) throw new CompileError(problems);
+  const base = origin.origin;
+  const params = [
+    ["name", name],
+    ["description", "Switch panel: edits the feature flags of this instance as the signed-in user."],
+    ["url", base],
+    ["callback_urls[]", `${base}${PANEL_CALLBACK_PATH}`],
+    ["request_oauth_on_install", "false"],
+    ["public", "false"],
+    ["webhook_active", "false"],
+    ...Object.entries(APP_PERMISSIONS)
+  ];
+  const query = params.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
+  const root = input.org === void 0 ? "https://github.com/settings/apps/new" : `https://github.com/organizations/${input.org}/settings/apps/new`;
+  return { url: `${root}?${query}`, name };
+}
+function githubAppNextSteps(repository) {
+  const repo = repository ?? "the instance repository";
+  return `Next steps:
+  1. Open the URL above, check the form, and register the App.
+  2. On the App page, keep "Expire user authorization tokens" enabled (there is no URL parameter for it) and leave webhooks off.
+  3. Copy the Client ID, then "Generate a new client secret" and copy it. The secret is shown once.
+  4. "Install App" on ${repo} only (choose "Only select repositories").
+  5. Run \`pnpm exec switch provision --panel\`; it asks for the Client ID and the secret (the secret is never echoed or written to disk) and sets the Worker secrets.
+`;
 }
 
 // src/compiler/instance.ts
@@ -15497,6 +15557,31 @@ async function provision(input) {
     throw error;
   }
   const result = { workerMissing: false, zone, created: [], skipped: [] };
+  if (input.panel) {
+    const panel = { created: [], skipped: [] };
+    const wanted = [SECRET_SESSION_KEY, SECRET_GITHUB_CLIENT_ID, SECRET_GITHUB_CLIENT_SECRET];
+    const todo = wanted.filter((name) => input.panel?.rotate || !existing.has(name));
+    const values = /* @__PURE__ */ new Map();
+    if (todo.includes(SECRET_GITHUB_CLIENT_ID)) values.set(SECRET_GITHUB_CLIENT_ID, (await input.panel.clientId()).trim());
+    if (todo.includes(SECRET_GITHUB_CLIENT_SECRET)) {
+      values.set(SECRET_GITHUB_CLIENT_SECRET, (await input.panel.clientSecret()).trim());
+    }
+    if (todo.includes(SECRET_SESSION_KEY)) values.set(SECRET_SESSION_KEY, generateSessionKey());
+    for (const name of wanted) {
+      const text = values.get(name);
+      if (text === void 0) {
+        panel.skipped.push(name);
+        continue;
+      }
+      await call(input, "PUT", `/accounts/${account}/workers/scripts/${script}/secrets`, {
+        name,
+        text,
+        type: "secret_text"
+      });
+      panel.created.push(name);
+    }
+    result.panel = panel;
+  }
   for (const { project, environment } of input.pairs) {
     const secretName = tokenSecretName(project, environment);
     if (existing.has(secretName) && !input.rotate.includes(`${project}/${environment}`)) {
@@ -15512,6 +15597,11 @@ async function provision(input) {
     result.created.push({ secretName, project, environment, token: t.token });
   }
   return result;
+}
+function generateSessionKey() {
+  let binary = "";
+  for (const b of crypto.getRandomValues(new Uint8Array(32))) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 // src/flags/edit.ts
@@ -15603,6 +15693,8 @@ var USAGE = `Usage:
   switch init <dir> [--repository <owner/name>] [--address <https-origin>] [--worker-name <name>]
               [--project <name>] [--environments <a,b>] [--owner <@user>] [--account-id-var <NAME>]
   switch provision [<dir>] [--account-id <id>] [--rotate <project/env>[,...]] [--github | --no-github]
+                   [--panel [--client-id <id>] [--rotate-panel]]
+  switch github-app (--org <org> | --user) [--address <https-origin>] [--name <name>] [--config <file>]
   switch token <project> <env>
   switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
 `;
@@ -15794,8 +15886,46 @@ Next: pnpm install, commit pnpm-lock.yaml, then see README.md.
 `);
         return 0;
       }
+      case "github-app": {
+        const parsed = parseArgs(rest, ["org", "address", "name", "config"], ["user"]);
+        if (parsed.positional.length > 0) throw new UsageError("expected no arguments");
+        const org = parsed.options.get("org");
+        const user = parsed.options.has("user");
+        if (org === void 0 && !user) throw new UsageError("give --org <org> or --user");
+        if (org !== void 0 && user) throw new UsageError("--org and --user exclude each other");
+        const configFlag = parsed.options.get("config");
+        const configPath = resolve(io.cwd, configFlag ?? CONFIG_FILE);
+        let address = parsed.options.get("address");
+        let repository;
+        if (existsSync2(configPath)) {
+          const config = parseConfigText(readFileSync4(configPath, "utf8"));
+          if (config.data) {
+            address ??= config.data.address;
+            repository = config.data.repository;
+          } else if (address === void 0) {
+            throw new CompileError(config.problems.map((p) => `${CONFIG_FILE}: ${p}`));
+          }
+        } else if (configFlag !== void 0) {
+          throw new CompileError([`${configFlag}: not found`]);
+        }
+        if (address === void 0) throw new UsageError(`--address is required when there is no ${CONFIG_FILE}`);
+        const { url } = githubAppUrl({ org, address, name: parsed.options.get("name") });
+        io.stdout(`${url}
+
+${githubAppNextSteps(repository)}`);
+        return 0;
+      }
       case "provision": {
-        const parsed = parseArgs(rest, ["account-id", "rotate"], ["github", "no-github"]);
+        const parsed = parseArgs(
+          rest,
+          ["account-id", "rotate", "client-id"],
+          ["github", "no-github", "panel", "rotate-panel"]
+        );
+        if (!parsed.options.has("panel")) {
+          for (const o of ["client-id", "rotate-panel"]) {
+            if (parsed.options.has(o)) throw new UsageError(`--${o} needs --panel`);
+          }
+        }
         if (parsed.positional.length > 1) throw new UsageError("expected at most 1 argument");
         if (parsed.options.has("github") && parsed.options.has("no-github")) {
           throw new UsageError("--github and --no-github exclude each other");
@@ -15821,6 +15951,23 @@ Next: pnpm install, commit pnpm-lock.yaml, then see README.md.
           }
         }
         const doFetch = io.fetch ?? ((url, init) => globalThis.fetch(url, init));
+        const panel = parsed.options.has("panel") ? {
+          rotate: parsed.options.has("rotate-panel"),
+          clientId: async () => {
+            const value = parsed.options.get("client-id") ?? io.env[SECRET_GITHUB_CLIENT_ID] ?? (io.prompt ? await io.prompt("GitHub App Client ID") : void 0);
+            if (!value?.trim()) {
+              throw new UsageError(`--client-id, ${SECRET_GITHUB_CLIENT_ID}, or a terminal is required for the GitHub App Client ID`);
+            }
+            return value;
+          },
+          clientSecret: async () => {
+            const value = io.env[SECRET_GITHUB_CLIENT_SECRET] ?? (io.promptSecret ? await io.promptSecret("GitHub App client secret (not shown)") : void 0);
+            if (!value?.trim()) {
+              throw new UsageError(`${SECRET_GITHUB_CLIENT_SECRET} or a terminal is required for the GitHub App client secret`);
+            }
+            return value;
+          }
+        } : void 0;
         const result = await provision({
           apiToken,
           accountId,
@@ -15828,6 +15975,7 @@ Next: pnpm install, commit pnpm-lock.yaml, then see README.md.
           address: cfg.address,
           pairs,
           rotate,
+          ...panel ? { panel } : {},
           fetch: doFetch
         });
         io.stdout(`zone ${result.zone ?? "?"} found in account ${accountId}
@@ -15868,6 +16016,16 @@ Push to main so the deploy workflow creates it (it needs the GitHub secret and v
         }
         for (const name of result.skipped) io.stdout(`exists, skipped: ${name}
 `);
+        if (result.panel) {
+          for (const name of result.panel.skipped) io.stdout(`exists, skipped: ${name}
+`);
+          for (const name of result.panel.created) io.stdout(`set panel secret ${name}
+`);
+          if (result.panel.created.includes(SECRET_SESSION_KEY) && parsed.options.has("rotate-panel")) {
+            io.stdout("The session key was replaced: everyone is signed out of the panel.\n");
+          }
+          if (result.panel.created.length === 0) io.stdout("Panel: every secret exists. Use --rotate-panel to replace them (signs everyone out).\n");
+        }
         if (result.created.length > 0) {
           io.stdout("Tokens (shown once; store them now, only their hashes are kept):\n");
           for (const t of result.created) {
@@ -15964,6 +16122,38 @@ process.exitCode = await run(process.argv.slice(2), {
         rl.close();
       }
     }
+  } : {},
+  ...interactive ? {
+    promptSecret: (question) => new Promise((done, fail) => {
+      const stdin = process.stdin;
+      process.stderr.write(`${question}: `);
+      let value = "";
+      stdin.setRawMode(true);
+      stdin.resume();
+      stdin.setEncoding("utf8");
+      const finish = () => {
+        stdin.setRawMode(false);
+        stdin.pause();
+        stdin.off("data", onData);
+        process.stderr.write("\n");
+      };
+      const onData = (chunk) => {
+        for (const ch of chunk) {
+          if (ch === "\r" || ch === "\n" || ch === "") {
+            finish();
+            done(value);
+            return;
+          }
+          if (ch === "") {
+            finish();
+            fail(new Error("interrupted"));
+            return;
+          }
+          value = ch === "\x7F" || ch === "\b" ? value.slice(0, -1) : value + ch;
+        }
+      };
+      stdin.on("data", onData);
+    })
   } : {},
   exec: (command, args, input) => {
     const r = spawnSync(command, args, { input, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"] });
