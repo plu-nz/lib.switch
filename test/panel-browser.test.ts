@@ -2,7 +2,8 @@
 // fake OAuth endpoint. Requests to the instance origin never reach a network: Playwright routes
 // them into `worker.fetch`. Skipped when Chromium cannot be launched (set SWITCH_PANEL_SHOTS=<dir>
 // to also save mobile screenshots in every language).
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { Browser, BrowserContext, Page, Route } from "playwright";
 import { createSwitchWorker } from "../src/runtimes/cloudflare/index.js";
@@ -261,32 +262,70 @@ describe.skipIf(!browser)("panel in a browser", () => {
   });
 });
 
+const SCHEMES = ["light", "dark"] as const;
+const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+
+function freshWorker(): void {
+  gh = new GithubMock();
+  gh.branches["main"] = { "flags/stock.yaml": STOCK };
+  worker = createSwitchWorker(SNAPSHOT, { instance: INSTANCE, fetch: gh.fetch });
+}
+async function axeViolations(page: Page): Promise<string[]> {
+  // `evaluate` is not subject to the page CSP, so the strict policy stays on during the audit.
+  await page.evaluate(axeSource);
+  const found = (await page.evaluate(
+    "axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] }).then(r => r.violations.map(v => v.id + ': ' + v.nodes.map(n => n.html.slice(0, 100) + ' ' + (n.any[0] ? n.any[0].message : '')).join(' | ')))",
+  )) as string[];
+  return found;
+}
+
+describe.skipIf(!browser)("panel accessibility", () => {
+  for (const scheme of SCHEMES) {
+    it(`has no WCAG A/AA violations in the ${scheme} theme (list and dialogs)`, async () => {
+      freshWorker();
+      const context = await newContext(browser as Browser, { colorScheme: scheme, viewport: { width: 390, height: 844 } });
+      const page = await context.newPage();
+      await signIn(page);
+      expect(await axeViolations(page)).toEqual([]);
+      await page.getByRole("button", { name: "Change new_scanner / dev" }).click();
+      await dialog(page).waitFor();
+      expect(await axeViolations(page)).toEqual([]);
+      await dialog(page).getByRole("button", { name: "Cancel" }).click();
+      await page.getByRole("button", { name: "Delete" }).first().click();
+      await dialog(page).waitFor();
+      expect(await axeViolations(page)).toEqual([]);
+      await context.close();
+    });
+  }
+});
+
 describe.skipIf(!browser || !shots)("panel screenshots", () => {
   const labels = {
     en: { signIn: "Sign in with GitHub", change: "Change new_scanner / dev" },
     pt: { signIn: "Entrar com o GitHub", change: "Alterar new_scanner / dev" },
     es: { signIn: "Iniciar sesión con GitHub", change: "Cambiar new_scanner / dev" },
   } as const;
-  for (const [locale, text] of Object.entries(labels)) {
-    it(`captures ${locale}`, async () => {
-      mkdirSync(shots as string, { recursive: true });
-      gh = new GithubMock();
-      gh.branches["main"] = { "flags/stock.yaml": STOCK };
-      worker = createSwitchWorker(SNAPSHOT, { instance: INSTANCE, fetch: gh.fetch });
-      const context = await newContext(browser as Browser, {
-        locale,
-        viewport: { width: 390, height: 844 },
-        deviceScaleFactor: 2,
-        isMobile: true,
-        hasTouch: true,
+  for (const scheme of SCHEMES) {
+    for (const [locale, text] of Object.entries(labels)) {
+      it(`captures ${locale} ${scheme}`, async () => {
+        mkdirSync(shots as string, { recursive: true });
+        freshWorker();
+        const context = await newContext(browser as Browser, {
+          locale,
+          colorScheme: scheme,
+          viewport: { width: 390, height: 844 },
+          deviceScaleFactor: 2,
+          isMobile: true,
+          hasTouch: true,
+        });
+        const page = await context.newPage();
+        await signIn(page, text.signIn);
+        await page.screenshot({ path: `${shots}/list-${locale}-${scheme}.png` });
+        await page.getByRole("button", { name: text.change }).click();
+        await dialog(page).waitFor();
+        await page.screenshot({ path: `${shots}/confirm-${locale}-${scheme}.png` });
+        await context.close();
       });
-      const page = await context.newPage();
-      await signIn(page, text.signIn);
-      await page.screenshot({ path: `${shots}/list-${locale}.png` });
-      await page.getByRole("button", { name: text.change }).click();
-      await dialog(page).waitFor();
-      await page.screenshot({ path: `${shots}/confirm-${locale}.png` });
-      await context.close();
-    });
+    }
   }
 });

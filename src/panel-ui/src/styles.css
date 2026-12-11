@@ -69,7 +69,61 @@ body{background:#0f0f0f}
 @media(prefers-reduced-motion:reduce){.sw-switch::before,.sw-switch__thumb{transition:none}}
 @media(min-width:40rem){.sw-env{grid-template-columns:1fr auto auto auto}.sw-env__state{grid-column:auto}.sw-env .sw-switch,.sw-env .plz-button{grid-column:auto;grid-row:auto}}
 
-/* The design system's accent text on outline buttons is too light on the light surface (below 4.5:1); use body text and keep the accent as the border. */
-.sw-app .plz-button--outline {
-  color: var(--plz-text);
+/* Accessible colors (WCAG AA: 4.5:1 for text, 3:1 for borders and controls). The design system accents are pastels: fine on the dark theme, but too light on the light one, so the panel derives its own tokens. test/panel-contrast.test.ts checks every pair below in both themes. */
+.sw-app {
+  --sw-on-text: var(--plz-green);
+  --sw-link: var(--plz-blue);
+  --sw-danger: var(--plz-red);
+  --sw-purple: var(--plz-mauve);
+  --sw-track-on: var(--plz-green);
+  --sw-track-off: #717171;
+  --sw-thumb-on: #0f0f0f;
+  --sw-thumb-off: #ffffff;
+  --sw-border: #717171;
+  --sw-disabled-bg: var(--plz-line);
+  --sw-disabled-text: var(--plz-muted);
 }
+@media (prefers-color-scheme: light) {
+  .sw-app.plz-theme[data-plz-mode="system"] {
+    --sw-on-text: #17692a;
+    --sw-link: #1b55b5;
+    --sw-danger: #a3182f;
+    --sw-purple: #7845c2;
+    --sw-track-on: #2a7a3b;
+    --sw-track-off: #8a8a8a;
+    --sw-thumb-on: #ffffff;
+    --sw-thumb-off: #ffffff;
+    --sw-border: #8a8a8a;
+    --plz-focus: #1b55b5;
+  }
+}
+.sw-app .plz-button--outline { color: var(--plz-text); border-color: var(--sw-border); }
+.sw-app .plz-button--ghost { color: var(--plz-text); }
+.sw-app .plz-button--ghost[data-plz-accent="red"] { color: var(--sw-danger); }
+.sw-app .plz-button:disabled { opacity: 1; background: var(--sw-disabled-bg); border-color: var(--sw-disabled-bg); color: var(--sw-disabled-text); }
+.sw-app .plz-button--ghost:disabled { background: transparent; border-color: transparent; }
+.sw-app .sw-error { border-color: var(--sw-danger); color: var(--plz-text); }
+.sw-app .sw-banner { border-color: var(--sw-border); }
+.sw-app .sw-badge { border-color: var(--sw-border); color: var(--plz-muted); }
+.sw-app .sw-badge[data-policy="pull_request"] { border-color: var(--sw-purple); }
+.sw-app .sw-prs a, .sw-app .sw-status a { color: var(--sw-link); }
+.sw-app .sw-env__state { color: var(--plz-muted); }
+.sw-app .sw-env__state[data-on="true"] { color: var(--sw-on-text); }
+.sw-app .sw-switch::before { background: var(--sw-track-off); }
+.sw-app .sw-switch[aria-checked="true"]::before { background: var(--sw-track-on); }
+.sw-app .sw-switch__thumb { background: var(--sw-thumb-off); }
+.sw-app .sw-switch[aria-checked="true"] .sw-switch__thumb { background: var(--sw-thumb-on); }
+.sw-app .sw-switch:disabled { opacity: 1; }
+.sw-app .sw-switch:disabled::before { opacity: .55; }
+.sw-app .sw-status[data-step="live"], .sw-app .sw-status[data-step="opened"] { border-left-color: var(--sw-on-text); }
+.sw-app .sw-status[data-step="failed"], .sw-app .sw-status[data-step="timeout"] { border-left-color: var(--sw-danger); }
+.sw-app .sw-radios input[type="radio"] { accent-color: var(--sw-track-on); }
+
+/* One layout for every card: name, then its actions in a row, then the description; each environment is a single row (info left, controls right). */
+.sw-flag__head { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: var(--plz-space-1); }
+.sw-flag__tools { flex-wrap: wrap; margin-left: calc(var(--plz-space-2) * -1); }
+.sw-env { display: flex; align-items: center; justify-content: space-between; gap: var(--plz-space-3); }
+.sw-env__info { display: flex; flex-direction: column; gap: var(--plz-space-1); min-width: 0; }
+.sw-env__state { flex-direction: row; align-items: baseline; gap: var(--plz-space-2); }
+.sw-env__controls { display: flex; align-items: center; gap: var(--plz-space-2); flex-shrink: 0; }
+.sw-env .sw-switch, .sw-env .plz-button { grid-column: auto; grid-row: auto; justify-self: auto; }

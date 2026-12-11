@@ -131,6 +131,7 @@ function FlagCard(props: {
             const policy = () => props.state.environments[env]?.change ?? "pull_request";
             return (
               <li class="sw-env">
+                <div class="sw-env__info">
                 <div class="sw-env__who">
                   <span class="sw-env__name">{env}</span>
                   <span class="sw-badge" data-policy={policy()}>
@@ -143,7 +144,9 @@ function FlagCard(props: {
                     <small>{t("flag.rollout", { percent: st().rollout })}</small>
                   </Show>
                 </span>
+                </div>
                 <Show when={props.state.canPush}>
+                  <div class="sw-env__controls">
                   <SwitchButton
                     on={st().enabled}
                     label={`${props.flag} / ${env}: ${st().enabled ? t("flag.on") : t("flag.off")}`}
@@ -163,6 +166,7 @@ function FlagCard(props: {
                   >
                     {t("flag.change")}
                   </Button>
+                  </div>
                 </Show>
               </li>
             );

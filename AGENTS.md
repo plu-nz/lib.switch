@@ -60,6 +60,7 @@ Zero runtime dependencies. Everything below is a devDependency, exact-pinned (no
 | @solidjs/vite-plugin | 3.0.1 | Compiles Solid JSX in the panel UI build and in the component tests. |
 | vite | 8.3.8 | Bundles the panel UI (`scripts/build-ui.mjs`, in memory) with hashed asset names. |
 | happy-dom | 21.0.4 | DOM for the panel component tests (`// @vitest-environment happy-dom`). |
+| axe-core | 4.14.1 | Accessibility audit (WCAG A/AA, light and dark theme) injected by `test/panel-browser.test.ts`. |
 | playwright | 1.66.0 | Headless Chromium for `test/panel-browser.test.ts`; the test skips itself when Chromium cannot launch (browsers are installed separately with `pnpm exec playwright install chromium`). |
 
 ## Completion checks
