@@ -5,22 +5,12 @@ import {
   type EnvironmentFlags,
   type Snapshot,
 } from "../contract.js";
-import { parseFlagsText, type FlagsFile } from "./validate.js";
+import { CompileError } from "../flags/errors.js";
+import { checkFileWith, type FlagsFile, type SourceFile } from "../flags/parse.js";
+import { parseFlagsText } from "./validate.js";
 
-export interface SourceFile {
-  /** File name such as "stock.yaml". */
-  name: string;
-  text: string;
-}
-
-export class CompileError extends Error {
-  readonly problems: string[];
-  constructor(problems: string[]) {
-    super(problems.join("\n"));
-    this.name = "CompileError";
-    this.problems = problems;
-  }
-}
+export { CompileError };
+export type { SourceFile };
 
 export function isRevision(value: string): boolean {
   return REVISION_RE.test(value);
@@ -52,17 +42,7 @@ export function resolveRevision(sources: {
 
 /** Validates one file and checks its name against the project. Returns problems prefixed with the file name. */
 export function checkFile(file: SourceFile): { data?: FlagsFile; problems: string[] } {
-  const result = parseFlagsText(file.text);
-  const problems = result.problems.map((p) => `${file.name}: ${p}`);
-  if (result.data) {
-    const expected = file.name.replace(/\.yaml$/, "");
-    if (result.data.project !== expected) {
-      problems.push(
-        `${file.name}: project "${result.data.project}" must equal the file name "${expected}"`,
-      );
-    }
-  }
-  return problems.length > 0 ? { problems } : { data: result.data as FlagsFile, problems };
+  return checkFileWith(parseFlagsText, file);
 }
 
 /** Validates every file and returns all problems, or the parsed files. */
