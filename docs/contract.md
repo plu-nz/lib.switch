@@ -54,11 +54,11 @@ Because a flag object holds both `description` and environment states, `descript
 
 The origin is the address of the instance (`address` in `switch.config.yaml`); the package has no default origin. One origin serves the flag API and, from 0.3, the panel.
 
-Reserved paths. `/`, `/panel/`, and `/v1/rules` answer `404 not_found` in 0.2 for every method, like any unknown path. `/` and `/panel/` are reserved for the panel (0.3); `/v1/rules` is reserved for the server SDK (0.4). Instances must not rely on them staying 404. The list is `RESERVED_PATHS` in [../src/contract.ts](../src/contract.ts), and the conformance suite checks it.
+Reserved paths. `/`, `/panel/`, and `/v1/rules` answer `404 not_found` for every method, like any unknown path, unless the instance enables the panel (see [Panel](#panel)): then `/`, `/panel/assets/*`, `/panel/auth/*`, and `/panel/api/*` are the panel and every other path outside `/v1/` and `/healthz` stays `404 not_found`. `/v1/rules` stays reserved for 0.4.
 
 ### Server and runtimes
-- `createSwitchApp(snapshot, { secret })` (`@plunz/switch/server`) returns a Hono app implementing this whole API. It is runtime-neutral: it uses only the Fetch API and WebCrypto. `secret(name, c)` returns the token hash stored for `SWITCH_TOKEN_<PROJECT>_<ENV>`, or `undefined`; `c` is the Hono context of the request, for runtimes whose secrets are per request. `parseSnapshot` is exported from here too.
-- `createSwitchWorker(snapshot)` (`@plunz/switch/cloudflare`) returns `{ fetch(request, env) }` and reads each secret from the Worker `env`. Its responses are the same as in 0.1.0. `@plunz/switch/worker` is a deprecated alias of `./cloudflare`, kept through 0.x.
+- `createSwitchApp(snapshot, { secret, panel? })` (`@plunz/switch/server`) returns a Hono app implementing this whole API. It is runtime-neutral: it uses only the Fetch API and WebCrypto. `secret(name, c)` returns the token hash stored for `SWITCH_TOKEN_<PROJECT>_<ENV>`, or `undefined`; `c` is the Hono context of the request, for runtimes whose secrets are per request. `parseSnapshot` is exported from here too.
+- `createSwitchWorker(snapshot, panel?)` (`@plunz/switch/cloudflare`; `panel` is optional, see [Panel](#panel)) returns `{ fetch(request, env) }` and reads each secret from the Worker `env`. Its responses are the same as in 0.1.0. `@plunz/switch/worker` is a deprecated alias of `./cloudflare`, kept through 0.x.
 - Every runtime adapter must pass the conformance suite ([../test/conformance.ts](../test/conformance.ts)).
 
 ### GET /v1/flags
@@ -115,15 +115,67 @@ The server and the adapters never call `console.*` and never log headers. Consum
 - One Worker secret per token, named `SWITCH_TOKEN_<PROJECT>_<ENV>` in uppercase. Its value is the hash.
 - Lookup: validate the token format, hash it, and compare in constant time against every project and environment pair in the snapshot. A secret is trimmed and lowercased first; a value that is not exactly 64 lowercase hex characters then counts as missing. A pair without a (valid) secret is unreachable. If the hash matches more than one pair the request is answered 401.
 
+## Panel
+
+The panel is the web app that edits the flags in the instance repository. It is part of the same Worker and address as the flag API and is off unless the Worker is built with `panel` options. Everything below `/panel/` is internal to the package: it is versioned with the package, not with `/v1`, and may change in a minor release.
+
+### Enabling it
+- `createSwitchWorker(snapshot, { instance, assets? })` and `createSwitchApp(snapshot, { secret, panel: { instance, assets? } })`. `instance` is the content of `.switch/instance.json` (validated; the Worker throws when it is invalid). `assets` maps request paths to files (`"/"` is the page, `"/panel/assets/<file>"` its assets; `{ body, contentType }`); the default is a placeholder page with no scripts, and an empty map serves no page. `fetch` (the GitHub transport) and `now` are injectable for tests; `githubApi` and `githubWeb` override the GitHub endpoints.
+- Without `panel` the app behaves exactly as in 0.2: `/` and everything under `/panel/` answer `404 not_found`. With `panel`, `/v1/*` and `/healthz` are unchanged: they never read or set cookies (a conformance test checks it), and the conformance suite runs in both modes.
+- Runtime secrets, read through the same resolver as the token hashes (Worker secrets on Cloudflare): `SWITCH_GITHUB_CLIENT_ID`, `SWITCH_GITHUB_CLIENT_SECRET` (the GitHub App), and `SWITCH_SESSION_KEY` (32 random bytes, base64url). When any is missing or malformed, `/panel/auth/*` and `/panel/api/*` answer `503 not_configured`.
+
+### Instance data (`.switch/instance.json`)
+`switch compile <dir> --out <file>` also writes `instance.json` in the directory of `<file>` when it finds the instance configuration: `--config <file>`, else `switch.config.yaml` in the parent of `<dir>`. A missing explicit `--config`, an invalid config, or a config that disagrees with the flags files (the same cross-checks as `switch check`) fails the command and writes nothing. Without any config nothing extra is written. The file contains no secrets:
+
+```json
+{
+  "schemaVersion": 1,
+  "repository": "owner/name",
+  "address": "https://switch.example.com",
+  "environments": { "dev": { "change": "direct", "emergency_off": false } }
+}
+```
+`environments` keeps the order of the config.
+
+### Sign-in and session
+- `GET /panel/auth/login` redirects to GitHub's authorize URL with `client_id`, `redirect_uri` (`<address>/panel/auth/callback`), a random `state`, and a PKCE S256 `code_challenge`. The `state` and the verifier travel in the cookie `switch_oauth` (AES-GCM encrypted, `Path=/panel/auth/; Secure; HttpOnly; SameSite=Lax; Max-Age=600`).
+- `GET /panel/auth/callback` checks `state` against that cookie, exchanges the code (with the verifier and the client secret) for the user's access and refresh tokens, reads the user, sets the session cookie, clears `switch_oauth`, and redirects to `/`. Any failure redirects to `/?auth=failed`.
+- The session is the cookie `switch_session`: the tokens, their expiry, the login, and the avatar URL in one AES-GCM payload sealed with `SWITCH_SESSION_KEY` (the cookie name is authenticated data). Attributes: `Path=/panel/; Secure; HttpOnly; SameSite=Strict`. No server-side storage; tokens never reach the browser's scripts.
+- An expired access token is refreshed transparently and the cookie is rotated. A failed refresh, a cookie that does not decrypt, or a GitHub `401` ends the session (`401 unauthorized` and the cookie is cleared). Refresh tokens are single use, so two requests racing on an expired token can sign the user out; a client should make its first call a single `GET /panel/api/session`.
+- `POST /panel/auth/logout` clears the cookie and asks GitHub to revoke the token (best effort).
+- Every panel call acts with the user's own token, so commits and pull requests are authored by that user.
+
+### Request protection
+Requests that change state (`POST /panel/api/changes`, `POST /panel/auth/logout`) must be `POST`, carry `Content-Type: application/json`, an `Origin` equal to the origin of `address`, and the header `X-Switch-Panel: 1`; otherwise `403 forbidden`. Panel responses carry `Cache-Control: no-store` (assets under `/panel/assets/` are `public, max-age=31536000, immutable`, the page is `no-store`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and a Content Security Policy of `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://avatars.githubusercontent.com data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` (no inline scripts).
+
+### Panel API
+All bodies are JSON. Errors are `{ "error": <code>, "problems"?: string[], "fallback"?: "pull_request" }`: `bad_request` 400, `unauthorized` 401, `forbidden` 403, `not_found` 404, `method_not_allowed` 405, `conflict` 409, `branch_protected` 409 (with `fallback`), `invalid` 422 (with `problems`), `upstream` 502, `not_configured` 503, `internal` 500. Types are in [../src/contract.ts](../src/contract.ts) (`Panel*`).
+- `GET /panel/api/session`: `{ login, avatarUrl }`.
+- `GET /panel/api/state`: reads `main` live from GitHub (not the snapshot): `{ repository, revision, canPush, environments, projects, invalid, pullRequests }`. Each project has the blob `sha` of `flags/<project>.yaml`, its `environments`, and its `flags` (`description` and `states` per environment, `rollout` always present). `invalid` lists files that fail validation. `pullRequests` are the open pull requests labelled `switch`.
+- `POST /panel/api/changes`: one change per request, `type` one of `set` (`environment`, `flag`, `enabled` and/or `rollout`), `create_flag` (`flag`, `description`, optional `states`), `describe_flag`, `delete_flag`, or `create_project`. Every type except `create_project` carries `project` and the blob `sha` it was based on; a mismatch is `409 conflict` and the client reloads the state. Unknown fields are `400`. The user must have push access (`403` otherwise). The result is `{ route, file, sha, commit: { sha, url }, pullRequest?: { number, url, branch } }`.
+- `GET /panel/api/deploys?sha=<40 hex>`: `{ sha, live, run }`: the latest `deploy.yml` run for that commit (or `null`), and `live`, true when this Worker's snapshot was compiled from that commit.
+
+### Routing of a change
+- `direct` environments commit to `main` through the contents API; `pull_request` environments create the branch `switch/<login>/<UTC timestamp>` (for example `switch/ana/20260304T050607089Z`), commit there, and open a pull request labelled `switch` (the label is created when missing; failing to label does not fail the change).
+- `set` follows the policy of its environment. `create_flag`, `describe_flag`, and `delete_flag` go through a pull request when any environment of the project is `pull_request`, else directly. `create_project` is always a pull request and writes `flags/<project>.yaml` with the configured environments and no flags. `route: "pull_request"` forces a pull request.
+- `route: "emergency_off"` on a `set` commits directly even in a `pull_request` environment, only when that environment has `emergency_off: true` and the change is exactly `enabled: false` (no `rollout`); otherwise `422 invalid`.
+- When branch protection or a repository rule rejects a direct commit the answer is `409 branch_protected` with `fallback: "pull_request"`; the client may repeat the change with `route: "pull_request"`.
+- Commit messages follow the toggle workflow: `flags: set stock/dev/opening_csv enabled=false rollout=50`, `flags: create stock/new_ui`, `flags: describe stock/new_ui`, `flags: delete stock/new_ui`, `flags: create project shop`. A pull request's title is its commit message.
+- `delete_flag` is refused (`422`) while the flag is on in any environment. Every change is validated with the rules of `switch check` before anything is written, and a change that would not alter the file is refused.
+- Edits keep comments and formatting; new flags are appended, deleting a flag removes the comment lines directly above it.
+
+### Validation in the Worker
+Workers forbid `eval` and `new Function`, so the server never compiles a schema at runtime: `scripts/gen-validator.mjs` generates a standalone validator from `schema/flags.schema.json` into `src/flags/validator.generated.ts` (committed, regenerated by `pnpm build`, and tested for freshness). A parity test checks that it and runtime Ajv (used by the CLI) accept and reject the same inputs. `yaml` is bundled into the server output, and a test fails when `dist/server` or `dist/runtimes/cloudflare` contains `eval` or `new Function`.
+
 ## Instance configuration
 
-`switch.config.yaml` describes one Switch instance. It is optional: `switch compile` and the server never read it; `switch check` validates it. The structure is validated by [../schema/config.schema.json](../schema/config.schema.json) (JSON Schema draft 2020-12, `$id` `https://github.com/plu-nz/lib.switch/schema/config.schema.json`, exported as `@plunz/switch/schema/config.schema.json`). The same YAML rules as flags files apply: no duplicate keys, no anchors or aliases.
+`switch.config.yaml` describes one Switch instance. It is optional: `switch check` validates it and `switch compile` reads it to write `.switch/instance.json` (the server never reads the file itself). The structure is validated by [../schema/config.schema.json](../schema/config.schema.json) (JSON Schema draft 2020-12, `$id` `https://github.com/plu-nz/lib.switch/schema/config.schema.json`, exported as `@plunz/switch/schema/config.schema.json`). The same YAML rules as flags files apply: no duplicate keys, no anchors or aliases.
 
 ```yaml
 version: 1
 repository: plu-nz/ops.switch        # owner/name of the instance repository
 address: https://switch.plu.nz       # public origin: flag API and, from 0.3, the panel
-# panel_address: https://panel.switch.plu.nz   # optional; accepted, unused until 0.3
+# panel_address: https://panel.switch.plu.nz   # optional; accepted, unused
 runtime: cloudflare                  # the only accepted value in 0.2
 cloudflare:
   worker_name: switch
@@ -151,7 +203,7 @@ The package bin `switch` (`dist/compiler/cli.js`, Node 24). Syntax is fixed:
 
 ```
 switch check <dir> [--config <file>]
-switch compile <dir> --out <file> [--revision <sha>]
+switch compile <dir> --out <file> [--revision <sha>] [--config <file>]
 switch token <project> <env>
 switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout <0-100>]
 switch config get <key> [--config <file>]
@@ -162,7 +214,7 @@ switch provision [<dir>] [--account-id <id>] [--rotate <project/env>[,...]] [--g
 
 - `<dir>` holds the `<project>.yaml` flags files (non-`.yaml` files are ignored, except `*.yml`, which is an error).
 - `check` validates every file and the cross-checks, and writes nothing. It also validates the instance configuration: `--config <file>` names it (a missing file is an error); without the option it checks `switch.config.yaml` in the parent directory of `<dir>` (so `flags/` next to `switch.config.yaml`) when that file exists, and skips it otherwise. Problems from the config are prefixed `switch.config.yaml:`.
-- `compile` writes the snapshot (plus a trailing newline) to `<file>`, creating parent directories. `--revision` takes a 40-hex commit or `local`; anything else is a usage error.
+- `compile` writes the snapshot (plus a trailing newline) to `<file>`, creating parent directories, and `instance.json` next to it when a config is found (see [Instance data](#instance-data-switchinstancejson)). `--revision` takes a 40-hex commit or `local`; anything else is a usage error.
 - `token` prints the token, its hash and the secret name; it writes nothing.
 - `set` changes `enabled` and/or `rollout` of one flag in `<dir>/<project>.yaml`, keeping comments and formatting, and re-validates. At least one of `--enabled` and `--rollout` is required. `--project`, `--env` and `--flag` must match the name rules above (and `--env` may not be `description`) before any path is built; otherwise it is a usage error.
 - `config get <key>` prints one value of `switch.config.yaml` (default `./switch.config.yaml`, or `--config`) and a newline, after validating the file. Keys: `repository`, `address`, `panel_address`, `runtime`, `worker_name`, `account_id_var`, and `environments` (one name per line). An unset key (`panel_address`) or an invalid file is exit 1; an unknown key is a usage error. The reusable workflows read the config through it.

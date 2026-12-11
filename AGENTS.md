@@ -9,6 +9,8 @@ Switch is the PLUNZ feature-flag engine. This repository holds the reusable engi
 - `src/client/`: SDK (`@plunz/switch/client`). Browser and Node, no Node-only APIs.
 - `src/server/`: runtime-neutral Hono app `createSwitchApp` (`@plunz/switch/server`). Fetch API and WebCrypto only. No `console.*`, never logs headers.
 - `src/runtimes/cloudflare/`: Worker adapter `createSwitchWorker` (`@plunz/switch/cloudflare`; `./worker` is a deprecated alias).
+- `src/flags/`: runtime-neutral flags parsing, validation, and comment-preserving edits (shared by the CLI and the panel); `validator.generated.ts` is generated, never edited.
+- `src/server/panel/`: the panel (assets, GitHub sign-in, session, change engine, panel API). Fetch API and WebCrypto only; GitHub transport is injected.
 - `src/compiler/`: YAML to snapshot, token generation, CLI (`switch`). The only place that may use Node APIs.
 - `.github/workflows/instance-*.yml`: reusable workflows for instances (`workflow_call`), pinned by tag by callers. Same rules as any workflow: actions pinned by SHA, minimal `permissions`, untrusted values only through `env:`.
 - `schema/flags.schema.json`, `schema/config.schema.json`: YAML structure schemas (flags files, `switch.config.yaml`).
@@ -45,8 +47,8 @@ Zero runtime dependencies. Everything below is a devDependency, exact-pinned (no
 | Package | Version | Why |
 | --- | --- | --- |
 | hono | 4.13.23 | Router for the server app (bundled into `dist/server` and `dist/runtimes/cloudflare`). |
-| yaml | 2.9.1 | YAML parser with duplicate-key detection for the compiler (bundled into the CLI). |
-| ajv | 8.20.0 | Validates flags files and `switch.config.yaml` against the JSON Schema (2020-12 build) in the compiler. |
+| yaml | 2.9.1 | YAML parser with duplicate-key detection and source ranges for comment-preserving edits (bundled into the CLI and the server). |
+| ajv | 8.20.0 | Validates flags files and `switch.config.yaml` against the JSON Schema (2020-12 build) in the compiler. | Also generates the standalone validator at build time (`scripts/gen-validator.mjs`); its runtime helper is inlined. |
 | @types/node | 24.19.4 | Node typings for the compiler and tests (referenced only from there). |
 | esbuild | 0.28.2 | Bundles the entry points into `dist/`. Needs `allowBuilds` in `pnpm-workspace.yaml`. |
 | typescript | 7.0.2 | Typecheck and declaration emit. |

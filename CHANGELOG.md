@@ -3,6 +3,15 @@
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
 ## Unreleased
+### Added
+- The panel server side: `createSwitchWorker(snapshot, { instance, assets })` and `createSwitchApp(snapshot, { secret, panel })` serve the single-page app, GitHub App sign-in (state and PKCE S256, AES-GCM session cookie, transparent refresh), and the panel API (`/panel/api/session`, `state`, `changes`, `deploys`) over the user's own GitHub token. See [docs/contract.md](docs/contract.md#panel).
+- Changes route by policy: direct commit to `main`, or a `switch/<login>/<timestamp>` branch with a pull request labelled `switch`; `emergency_off` allows a direct turn-off; blob-SHA conflicts answer 409; branch protection answers `branch_protected` with a pull-request fallback.
+- Comment-preserving create, describe, and delete of flags and creation of a project file (`src/flags/`), validated with a generated standalone Ajv validator so the Worker needs no `eval` or `new Function`.
+- `switch compile` writes `.switch/instance.json` next to `--out` from `switch.config.yaml` (`--config <file>` to point elsewhere).
+- Runtime secrets `SWITCH_GITHUB_CLIENT_ID`, `SWITCH_GITHUB_CLIENT_SECRET`, and `SWITCH_SESSION_KEY` for the panel.
+### Changed
+- Without `panel` options the Worker is unchanged; the conformance suite now also runs with the panel enabled, and asserts that `/v1/` and `/healthz` never read or set cookies.
+- The Cloudflare bundle grows from about 70 KB to about 340 KB because it bundles `yaml` and the standalone validator.
 
 ## 0.2.0 - 2026-12-11
 
