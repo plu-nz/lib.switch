@@ -56,6 +56,7 @@ describe("githubAppUrl", () => {
     expect(() => githubAppUrl({ org: "acme", address: "https://flags.acme.dev/path" })).toThrow(/https origin/);
     expect(() => githubAppUrl({ org: "a/b", address: "https://flags.acme.dev" })).toThrow(/organization/);
     expect(() => githubAppUrl({ org: "acme", address: "https://flags.acme.dev", name: "x".repeat(35) })).toThrow(/--name/);
+    expect(() => githubAppUrl({ org: "acme", address: "https://switch-flags.example-account.workers.dev" })).toThrow(/default .* pass --name/);
   });
 });
 

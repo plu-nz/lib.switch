@@ -3,6 +3,11 @@
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
 ## Unreleased
+### Fixed
+- `address` and `panel_address` in `switch.config.yaml` must be lowercase origins. An uppercase host used to pass `switch check`, then made the Worker fail at start with `invalid instance data: address`.
+- `switch github-app` explains that the default App name (`Switch <host>`) is too long and to pass `--name`.
+### Documentation
+- `docs/adopting.md` covers personal accounts, the custom domain requirement (no `workers.dev`), local runs without Cloudflare, and the Free plan limit on branch protection.
 
 ## 0.5.0 - 2026-12-12
 
