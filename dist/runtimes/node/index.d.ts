@@ -1,7 +1,8 @@
 import { parseSnapshot, type PanelOptions } from "../../server/index.js";
-import { fetchBranchFile, type Fetch } from "./github.js";
-export { parseSnapshot, fetchBranchFile };
-export type { BranchFileRequest, BranchFileResult, Fetch } from "./github.js";
+import { githubAuthFromEnv, type AppAuth, type Fetch } from "./github.js";
+import { fetchBranchFile } from "./github.js";
+export { parseSnapshot, fetchBranchFile, githubAuthFromEnv };
+export type { AppAuth, BranchFileRequest, BranchFileResult, Fetch } from "./github.js";
 export type { PanelAsset, PanelAssets, PanelOptions } from "../../server/index.js";
 export type { Snapshot, SwitchEnv } from "../../contract.js";
 type Env = Record<string, string | undefined>;
@@ -14,8 +15,13 @@ export type SnapshotSource = {
         repository: string;
         /** Default `switch-snapshot`. */
         branch?: string;
-        /** Reads `snapshot.json` from the branch. Default: `SWITCH_GITHUB_TOKEN` of the environment; none for a public repository. */
+        /**
+         * Reads `snapshot.json` from the branch with this token (contents read is enough). Default: the
+         * environment (`SWITCH_GITHUB_TOKEN`, or the App variables, see `githubAuthFromEnv`); none for a public repository.
+         */
         token?: string;
+        /** Or a read-only GitHub App; the installation token is created and refreshed. Not with `token`. */
+        app?: AppAuth;
         fetch?: Fetch;
         apiBase?: string;
     };

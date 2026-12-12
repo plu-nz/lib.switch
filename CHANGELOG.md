@@ -3,7 +3,12 @@
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
 ## Unreleased
+### Added
+- The Node runtime and `switch serve` authenticate to GitHub as a read-only GitHub App as well as with a token: `github.app` in `createSwitchNodeServer`, or `SWITCH_GITHUB_APP_ID` (App ID or client ID), `SWITCH_GITHUB_APP_PRIVATE_KEY` or `SWITCH_GITHUB_APP_PRIVATE_KEY_FILE`, and optionally `SWITCH_GITHUB_APP_INSTALLATION_ID`. `SWITCH_GITHUB_TOKEN` keeps working.
+- `fromGitHub` (`@plunz/switch/backend`) accepts `path` (a file of the branch) and `public` (anonymous reads).
+- `githubAuthFromEnv` and the `app` option in `@plunz/switch/node`.
 ### Changed
+- The Node runtime reads the snapshot branch through the same reader as the backend SDK, so it now waits and retries with exponential backoff (up to five minutes) after a failed poll and honours GitHub rate-limit headers, instead of polling at the fixed interval. Error messages for a failed read now read `GitHub: HTTP <status> for <repo>@<branch>:<path>`.
 - Docs and `switch github-app --backend` next steps: the backend App must be installed on the instance repository, `appId` may be the Client ID, the `github-app` extra needs the explicit uv index (a plain `--index-url` cannot resolve `cryptography`), and what to check when `revision()` stays undefined.
 
 ## 0.4.0 - 2026-12-12

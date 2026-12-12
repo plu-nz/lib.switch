@@ -8786,6 +8786,7 @@ function serverTokenSecretName(project, environment) {
   return `SWITCH_SERVER_TOKEN_${project.toUpperCase()}_${environment.toUpperCase()}`;
 }
 var RULES_SCHEMA_VERSION = 1;
+var DEFAULT_SNAPSHOT_BRANCH = "switch-snapshot";
 var CONFIG_CHANGE_MODES = ["direct", "pull_request"];
 var REPOSITORY_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 var INSTANCE_SCHEMA_VERSION = 1;
@@ -12386,12 +12387,12 @@ async function tokenRequest(fetchImpl, web, body, now) {
     return void 0;
   }
   if (!isRecord4(v) || typeof v["access_token"] !== "string" || v["error"] !== void 0) return void 0;
-  const seconds = (x, fallback) => typeof x === "number" && x > 0 ? x : fallback;
+  const seconds2 = (x, fallback) => typeof x === "number" && x > 0 ? x : fallback;
   return {
     accessToken: v["access_token"],
-    accessExpires: now + seconds(v["expires_in"], DEFAULT_ACCESS_SECONDS) * 1e3,
+    accessExpires: now + seconds2(v["expires_in"], DEFAULT_ACCESS_SECONDS) * 1e3,
     refreshToken: typeof v["refresh_token"] === "string" ? v["refresh_token"] : "",
-    refreshExpires: typeof v["refresh_token"] === "string" ? now + seconds(v["refresh_token_expires_in"], 180 * 86400) * 1e3 : 0
+    refreshExpires: typeof v["refresh_token"] === "string" ? now + seconds2(v["refresh_token_expires_in"], 180 * 86400) * 1e3 : 0
   };
 }
 async function exchangeCode(fetchImpl, app, args, now, endpoints = {}) {
@@ -12515,11 +12516,11 @@ function jsonResponse(status, body, cookies = []) {
   for (const cookie of cookies) headers.append("Set-Cookie", cookie);
   return new Response(JSON.stringify(body), { status, headers });
 }
-function errorResponse2(failure, cookies = [], extra = {}) {
-  const body = { error: failure.code };
-  if (failure.problems) body.problems = failure.problems;
-  if (failure.fallback) body.fallback = failure.fallback;
-  const res = jsonResponse(PANEL_ERROR_STATUS[failure.code], body, cookies);
+function errorResponse2(failure2, cookies = [], extra = {}) {
+  const body = { error: failure2.code };
+  if (failure2.problems) body.problems = failure2.problems;
+  if (failure2.fallback) body.fallback = failure2.fallback;
+  const res = jsonResponse(PANEL_ERROR_STATUS[failure2.code], body, cookies);
   for (const [k, v] of Object.entries(extra)) res.headers.set(k, v);
   return res;
 }
@@ -12667,9 +12668,9 @@ function createPanel(snapshot, options) {
       for (const c of cookies) res.headers.append("Set-Cookie", c);
       return request.method === "HEAD" ? new Response(null, { status: res.status, headers: res.headers }) : res;
     } catch (error) {
-      const failure = githubFailure(error);
-      if (failure.code === "unauthorized") return errorResponse2(failure, [clearSessionCookie()]);
-      return errorResponse2(failure, cookies);
+      const failure2 = githubFailure(error);
+      if (failure2.code === "unauthorized") return errorResponse2(failure2, [clearSessionCookie()]);
+      return errorResponse2(failure2, cookies);
     }
   }
   return {
@@ -12811,27 +12812,298 @@ async function rules(c, snapshot, options, path, method) {
   return new Response(body, { status: 200, headers });
 }
 
+// src/backend/backoff.ts
+var MAX_BACKOFF_MS = 5 * 6e4;
+function backoffDelay(failures, pollMs, retryAfterMs) {
+  const exponential = Math.min(MAX_BACKOFF_MS, pollMs * 2 ** failures);
+  const jitter = 0.8 + Math.random() * 0.4;
+  if (retryAfterMs !== void 0) return Math.max(pollMs, retryAfterMs) + Math.random() * 1e3;
+  return Math.max(pollMs, exponential * jitter);
+}
+
 // src/runtimes/node/github.ts
-var REPOSITORY_RE2 = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-async function fetchBranchFile(request) {
-  if (!REPOSITORY_RE2.test(request.repository)) throw new Error(`invalid repository "${request.repository}"`);
-  const base = (request.apiBase ?? "https://api.github.com").replace(/\/+$/, "");
-  const path = request.path.split("/").map(encodeURIComponent).join("/");
-  const url = `${base}/repos/${request.repository}/contents/${path}?ref=${encodeURIComponent(request.branch)}`;
-  const headers = {
-    Accept: "application/vnd.github.raw+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-    "User-Agent": "plunz-switch"
-  };
-  if (request.token) headers["Authorization"] = `Bearer ${request.token}`;
-  if (request.etag) headers["If-None-Match"] = request.etag;
-  const response = await (request.fetch ?? fetch)(url, { headers });
-  if (response.status === 304) return { status: "unchanged" };
-  if (response.status !== 200) {
-    await response.body?.cancel();
-    throw new Error(`GitHub answered ${response.status} for ${request.repository}@${request.branch}:${request.path}`);
+import { readFileSync } from "node:fs";
+
+// src/backend/auth.ts
+var encoder3 = new TextEncoder();
+function base64url(bytes2) {
+  let binary = "";
+  for (const b of bytes2) binary += String.fromCharCode(b);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+function derLength(length) {
+  if (length < 128) return [length];
+  const bytes2 = [];
+  for (let n = length; n > 0; n = Math.floor(n / 256)) bytes2.unshift(n % 256);
+  return [128 | bytes2.length, ...bytes2];
+}
+function der(tag, body) {
+  const head = [tag, ...derLength(body.length)];
+  const out = new Uint8Array(head.length + body.length);
+  out.set(head);
+  out.set(body, head.length);
+  return out;
+}
+function concat(...parts) {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
   }
-  return { status: "changed", text: await response.text(), etag: response.headers.get("ETag") ?? void 0 };
+  return out;
+}
+function pkcs1ToPkcs8(pkcs1) {
+  const version = Uint8Array.of(2, 1, 0);
+  const algorithm = der(
+    48,
+    Uint8Array.of(6, 9, 42, 134, 72, 134, 247, 13, 1, 1, 1, 5, 0)
+  );
+  return der(48, concat(version, algorithm, der(4, pkcs1)));
+}
+function pemToPkcs8(pem) {
+  const match2 = /-----BEGIN ([A-Z ]+)-----([\s\S]+?)-----END \1-----/.exec(pem);
+  if (!match2) throw new Error("switch backend: the private key is not PEM");
+  const label = match2[1];
+  let bytes2;
+  try {
+    bytes2 = Uint8Array.from(atob((match2[2] ?? "").replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+  } catch {
+    throw new Error("switch backend: the private key is not valid base64");
+  }
+  if (label === "RSA PRIVATE KEY") return pkcs1ToPkcs8(bytes2);
+  if (label === "PRIVATE KEY") return bytes2;
+  throw new Error(`switch backend: unsupported private key type "${label}"`);
+}
+async function importKey(pem) {
+  const bytes2 = pemToPkcs8(pem);
+  return crypto.subtle.importKey(
+    "pkcs8",
+    new Uint8Array(bytes2),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+}
+async function signJwt(key, appId, nowMs) {
+  const iat = Math.floor(nowMs / 1e3) - 60;
+  const header = base64url(encoder3.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+  const payload = base64url(encoder3.encode(JSON.stringify({ iat, exp: iat + 60 + 540, iss: String(appId) })));
+  const data = `${header}.${payload}`;
+  const signature = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, encoder3.encode(data)));
+  return `${data}.${base64url(signature)}`;
+}
+var REFRESH_MARGIN_MS2 = 5 * 60 * 1e3;
+function installationTokenIsFresh(cached, nowMs) {
+  return cached !== void 0 && cached.expiresAt - REFRESH_MARGIN_MS2 > nowMs;
+}
+
+// src/backend/sources.ts
+var SECONDARY_LIMIT_MS = 6e4;
+var SourceError = class extends Error {
+  constructor(message, retryAfterMs) {
+    super(message);
+    this.retryAfterMs = retryAfterMs;
+  }
+  retryAfterMs;
+};
+async function resolveToken(token) {
+  const value = typeof token === "function" ? await token() : token;
+  if (typeof value !== "string" || value === "") throw new SourceError("no token");
+  return value;
+}
+function seconds(value) {
+  if (value === null || !/^\d+$/.test(value.trim())) return void 0;
+  return Number(value) * 1e3;
+}
+function retryDelay(response, nowMs) {
+  const retryAfter = response.headers.get("retry-after");
+  if (retryAfter !== null) {
+    const delta = seconds(retryAfter);
+    if (delta !== void 0) return delta;
+    const date = Date.parse(retryAfter);
+    if (!Number.isNaN(date)) return Math.max(0, date - nowMs);
+  }
+  const limited = response.status === 403 || response.status === 429;
+  if (limited && response.headers.get("x-ratelimit-remaining") === "0") {
+    const reset = seconds(response.headers.get("x-ratelimit-reset"));
+    if (reset !== void 0) return Math.max(0, reset - nowMs);
+  }
+  if (limited) return SECONDARY_LIMIT_MS;
+  return void 0;
+}
+async function interpret(response, nowMs) {
+  const pollMs = seconds(response.headers.get("x-poll-interval"));
+  if (response.status === 304) return { kind: "notModified", pollMs };
+  if (response.status === 200) {
+    return { kind: "ok", text: await response.text(), etag: response.headers.get("etag") ?? void 0, pollMs };
+  }
+  void response.body?.cancel().catch(() => void 0);
+  return { kind: "error", reason: `HTTP ${response.status}`, retryAfterMs: retryDelay(response, nowMs) };
+}
+function failure(error) {
+  if (error instanceof SourceError) return { kind: "error", reason: error.message, retryAfterMs: error.retryAfterMs };
+  return { kind: "error", reason: error instanceof Error ? error.message : "request failed", retryAfterMs: void 0 };
+}
+function withoutTrailingSlash(url) {
+  return url.replace(/\/+$/, "");
+}
+function fromGitHub(options) {
+  if (!REPOSITORY_RE.test(options.repository)) {
+    throw new Error(`switch backend: repository "${options.repository}" must be owner/name`);
+  }
+  const anonymous = options.public === true;
+  if ([options.token !== void 0, options.app !== void 0, anonymous].filter(Boolean).length !== 1) {
+    throw new Error("switch backend: give exactly one of token or app");
+  }
+  const api = withoutTrailingSlash(options.apiUrl ?? "https://api.github.com");
+  const branch = options.branch ?? DEFAULT_SNAPSHOT_BRANCH;
+  const app = options.app;
+  let key;
+  let installationId = app?.installationId === void 0 ? void 0 : String(app.installationId);
+  let cached;
+  let pending;
+  const github = (path, request, token, init = {}) => request.fetch(`${api}${path}`, {
+    ...init,
+    signal: request.signal,
+    headers: {
+      ...token === "" ? {} : { authorization: `Bearer ${token}` },
+      "x-github-api-version": "2022-11-28",
+      "user-agent": "plunz-switch-backend",
+      ...init.headers ?? {}
+    }
+  });
+  async function mintInstallationToken(request) {
+    if (app === void 0) throw new SourceError("no app");
+    key ??= importKey(app.privateKey);
+    let jwt;
+    try {
+      jwt = await signJwt(await key, app.appId, Date.now());
+    } catch (error) {
+      key = void 0;
+      throw new SourceError(error instanceof Error ? error.message : "cannot sign the App JWT");
+    }
+    if (installationId === void 0) {
+      const found = await github(`/repos/${options.repository}/installation`, request, jwt);
+      if (found.status !== 200) {
+        throw new SourceError(`installation lookup: HTTP ${found.status}`, retryDelay(found, Date.now()));
+      }
+      const body2 = await found.json();
+      if (typeof body2.id !== "number" && typeof body2.id !== "string") throw new SourceError("installation lookup: no id");
+      installationId = String(body2.id);
+    }
+    const name = options.repository.split("/")[1] ?? "";
+    const created = await github(`/app/installations/${installationId}/access_tokens`, request, jwt, {
+      method: "POST",
+      headers: { accept: "application/vnd.github+json", "content-type": "application/json" },
+      body: JSON.stringify({ repositories: [name], permissions: { contents: "read" } })
+    });
+    if (created.status !== 201 && created.status !== 200) {
+      throw new SourceError(`installation token: HTTP ${created.status}`, retryDelay(created, Date.now()));
+    }
+    const body = await created.json();
+    const expiresAt = typeof body.expires_at === "string" ? Date.parse(body.expires_at) : Number.NaN;
+    if (typeof body.token !== "string" || body.token === "") throw new SourceError("installation token: no token");
+    cached = { token: body.token, expiresAt: Number.isNaN(expiresAt) ? Date.now() + 36e5 : expiresAt };
+    return cached.token;
+  }
+  async function accessToken(request) {
+    if (anonymous) return "";
+    if (options.token !== void 0) return resolveToken(options.token);
+    if (installationTokenIsFresh(cached, Date.now())) return cached.token;
+    pending ??= mintInstallationToken(request).finally(() => {
+      pending = void 0;
+    });
+    return pending;
+  }
+  return {
+    kind: "github",
+    async load(request) {
+      const file = options.path === void 0 ? `${request.project}/${request.environment}.json` : options.path.split("/").map(encodeURIComponent).join("/");
+      const path = `/repos/${options.repository}/contents/${file}?ref=${encodeURIComponent(branch)}`;
+      try {
+        for (let attempt = 0; ; attempt += 1) {
+          const token = await accessToken(request);
+          const headers = { accept: "application/vnd.github.raw+json" };
+          if (request.etag !== void 0) headers["if-none-match"] = request.etag;
+          const response = await github(path, request, token, { headers });
+          if (response.status === 401 && app !== void 0 && attempt === 0) {
+            cached = void 0;
+            void response.body?.cancel().catch(() => void 0);
+            continue;
+          }
+          return await interpret(response, Date.now());
+        }
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  };
+}
+
+// src/runtimes/node/github.ts
+var GitHubReadError = class extends Error {
+  constructor(message, retryAfterMs) {
+    super(message);
+    this.retryAfterMs = retryAfterMs;
+  }
+  retryAfterMs;
+};
+var READ_TIMEOUT_MS = 3e4;
+function createBranchFileReader(request) {
+  const source = fromGitHub({
+    repository: request.repository,
+    branch: request.branch,
+    path: request.path,
+    ...request.apiBase === void 0 ? {} : { apiUrl: request.apiBase },
+    ...request.app ? { app: request.app } : request.token ? { token: request.token } : { public: true }
+  });
+  const doFetch = request.fetch ?? fetch;
+  return {
+    async read(etag) {
+      const result = await source.load({
+        project: "",
+        environment: "",
+        etag,
+        signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+        fetch: doFetch
+      });
+      if (result.kind === "notModified") return { status: "unchanged" };
+      if (result.kind === "error") {
+        throw new GitHubReadError(
+          `GitHub: ${result.reason} for ${request.repository}@${request.branch}:${request.path}`,
+          result.retryAfterMs
+        );
+      }
+      return { status: "changed", text: result.text, etag: result.etag };
+    }
+  };
+}
+async function fetchBranchFile(request) {
+  const { etag, ...rest } = request;
+  return createBranchFileReader(rest).read(etag);
+}
+function githubAuthFromEnv(env) {
+  const token = env["SWITCH_GITHUB_TOKEN"] || void 0;
+  const appId = env["SWITCH_GITHUB_APP_ID"] || void 0;
+  const pem = env["SWITCH_GITHUB_APP_PRIVATE_KEY"] || void 0;
+  const pemFile = env["SWITCH_GITHUB_APP_PRIVATE_KEY_FILE"] || void 0;
+  if (appId === void 0 && pem === void 0 && pemFile === void 0) return token ? { token } : {};
+  if (token) throw new Error("give SWITCH_GITHUB_TOKEN or the SWITCH_GITHUB_APP_* variables, not both");
+  if (appId === void 0) throw new Error("SWITCH_GITHUB_APP_ID is required with a private key");
+  if (pem === void 0 === (pemFile === void 0)) {
+    throw new Error("give exactly one of SWITCH_GITHUB_APP_PRIVATE_KEY or SWITCH_GITHUB_APP_PRIVATE_KEY_FILE");
+  }
+  let privateKey = pem;
+  if (privateKey === void 0) {
+    try {
+      privateKey = readFileSync(pemFile, "utf8");
+    } catch {
+      throw new Error("cannot read SWITCH_GITHUB_APP_PRIVATE_KEY_FILE");
+    }
+  }
+  const installationId = env["SWITCH_GITHUB_APP_INSTALLATION_ID"] || void 0;
+  return { app: { appId, privateKey, ...installationId === void 0 ? {} : { installationId } } };
 }
 
 // src/runtimes/node/index.ts
@@ -12849,17 +13121,19 @@ function makeReader(source, env) {
   }
   if ("github" in source) {
     const g = source.github;
+    if (g.token !== void 0 && g.app !== void 0) throw new Error("switch: give one of token or app, not both");
+    const auth = g.token !== void 0 || g.app !== void 0 ? { token: g.token, app: g.app } : githubAuthFromEnv(env);
+    const reader = createBranchFileReader({
+      repository: g.repository,
+      branch: g.branch ?? DEFAULT_BRANCH,
+      path: SNAPSHOT_FILE,
+      ...auth,
+      fetch: g.fetch,
+      apiBase: g.apiBase
+    });
     let etag;
     return async () => {
-      const result = await fetchBranchFile({
-        repository: g.repository,
-        branch: g.branch ?? DEFAULT_BRANCH,
-        path: SNAPSHOT_FILE,
-        token: g.token ?? env["SWITCH_GITHUB_TOKEN"],
-        etag,
-        fetch: g.fetch,
-        apiBase: g.apiBase
-      });
+      const result = await reader.read(etag);
       if (result.status === "unchanged") return void 0;
       etag = result.etag;
       return result.text;
@@ -12897,13 +13171,18 @@ function assemble(options, read, firstText) {
   };
   let current = build(firstText);
   let polling;
+  let failures = 0;
+  let retryAfterMs;
   const refresh = () => polling ??= (async () => {
     try {
       const text = await read();
+      failures = 0;
       if (text === void 0) return false;
       current = build(text);
       return true;
     } catch (error) {
+      failures += 1;
+      retryAfterMs = error instanceof GitHubReadError ? error.retryAfterMs : void 0;
       onError(toError(error));
       return false;
     } finally {
@@ -12919,6 +13198,7 @@ function assemble(options, read, firstText) {
   };
   let server;
   let timer;
+  let closed = false;
   return {
     fetch: fetchRequest,
     revision: () => current.revision,
@@ -12930,17 +13210,24 @@ function assemble(options, read, firstText) {
         s.once("error", reject);
         s.once("listening", () => {
           server = s;
+          closed = false;
           const interval = options.pollIntervalMs ?? 3e4;
           if (interval > 0 && !("snapshot" in options.source)) {
-            timer = setInterval(() => void refresh(), interval);
-            timer.unref();
+            const next = () => {
+              if (closed) return;
+              const delay = failures === 0 ? interval : backoffDelay(failures, interval, retryAfterMs);
+              timer = setTimeout(() => void refresh().finally(next), delay);
+              timer.unref();
+            };
+            next();
           }
           resolve({ port: s.address().port, hostname });
         });
       });
     },
     close() {
-      if (timer) clearInterval(timer);
+      closed = true;
+      if (timer) clearTimeout(timer);
       timer = void 0;
       const s = server;
       server = void 0;
@@ -12956,5 +13243,6 @@ export {
   SNAPSHOT_FILE,
   createSwitchNodeServer,
   fetchBranchFile,
+  githubAuthFromEnv,
   parseSnapshot
 };

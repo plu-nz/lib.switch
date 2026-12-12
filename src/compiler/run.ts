@@ -30,7 +30,7 @@ import { buildInstance, serializeInstance } from "./instance.js";
 import { provision, type Fetch } from "./provision.js";
 import { renderInstance } from "./templates.js";
 import { setFlag } from "./set.js";
-import { createSwitchNodeServer, fetchBranchFile, type SnapshotSource } from "../runtimes/node/index.js";
+import { createSwitchNodeServer, fetchBranchFile, githubAuthFromEnv, type SnapshotSource } from "../runtimes/node/index.js";
 import { generateServerToken, generateToken } from "./token.js";
 
 export interface CliIo {
@@ -501,7 +501,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         const poll = number("poll", parsed.options.get("poll") ?? io.env["SWITCH_POLL_SECONDS"], 30, 0, 86_400);
         const hostname = parsed.options.get("host") ?? io.env["SWITCH_HOST"] ?? "127.0.0.1";
         const branch = parsed.options.get("branch") ?? io.env["SWITCH_SNAPSHOT_BRANCH"] ?? "switch-snapshot";
-        const token = io.env["SWITCH_GITHUB_TOKEN"];
+        const auth = githubAuthFromEnv(io.env);
         const source: SnapshotSource =
           file !== undefined
             ? { file: resolve(io.cwd, file) }
@@ -509,7 +509,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
                 github: {
                   repository: repository as string,
                   branch,
-                  ...(token ? { token } : {}),
+                  ...auth,
                   ...(io.fetch ? { fetch: io.fetch as never } : {}),
                 },
               };
@@ -524,7 +524,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
               repository: repository as string,
               branch,
               path: "instance.json",
-              token,
+              ...auth,
               fetch: io.fetch as never,
             });
             text = r.status === "changed" ? r.text : undefined;

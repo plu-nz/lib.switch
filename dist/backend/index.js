@@ -196,6 +196,15 @@ function parseRules(value) {
   return value;
 }
 
+// src/backend/backoff.ts
+var MAX_BACKOFF_MS = 5 * 6e4;
+function backoffDelay(failures, pollMs, retryAfterMs) {
+  const exponential = Math.min(MAX_BACKOFF_MS, pollMs * 2 ** failures);
+  const jitter = 0.8 + Math.random() * 0.4;
+  if (retryAfterMs !== void 0) return Math.max(pollMs, retryAfterMs) + Math.random() * 1e3;
+  return Math.max(pollMs, exponential * jitter);
+}
+
 // src/backend/auth.ts
 var encoder2 = new TextEncoder();
 function base64url(bytes) {
@@ -343,7 +352,8 @@ function fromGitHub(options) {
   if (!REPOSITORY_RE.test(options.repository)) {
     throw new Error(`switch backend: repository "${options.repository}" must be owner/name`);
   }
-  if (options.token === void 0 === (options.app === void 0)) {
+  const anonymous = options.public === true;
+  if ([options.token !== void 0, options.app !== void 0, anonymous].filter(Boolean).length !== 1) {
     throw new Error("switch backend: give exactly one of token or app");
   }
   const api = withoutTrailingSlash(options.apiUrl ?? "https://api.github.com");
@@ -357,7 +367,7 @@ function fromGitHub(options) {
     ...init,
     signal: request.signal,
     headers: {
-      authorization: `Bearer ${token}`,
+      ...token === "" ? {} : { authorization: `Bearer ${token}` },
       "x-github-api-version": "2022-11-28",
       "user-agent": "plunz-switch-backend",
       ...init.headers ?? {}
@@ -398,6 +408,7 @@ function fromGitHub(options) {
     return cached.token;
   }
   async function accessToken(request) {
+    if (anonymous) return "";
     if (options.token !== void 0) return resolveToken(options.token);
     if (installationTokenIsFresh(cached, Date.now())) return cached.token;
     pending ??= mintInstallationToken(request).finally(() => {
@@ -408,7 +419,8 @@ function fromGitHub(options) {
   return {
     kind: "github",
     async load(request) {
-      const path = `/repos/${options.repository}/contents/${request.project}/${request.environment}.json?ref=${encodeURIComponent(branch)}`;
+      const file = options.path === void 0 ? `${request.project}/${request.environment}.json` : options.path.split("/").map(encodeURIComponent).join("/");
+      const path = `/repos/${options.repository}/contents/${file}?ref=${encodeURIComponent(branch)}`;
       try {
         for (let attempt = 0; ; attempt += 1) {
           const token = await accessToken(request);
@@ -432,7 +444,6 @@ function fromGitHub(options) {
 // src/backend/index.ts
 var DEFAULT_POLL_MS = 6e4;
 var MIN_POLL_MS = 15e3;
-var MAX_BACKOFF_MS = 5 * 6e4;
 function accepted(value, project, environment) {
   try {
     const rules = parseRules(value);
@@ -475,10 +486,7 @@ function createSwitchBackend(options) {
   };
   const backoff = (retryAfterMs) => {
     failures += 1;
-    const exponential = Math.min(MAX_BACKOFF_MS, pollMs * 2 ** failures);
-    const jitter = 0.8 + Math.random() * 0.4;
-    if (retryAfterMs !== void 0) return Math.max(pollMs, retryAfterMs) + Math.random() * 1e3;
-    return Math.max(pollMs, exponential * jitter);
+    return backoffDelay(failures, pollMs, retryAfterMs);
   };
   const load = async () => {
     controller = new AbortController();

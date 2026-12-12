@@ -140,6 +140,10 @@ export interface GitHubSourceOptions {
   app?: AppAuth;
   /** Default `https://api.github.com`; for GitHub Enterprise Server. */
   apiUrl?: string;
+  /** Anonymous reads, for a public repository. Mutually exclusive with `token` and `app`. */
+  public?: boolean;
+  /** Reads this file of the branch instead of `<project>/<environment>.json` (the Node runtime reads `snapshot.json`). */
+  path?: string;
 }
 
 /**
@@ -150,7 +154,8 @@ export function fromGitHub(options: GitHubSourceOptions): GitHubSource {
   if (!REPOSITORY_RE.test(options.repository)) {
     throw new Error(`switch backend: repository "${options.repository}" must be owner/name`);
   }
-  if ((options.token === undefined) === (options.app === undefined)) {
+  const anonymous = options.public === true;
+  if ([options.token !== undefined, options.app !== undefined, anonymous].filter(Boolean).length !== 1) {
     throw new Error("switch backend: give exactly one of token or app");
   }
   const api = withoutTrailingSlash(options.apiUrl ?? "https://api.github.com");
@@ -166,7 +171,7 @@ export function fromGitHub(options: GitHubSourceOptions): GitHubSource {
       ...init,
       signal: request.signal,
       headers: {
-        authorization: `Bearer ${token}`,
+        ...(token === "" ? {} : { authorization: `Bearer ${token}` }),
         "x-github-api-version": "2022-11-28",
         "user-agent": "plunz-switch-backend",
         ...((init.headers as Record<string, string> | undefined) ?? {}),
@@ -210,6 +215,7 @@ export function fromGitHub(options: GitHubSourceOptions): GitHubSource {
   }
 
   async function accessToken(request: SourceRequest): Promise<string> {
+    if (anonymous) return "";
     if (options.token !== undefined) return resolveToken(options.token);
     if (installationTokenIsFresh(cached, Date.now())) return (cached as InstallationToken).token;
     pending ??= mintInstallationToken(request).finally(() => {
@@ -221,7 +227,11 @@ export function fromGitHub(options: GitHubSourceOptions): GitHubSource {
   return {
     kind: "github",
     async load(request) {
-      const path = `/repos/${options.repository}/contents/${request.project}/${request.environment}.json?ref=${encodeURIComponent(branch)}`;
+      const file =
+        options.path === undefined
+          ? `${request.project}/${request.environment}.json`
+          : options.path.split("/").map(encodeURIComponent).join("/");
+      const path = `/repos/${options.repository}/contents/${file}?ref=${encodeURIComponent(branch)}`;
       try {
         for (let attempt = 0; ; attempt += 1) {
           const token = await accessToken(request);

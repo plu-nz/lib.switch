@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { generateKeyPairSync } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { generateToken } from "../src/compiler/token.js";
 import { run, type CliIo } from "../src/compiler/run.js";
 import type { Snapshot } from "../src/contract.js";
-import { createSwitchNodeServer, type SwitchNodeServer } from "../src/runtimes/node/index.js";
+import { createSwitchNodeServer, githubAuthFromEnv, type SwitchNodeServer } from "../src/runtimes/node/index.js";
 import { runConformance } from "./conformance.js";
 
 const instance = {
@@ -136,11 +137,126 @@ describe("node server", () => {
     expect(await flags()).toEqual({ flags: { opening_csv: false }, revision: REV_B });
     failing = true;
     expect(await server.refresh()).toBe(false);
-    expect(errors).toEqual(["GitHub answered 500 for plu-nz/ops.switch@switch-snapshot:snapshot.json"]);
+    expect(errors).toEqual(["GitHub: HTTP 500 for plu-nz/ops.switch@switch-snapshot:snapshot.json"]);
     expect(errors.join()).not.toContain("ghs_secret");
     expect(await flags()).toEqual({ flags: { opening_csv: false }, revision: REV_B });
   });
 
+  describe("GitHub reader shared with the backend SDK", () => {
+    const pem = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs1", format: "pem" }) as string;
+    const text = JSON.stringify(snap(REV_A, true));
+    function gh(onContents: (h: Headers, n: number) => Response) {
+      const calls: { path: string; method: string; auth: string | null; inm: string | null }[] = [];
+      let contents = 0;
+      const fetcher = async (url: string, init?: RequestInit) => {
+        const u = new URL(url);
+        const h = new Headers(init?.headers);
+        calls.push({ path: u.pathname, method: init?.method ?? "GET", auth: h.get("authorization"), inm: h.get("if-none-match") });
+        if (u.pathname === "/repos/plu-nz/ops.switch/installation") return Response.json({ id: 7 });
+        if (u.pathname === "/app/installations/7/access_tokens") {
+          return Response.json({ token: `ghs_app${calls.length}`, expires_at: new Date(Date.now() + 3_600_000).toISOString() }, { status: 201 });
+        }
+        contents += 1;
+        return onContents(h, contents);
+      };
+      return { fetcher, calls };
+    }
+    it("authenticates as a GitHub App, then sends the installation token with the ETag", async () => {
+      const g = gh((h) =>
+        h.get("authorization") === "Bearer ghs_app2" && h.get("if-none-match") === '"e1"'
+          ? new Response(null, { status: 304 })
+          : new Response(h.get("authorization") === "Bearer ghs_app2" ? text : "", {
+              status: h.get("authorization") === "Bearer ghs_app2" ? 200 : 401,
+              headers: { ETag: '"e1"' },
+            }),
+      );
+      const server = await createSwitchNodeServer({
+        source: { github: { repository: "plu-nz/ops.switch", app: { appId: "Iv1.abc", privateKey: pem }, fetch: g.fetcher } },
+        env: {},
+      });
+      expect(server.revision()).toBe(REV_A);
+      expect(await server.refresh()).toBe(false);
+      expect(g.calls.map((c) => c.path)).toEqual([
+        "/repos/plu-nz/ops.switch/installation",
+        "/app/installations/7/access_tokens",
+        "/repos/plu-nz/ops.switch/contents/snapshot.json",
+        "/repos/plu-nz/ops.switch/contents/snapshot.json",
+      ]);
+      expect(g.calls[3]?.inm).toBe('"e1"');
+      expect(g.calls[3]?.auth).toBe("Bearer ghs_app2");
+    });
+    it("takes the App from the environment, and rejects a token together with an App", async () => {
+      const g = gh(() => new Response(text, { status: 200 }));
+      const env = { SWITCH_GITHUB_APP_ID: "123", SWITCH_GITHUB_APP_PRIVATE_KEY: pem, SWITCH_GITHUB_APP_INSTALLATION_ID: "7" };
+      const server = await createSwitchNodeServer({ source: { github: { repository: "plu-nz/ops.switch", fetch: g.fetcher } }, env });
+      expect(server.revision()).toBe(REV_A);
+      expect(g.calls.map((c) => c.path)[0]).toBe("/app/installations/7/access_tokens");
+      expect(() => githubAuthFromEnv({ ...env, SWITCH_GITHUB_TOKEN: "t" })).toThrow(/not both/);
+      expect(githubAuthFromEnv({ SWITCH_GITHUB_TOKEN: "t" })).toEqual({ token: "t" });
+      expect(githubAuthFromEnv({})).toEqual({});
+      expect(() => githubAuthFromEnv({ SWITCH_GITHUB_APP_PRIVATE_KEY: pem })).toThrow(/APP_ID/);
+      const file = join(tmp(), "key.pem");
+      writeFileSync(file, pem);
+      expect(githubAuthFromEnv({ SWITCH_GITHUB_APP_ID: "1", SWITCH_GITHUB_APP_PRIVATE_KEY_FILE: file }).app?.privateKey).toBe(pem);
+      expect(() => githubAuthFromEnv({ SWITCH_GITHUB_APP_ID: "1", SWITCH_GITHUB_APP_PRIVATE_KEY_FILE: join(tmp(), "none") })).toThrow(/cannot read/);
+      expect(() =>
+        createSwitchNodeServer({ source: { github: { repository: "plu-nz/ops.switch", token: "t", app: { appId: 1, privateKey: pem } } } }),
+      ).toThrow(/not both/);
+    });
+    it("re-mints the installation token once after a 401", async () => {
+      let revoked = true;
+      const g = gh((h) => {
+        if (revoked && h.get("authorization") === "Bearer ghs_app1") {
+          revoked = false;
+          return new Response("", { status: 401 });
+        }
+        return new Response(text, { status: 200 });
+      });
+      await createSwitchNodeServer({
+        source: { github: { repository: "plu-nz/ops.switch", app: { appId: 1, privateKey: pem, installationId: 7 }, fetch: g.fetcher } },
+      });
+      expect(g.calls.filter((c) => c.path.endsWith("/access_tokens"))).toHaveLength(2);
+    });
+    for (const [label, init] of [
+      ["429 with Retry-After", { status: 429, headers: { "retry-after": "2" } }],
+      ["403 secondary limit", { status: 403 }],
+    ] as const) {
+      it(`backs off after a ${label} instead of polling at the fixed interval`, async () => {
+        let limited = false;
+        const g = gh(() => (limited ? new Response("slow down", init) : new Response(text, { status: 200 })));
+        const errors: Error[] = [];
+        const server = await createSwitchNodeServer({
+          source: { github: { repository: "plu-nz/ops.switch", token: "ghp_secret", fetch: g.fetcher } },
+          port: 0,
+          pollIntervalMs: 20,
+          onError: (e) => errors.push(e),
+        });
+        servers.push(server);
+        await server.listen();
+        limited = true;
+        await new Promise((r) => setTimeout(r, 400));
+        // One failed poll, then the wait of at least a second (or a minute); a fixed 20 ms timer would have made ~20.
+        expect(g.calls).toHaveLength(2);
+        expect(errors).toHaveLength(1);
+        expect(errors[0]?.message).toContain("HTTP");
+        expect(errors[0]?.message).not.toContain("ghp_secret");
+        expect(server.revision()).toBe(REV_A);
+      });
+    }
+    it("keeps the fixed interval while the answers are 304", async () => {
+      const g = gh((h) => (h.get("if-none-match") ? new Response(null, { status: 304 }) : new Response(text, { status: 200, headers: { ETag: '"x"' } })));
+      const server = await createSwitchNodeServer({
+        source: { github: { repository: "plu-nz/ops.switch", fetch: g.fetcher } },
+        port: 0,
+        pollIntervalMs: 20,
+      });
+      servers.push(server);
+      await server.listen();
+      await new Promise((r) => setTimeout(r, 300));
+      expect(g.calls.length).toBeGreaterThan(5);
+      expect(g.calls.every((c) => c.auth === null)).toBe(true);
+    });
+  });
   it("polls on a timer once listening", async () => {
     const file = join(tmp(), "snapshot.json");
     writeFileSync(file, JSON.stringify(snap(REV_A, true)));

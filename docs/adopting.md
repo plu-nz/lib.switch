@@ -226,11 +226,13 @@ Set `runtime: node` in `switch.config.yaml` (or `switch init <dir> --runtime nod
 # Token hashes come from `switch token <project> <env>`; set them as SWITCH_TOKEN_<PROJECT>_<ENV>.
 export SWITCH_TOKEN_STOCK_PROD=<hash>
 export SWITCH_GITHUB_TOKEN=<read-only token, contents read>   # not needed for a public repository
+# or a read-only GitHub App instead of the token (the backend App of `switch github-app --backend` works):
+#   SWITCH_GITHUB_APP_ID=<App ID or client ID>  SWITCH_GITHUB_APP_PRIVATE_KEY_FILE=<path to the .pem>  [SWITCH_GITHUB_APP_INSTALLATION_ID=<id>]
 switch serve --github <owner>/<name> --port 8787 --host 0.0.0.0
 ```
 
 - `--snapshot <file>` reads a file from `switch compile` instead; the file is re-read at every poll.
-- `--poll <seconds>` sets the poll period (default 30; 0 turns polling off). An unchanged branch costs a 304. When a fetch fails or the snapshot is invalid the server keeps the last good snapshot and writes one line on stderr.
+- `--poll <seconds>` sets the poll period (default 30; 0 turns polling off). An unchanged branch costs a 304, and a rate limit or an error from GitHub makes the next poll wait longer (up to five minutes, or as long as GitHub asked). When a fetch fails or the snapshot is invalid the server keeps the last good snapshot and writes one line on stderr.
 - The panel is optional: add `--panel` and the three panel secrets (`SWITCH_GITHUB_CLIENT_ID`, `SWITCH_GITHUB_CLIENT_SECRET`, `SWITCH_SESSION_KEY`) as in [The panel](#the-panel). It reads `instance.json` from the branch (or `--instance <file>`). Put the server behind HTTPS at the address in the config.
 - The image runs the same command as a non-root user: `docker run -p 8787:8787 -e SWITCH_GITHUB_REPOSITORY=<owner>/<name> -e SWITCH_GITHUB_TOKEN -e SWITCH_TOKEN_STOCK_PROD ghcr.io/plu-nz/switch:<version>`, or mount a snapshot and set `SWITCH_SNAPSHOT_FILE`. Probe `GET /healthz`; the image has no shell. The tag is the package version without the `v` (for example `0.4.0-rc.1`); `latest` exists only for stable releases, so pin the version.
 - As a library: `createSwitchNodeServer({ source: { github: { repository } } })` from `@plunz/switch/node`.
