@@ -81,7 +81,11 @@ permissions:
 
 # Do not set a concurrency group here: the reusable workflows set their own.
 jobs:
+  # Same checks as CI (flags, compile, typecheck, tests): nothing is published or deployed when they fail.
+  check:
+    uses: ${reusable("instance-check.yml", version)}
   publish:
+    needs: check
     permissions:
       contents: write
     uses: ${reusable("instance-publish.yml", version)}

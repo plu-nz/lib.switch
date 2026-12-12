@@ -369,9 +369,10 @@ describe("caller workflows emitted by switch init", () => {
     }
   });
 
-  it("deploy publishes the snapshot, then deploys", () => {
+  it("deploy checks, publishes the snapshot, then deploys", () => {
     const text = callers["deploy.yml"] as string;
-    expect(text).toMatch(/publish:\n {4}permissions:\n {6}contents: write\n {4}uses: [^\n]*instance-publish\.yml@/);
+    expect(text).toMatch(/check:\n {4}uses: [^\n]*instance-check\.yml@/);
+    expect(text).toMatch(/publish:\n {4}needs: check\n {4}permissions:\n {6}contents: write\n {4}uses: [^\n]*instance-publish\.yml@/);
     expect(text).toMatch(/deploy:\n {4}needs: publish\n {4}permissions:\n {6}contents: read\n {4}uses: [^\n]*instance-deploy\.yml@/);
   });
 

@@ -213,6 +213,20 @@ Change the tarball URL in `package.json` and the tag in the three `uses:` lines 
 
 Parent: [../README.md](../README.md)
 
+## Upgrading to 0.4.2
+- Run the checks before every deploy. In `.github/workflows/deploy.yml` add a `check` job and make `publish` need it (use the same `@v...` ref as the other jobs):
+
+```yaml
+jobs:
+  check:
+    uses: plu-nz/lib.switch/.github/workflows/instance-check.yml@v0.4.2
+  publish:
+    needs: check
+    # permissions and uses as before
+```
+
+  `toggle.yml` needs no change: `instance-toggle.yml` already runs `switch check flags` on the edited flags before it commits.
+
 ## Upgrading to 0.4
 - Key lists (`allow`, `deny`) are edited in the flags file; the panel shows their counts and keeps them.
 - Set `snapshot_branch: switch-snapshot` in `switch.config.yaml` and let the `deploy.yml` and `toggle.yml` callers run `instance-publish.yml` first (it needs `contents: write` on that job). Backends read the branch or `/v1/rules` with a server token (`switch token <p> <e> --server`, or `switch provision --server <p/e>`).
