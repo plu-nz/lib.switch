@@ -123,4 +123,4 @@ uv venv --python 3.11 && uv pip install -r requirements-dev.txt   # or: python -
 .venv/bin/python -m build   # wheel and sdist, hatchling
 ```
 
-The version in `pyproject.toml` must equal `package.json`, with a prerelease written the Python way (`0.4.1-rc.1` is `0.4.1`). CI checks it.
+The version in `pyproject.toml` must equal `package.json`, with a prerelease written the Python way (`0.4.1-rc.1` is `0.4.1rc1`). CI checks it.
