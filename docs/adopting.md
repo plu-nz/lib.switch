@@ -157,4 +157,21 @@ Parent: [../README.md](../README.md)
 ## Upgrading to 0.4
 - Key lists (`allow`, `deny`) are edited in the flags file; the panel shows their counts and keeps them.
 - Set `snapshot_branch: switch-snapshot` in `switch.config.yaml` and let the `deploy.yml` and `toggle.yml` callers run `instance-publish.yml` first (it needs `contents: write` on that job). Backends read the branch or `/v1/rules` with a server token (`switch token <p> <e> --server`, or `switch provision --server <p/e>`).
-- For a Node or no-runtime instance set `runtime: node` or `none` and drop the `cloudflare` block; deploy does nothing and there is no panel.
+- For a Node or no-runtime instance set `runtime: node` or `none` and drop the `cloudflare` block; deploy does nothing. A Node instance runs its own server (below) and may serve the panel; with `none` there is no panel.
+
+## Run your own server (`runtime: node`)
+
+Set `runtime: node` in `switch.config.yaml` (or `switch init <dir> --runtime node`) and run the server wherever you host it. It needs the snapshot branch (`snapshot_branch: switch-snapshot` with the `instance-publish` caller), so a change goes live after the poll and no redeploy.
+
+```bash
+# Token hashes come from `switch token <project> <env>`; set them as SWITCH_TOKEN_<PROJECT>_<ENV>.
+export SWITCH_TOKEN_STOCK_PROD=<hash>
+export SWITCH_GITHUB_TOKEN=<read-only token, contents read>   # not needed for a public repository
+switch serve --github <owner>/<name> --port 8787 --host 0.0.0.0
+```
+
+- `--snapshot <file>` reads a file from `switch compile` instead; the file is re-read at every poll.
+- `--poll <seconds>` sets the poll period (default 30; 0 turns polling off). An unchanged branch costs a 304. When a fetch fails or the snapshot is invalid the server keeps the last good snapshot and writes one line on stderr.
+- The panel is optional: add `--panel` and the three panel secrets (`SWITCH_GITHUB_CLIENT_ID`, `SWITCH_GITHUB_CLIENT_SECRET`, `SWITCH_SESSION_KEY`) as in [The panel](#the-panel). It reads `instance.json` from the branch (or `--instance <file>`). Put the server behind HTTPS at the address in the config.
+- The image runs the same command as a non-root user: `docker run -p 8787:8787 -e SWITCH_GITHUB_REPOSITORY=<owner>/<name> -e SWITCH_GITHUB_TOKEN -e SWITCH_TOKEN_STOCK_PROD ghcr.io/plu-nz/switch:<version>`, or mount a snapshot and set `SWITCH_SNAPSHOT_FILE`. Probe `GET /healthz`; the image has no shell.
+- As a library: `createSwitchNodeServer({ source: { github: { repository } } })` from `@plunz/switch/node`.

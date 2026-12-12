@@ -3,6 +3,8 @@ import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import { run } from "./run.js";
 
+const stop = new AbortController();
+for (const name of ["SIGINT", "SIGTERM"] as const) process.once(name, () => stop.abort());
 const interactive = process.stdin.isTTY === true && process.stderr.isTTY === true;
 
 process.exitCode = await run(process.argv.slice(2), {
@@ -10,6 +12,7 @@ process.exitCode = await run(process.argv.slice(2), {
   stderr: (text) => void process.stderr.write(text),
   env: process.env,
   cwd: process.cwd(),
+  signal: stop.signal,
   ...(interactive
     ? {
         prompt: async (question: string, fallback?: string) => {

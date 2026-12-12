@@ -621,9 +621,9 @@ var require_Alias = __commonJS({
     var anchors = require_anchors();
     var visit2 = require_visit();
     var identity = require_identity();
-    var Node = require_Node();
+    var Node5 = require_Node();
     var toJS = require_toJS();
-    var Alias = class extends Node.NodeBase {
+    var Alias = class extends Node5.NodeBase {
       constructor(source) {
         super(identity.ALIAS);
         this.source = source;
@@ -737,10 +737,10 @@ var require_Scalar = __commonJS({
   "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/nodes/Scalar.js"(exports) {
     "use strict";
     var identity = require_identity();
-    var Node = require_Node();
+    var Node5 = require_Node();
     var toJS = require_toJS();
     var isScalarValue = (value) => !value || typeof value !== "function" && typeof value !== "object";
-    var Scalar = class extends Node.NodeBase {
+    var Scalar = class extends Node5.NodeBase {
       constructor(value) {
         super(identity.SCALAR);
         this.value = value;
@@ -772,8 +772,8 @@ var require_createNode = __commonJS({
     var defaultTagPrefix = "tag:yaml.org,2002:";
     function findTagObject(value, tagName, tags) {
       if (tagName) {
-        const match = tags.filter((t) => t.tag === tagName);
-        const tagObj = match.find((t) => !t.format) ?? match[0];
+        const match2 = tags.filter((t) => t.tag === tagName);
+        const tagObj = match2.find((t) => !t.format) ?? match2[0];
         if (!tagObj)
           throw new Error(`Tag ${tagName} not found`);
         return tagObj;
@@ -843,7 +843,7 @@ var require_Collection = __commonJS({
     "use strict";
     var createNode = require_createNode();
     var identity = require_identity();
-    var Node = require_Node();
+    var Node5 = require_Node();
     function collectionFromPath(schema3, path, value) {
       let v = value;
       for (let i = path.length - 1; i >= 0; --i) {
@@ -867,7 +867,7 @@ var require_Collection = __commonJS({
       });
     }
     var isEmptyPath = (path) => path == null || typeof path === "object" && !!path[Symbol.iterator]().next().done;
-    var Collection = class extends Node.NodeBase {
+    var Collection = class extends Node5.NodeBase {
       constructor(type, schema3) {
         super(type);
         Object.defineProperty(this, "schema", {
@@ -984,13 +984,13 @@ var require_Collection = __commonJS({
 var require_stringifyComment = __commonJS({
   "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/stringify/stringifyComment.js"(exports) {
     "use strict";
-    var stringifyComment = (str) => str.replace(/^(?!$)(?: $)?/gm, "#");
+    var stringifyComment = (str2) => str2.replace(/^(?!$)(?: $)?/gm, "#");
     function indentComment(comment, indent) {
       if (/^\n+$/.test(comment))
         return comment.substring(1);
       return indent ? comment.replace(/^(?! *$)/gm, indent) : comment;
     }
-    var lineComment = (str, indent, comment) => str.endsWith("\n") ? indentComment(comment, indent) : comment.includes("\n") ? "\n" + indentComment(comment, indent) : (str.endsWith(" ") ? "" : " ") + comment;
+    var lineComment = (str2, indent, comment) => str2.endsWith("\n") ? indentComment(comment, indent) : comment.includes("\n") ? "\n" + indentComment(comment, indent) : (str2.endsWith(" ") ? "" : " ") + comment;
     exports.indentComment = indentComment;
     exports.lineComment = lineComment;
     exports.stringifyComment = stringifyComment;
@@ -1144,16 +1144,16 @@ var require_stringifyString = __commonJS({
       lineWidth: ctx.options.lineWidth,
       minContentWidth: ctx.options.minContentWidth
     });
-    var containsDocumentMarker = (str) => /^(%|---|\.\.\.)/m.test(str);
-    function lineLengthOverLimit(str, lineWidth, indentLength) {
+    var containsDocumentMarker = (str2) => /^(%|---|\.\.\.)/m.test(str2);
+    function lineLengthOverLimit(str2, lineWidth, indentLength) {
       if (!lineWidth || lineWidth < 0)
         return false;
       const limit = lineWidth - indentLength;
-      const strLen = str.length;
+      const strLen = str2.length;
       if (strLen <= limit)
         return false;
       for (let i = 0, start = 0; i < strLen; ++i) {
-        if (str[i] === "\n") {
+        if (str2[i] === "\n") {
           if (i - start > limit)
             return true;
           start = i + 1;
@@ -1164,74 +1164,74 @@ var require_stringifyString = __commonJS({
       return true;
     }
     function doubleQuotedString(value, ctx) {
-      const json2 = JSON.stringify(value);
+      const json3 = JSON.stringify(value);
       if (ctx.options.doubleQuotedAsJSON)
-        return json2;
+        return json3;
       const { implicitKey } = ctx;
       const minMultiLineLength = ctx.options.doubleQuotedMinMultiLineLength;
       const indent = ctx.indent || (containsDocumentMarker(value) ? "  " : "");
-      let str = "";
+      let str2 = "";
       let start = 0;
-      for (let i = 0, ch = json2[i]; ch; ch = json2[++i]) {
-        if (ch === " " && json2[i + 1] === "\\" && json2[i + 2] === "n") {
-          str += json2.slice(start, i) + "\\ ";
+      for (let i = 0, ch = json3[i]; ch; ch = json3[++i]) {
+        if (ch === " " && json3[i + 1] === "\\" && json3[i + 2] === "n") {
+          str2 += json3.slice(start, i) + "\\ ";
           i += 1;
           start = i;
           ch = "\\";
         }
         if (ch === "\\")
-          switch (json2[i + 1]) {
+          switch (json3[i + 1]) {
             case "u":
               {
-                str += json2.slice(start, i);
-                const code = json2.substr(i + 2, 4);
+                str2 += json3.slice(start, i);
+                const code = json3.substr(i + 2, 4);
                 switch (code) {
                   case "0000":
-                    str += "\\0";
+                    str2 += "\\0";
                     break;
                   case "0007":
-                    str += "\\a";
+                    str2 += "\\a";
                     break;
                   case "000b":
-                    str += "\\v";
+                    str2 += "\\v";
                     break;
                   case "001b":
-                    str += "\\e";
+                    str2 += "\\e";
                     break;
                   case "0085":
-                    str += "\\N";
+                    str2 += "\\N";
                     break;
                   case "00a0":
-                    str += "\\_";
+                    str2 += "\\_";
                     break;
                   case "2028":
-                    str += "\\L";
+                    str2 += "\\L";
                     break;
                   case "2029":
-                    str += "\\P";
+                    str2 += "\\P";
                     break;
                   default:
                     if (code.substr(0, 2) === "00")
-                      str += "\\x" + code.substr(2);
+                      str2 += "\\x" + code.substr(2);
                     else
-                      str += json2.substr(i, 6);
+                      str2 += json3.substr(i, 6);
                 }
                 i += 5;
                 start = i + 1;
               }
               break;
             case "n":
-              if (implicitKey || json2[i + 2] === '"' || json2.length < minMultiLineLength) {
+              if (implicitKey || json3[i + 2] === '"' || json3.length < minMultiLineLength) {
                 i += 1;
               } else {
-                str += json2.slice(start, i) + "\n\n";
-                while (json2[i + 2] === "\\" && json2[i + 3] === "n" && json2[i + 4] !== '"') {
-                  str += "\n";
+                str2 += json3.slice(start, i) + "\n\n";
+                while (json3[i + 2] === "\\" && json3[i + 3] === "n" && json3[i + 4] !== '"') {
+                  str2 += "\n";
                   i += 2;
                 }
-                str += indent;
-                if (json2[i + 2] === " ")
-                  str += "\\";
+                str2 += indent;
+                if (json3[i + 2] === " ")
+                  str2 += "\\";
                 i += 1;
                 start = i + 1;
               }
@@ -1240,8 +1240,8 @@ var require_stringifyString = __commonJS({
               i += 1;
           }
       }
-      str = start ? str + json2.slice(start) : json2;
-      return implicitKey ? str : foldFlowLines.foldFlowLines(str, indent, foldFlowLines.FOLD_QUOTED, getFoldOptions(ctx, false));
+      str2 = start ? str2 + json3.slice(start) : json3;
+      return implicitKey ? str2 : foldFlowLines.foldFlowLines(str2, indent, foldFlowLines.FOLD_QUOTED, getFoldOptions(ctx, false));
     }
     function singleQuotedString(value, ctx) {
       if (ctx.options.singleQuote === false || ctx.implicitKey && value.includes("\n") || /[ \t]\n|\n[ \t]/.test(value))
@@ -1369,15 +1369,15 @@ ${indent}${start}${value}${end}`;
           return quotedString(value, ctx);
         }
       }
-      const str = value.replace(/\n+/g, `$&
+      const str2 = value.replace(/\n+/g, `$&
 ${indent}`);
       if (actualString) {
-        const test = (tag) => tag.default && tag.tag !== "tag:yaml.org,2002:str" && tag.test?.test(str);
+        const test = (tag) => tag.default && tag.tag !== "tag:yaml.org,2002:str" && tag.test?.test(str2);
         const { compat, tags } = ctx.doc.schema;
         if (tags.some(test) || compat?.some(test))
           return quotedString(value, ctx);
       }
-      return implicitKey ? str : foldFlowLines.foldFlowLines(str, indent, foldFlowLines.FOLD_FLOW, getFoldOptions(ctx, false));
+      return implicitKey ? str2 : foldFlowLines.foldFlowLines(str2, indent, foldFlowLines.FOLD_FLOW, getFoldOptions(ctx, false));
     }
     function stringifyString(item, ctx, onComment, onChompKeep) {
       const { implicitKey, inFlow } = ctx;
@@ -1468,21 +1468,21 @@ var require_stringify = __commonJS({
     }
     function getTagObject(tags, item) {
       if (item.tag) {
-        const match = tags.filter((t) => t.tag === item.tag);
-        if (match.length > 0)
-          return match.find((t) => t.format === item.format) ?? match[0];
+        const match2 = tags.filter((t) => t.tag === item.tag);
+        if (match2.length > 0)
+          return match2.find((t) => t.format === item.format) ?? match2[0];
       }
       let tagObj = void 0;
       let obj;
       if (identity.isScalar(item)) {
         obj = item.value;
-        let match = tags.filter((t) => t.identify?.(obj));
-        if (match.length > 1) {
-          const testMatch = match.filter((t) => t.test);
+        let match2 = tags.filter((t) => t.identify?.(obj));
+        if (match2.length > 1) {
+          const testMatch = match2.filter((t) => t.test);
           if (testMatch.length > 0)
-            match = testMatch;
+            match2 = testMatch;
         }
-        tagObj = match.find((t) => t.format === item.format) ?? match.find((t) => !t.format);
+        tagObj = match2.find((t) => t.format === item.format) ?? match2.find((t) => !t.format);
       } else {
         obj = item;
         tagObj = tags.find((t) => t.nodeClass && obj instanceof t.nodeClass);
@@ -1529,11 +1529,11 @@ var require_stringify = __commonJS({
       const props = stringifyProps(node, tagObj, ctx);
       if (props.length > 0)
         ctx.indentAtStart = (ctx.indentAtStart ?? 0) + props.length + 1;
-      const str = typeof tagObj.stringify === "function" ? tagObj.stringify(node, ctx, onComment, onChompKeep) : identity.isScalar(node) ? stringifyString.stringifyString(node, ctx, onComment, onChompKeep) : node.toString(ctx, onComment, onChompKeep);
+      const str2 = typeof tagObj.stringify === "function" ? tagObj.stringify(node, ctx, onComment, onChompKeep) : identity.isScalar(node) ? stringifyString.stringifyString(node, ctx, onComment, onChompKeep) : node.toString(ctx, onComment, onChompKeep);
       if (!props)
-        return str;
-      return identity.isScalar(node) || str[0] === "{" || str[0] === "[" ? `${props} ${str}` : `${props}
-${ctx.indent}${str}`;
+        return str2;
+      return identity.isScalar(node) || str2[0] === "{" || str2[0] === "[" ? `${props} ${str2}` : `${props}
+${ctx.indent}${str2}`;
     }
     exports.createStringifyContext = createStringifyContext;
     exports.stringify = stringify;
@@ -1568,8 +1568,8 @@ var require_stringifyPair = __commonJS({
       });
       let keyCommentDone = false;
       let chompKeep = false;
-      let str = stringify.stringify(key, ctx, () => keyCommentDone = true, () => chompKeep = true);
-      if (!explicitKey && !ctx.inFlow && str.length > 1024) {
+      let str2 = stringify.stringify(key, ctx, () => keyCommentDone = true, () => chompKeep = true);
+      if (!explicitKey && !ctx.inFlow && str2.length > 1024) {
         if (simpleKeys)
           throw new Error("With simple keys, single line scalar must not span more than 1024 characters");
         explicitKey = true;
@@ -1578,27 +1578,27 @@ var require_stringifyPair = __commonJS({
         if (allNullValues || value == null) {
           if (keyCommentDone && onComment)
             onComment();
-          return str === "" ? "?" : explicitKey ? `? ${str}` : str;
+          return str2 === "" ? "?" : explicitKey ? `? ${str2}` : str2;
         }
       } else if (allNullValues && !simpleKeys || value == null && explicitKey) {
-        str = `? ${str}`;
+        str2 = `? ${str2}`;
         if (keyComment && !keyCommentDone) {
-          str += stringifyComment.lineComment(str, ctx.indent, commentString(keyComment));
+          str2 += stringifyComment.lineComment(str2, ctx.indent, commentString(keyComment));
         } else if (chompKeep && onChompKeep)
           onChompKeep();
-        return str;
+        return str2;
       }
       if (keyCommentDone)
         keyComment = null;
       if (explicitKey) {
         if (keyComment)
-          str += stringifyComment.lineComment(str, ctx.indent, commentString(keyComment));
-        str = `? ${str}
+          str2 += stringifyComment.lineComment(str2, ctx.indent, commentString(keyComment));
+        str2 = `? ${str2}
 ${indent}:`;
       } else {
-        str = `${str}:`;
+        str2 = `${str2}:`;
         if (keyComment)
-          str += stringifyComment.lineComment(str, ctx.indent, commentString(keyComment));
+          str2 += stringifyComment.lineComment(str2, ctx.indent, commentString(keyComment));
       }
       let vsb, vcb, valueComment;
       if (identity.isNode(value)) {
@@ -1614,7 +1614,7 @@ ${indent}:`;
       }
       ctx.implicitKey = false;
       if (!explicitKey && !keyComment && identity.isScalar(value))
-        ctx.indentAtStart = str.length + 1;
+        ctx.indentAtStart = str2.length + 1;
       chompKeep = false;
       if (!indentSeq && indentStep.length >= 2 && !ctx.inFlow && !explicitKey && identity.isSeq(value) && !value.flow && !value.tag && !value.anchor) {
         ctx.indent = ctx.indent.substring(2);
@@ -1658,16 +1658,16 @@ ${ctx.indent}`;
       } else if (valueStr === "" || valueStr[0] === "\n") {
         ws = "";
       }
-      str += ws + valueStr;
+      str2 += ws + valueStr;
       if (ctx.inFlow) {
         if (valueCommentDone && onComment)
           onComment();
       } else if (valueComment && !valueCommentDone) {
-        str += stringifyComment.lineComment(str, ctx.indent, commentString(valueComment));
+        str2 += stringifyComment.lineComment(str2, ctx.indent, commentString(valueComment));
       } else if (chompKeep && onChompKeep) {
         onChompKeep();
       }
-      return str;
+      return str2;
     }
     exports.stringifyPair = stringifyPair;
   }
@@ -1894,31 +1894,31 @@ var require_stringifyCollection = __commonJS({
           }
         }
         chompKeep = false;
-        let str2 = stringify.stringify(item, itemCtx, () => comment2 = null, () => chompKeep = true);
+        let str3 = stringify.stringify(item, itemCtx, () => comment2 = null, () => chompKeep = true);
         if (comment2)
-          str2 += stringifyComment.lineComment(str2, itemIndent, commentString(comment2));
+          str3 += stringifyComment.lineComment(str3, itemIndent, commentString(comment2));
         if (chompKeep && comment2)
           chompKeep = false;
-        lines.push(blockItemPrefix + str2);
+        lines.push(blockItemPrefix + str3);
       }
-      let str;
+      let str2;
       if (lines.length === 0) {
-        str = flowChars.start + flowChars.end;
+        str2 = flowChars.start + flowChars.end;
       } else {
-        str = lines[0];
+        str2 = lines[0];
         for (let i = 1; i < lines.length; ++i) {
           const line = lines[i];
-          str += line ? `
+          str2 += line ? `
 ${indent}${line}` : "\n";
         }
       }
       if (comment) {
-        str += "\n" + stringifyComment.indentComment(commentString(comment), indent);
+        str2 += "\n" + stringifyComment.indentComment(commentString(comment), indent);
         if (onComment)
           onComment();
       } else if (chompKeep && onChompKeep)
         onChompKeep();
-      return str;
+      return str2;
     }
     function stringifyFlowCollection({ items }, ctx, { flowChars, itemIndent }) {
       const { indent, indentStep, flowCollectionPadding: fcPadding, options: { commentString } } = ctx;
@@ -1961,21 +1961,21 @@ ${indent}${line}` : "\n";
         }
         if (comment)
           reqNewline = true;
-        let str = stringify.stringify(item, itemCtx, () => comment = null);
-        reqNewline || (reqNewline = lines.length > linesAtValue || str.includes("\n"));
+        let str2 = stringify.stringify(item, itemCtx, () => comment = null);
+        reqNewline || (reqNewline = lines.length > linesAtValue || str2.includes("\n"));
         if (i < items.length - 1) {
-          str += ",";
+          str2 += ",";
         } else if (ctx.options.trailingComma) {
           if (ctx.options.lineWidth > 0) {
-            reqNewline || (reqNewline = lines.reduce((sum, line) => sum + line.length + 2, 2) + (str.length + 2) > ctx.options.lineWidth);
+            reqNewline || (reqNewline = lines.reduce((sum, line) => sum + line.length + 2, 2) + (str2.length + 2) > ctx.options.lineWidth);
           }
           if (reqNewline) {
-            str += ",";
+            str2 += ",";
           }
         }
         if (comment)
-          str += stringifyComment.lineComment(str, itemIndent, commentString(comment));
-        lines.push(str);
+          str2 += stringifyComment.lineComment(str2, itemIndent, commentString(comment));
+        lines.push(str2);
         linesAtValue = lines.length;
       }
       const { start, end } = flowChars;
@@ -1987,11 +1987,11 @@ ${indent}${line}` : "\n";
           reqNewline = ctx.options.lineWidth > 0 && len > ctx.options.lineWidth;
         }
         if (reqNewline) {
-          let str = start;
+          let str2 = start;
           for (const line of lines)
-            str += line ? `
+            str2 += line ? `
 ${indentStep}${indent}${line}` : "\n";
-          return `${str}
+          return `${str2}
 ${indent}${end}`;
         } else {
           return `${start}${fcPadding}${lines.join(" ")}${fcPadding}${end}`;
@@ -2323,7 +2323,7 @@ var require_string = __commonJS({
       identify: (value) => typeof value === "string",
       default: true,
       tag: "tag:yaml.org,2002:str",
-      resolve: (str) => str,
+      resolve: (str2) => str2,
       stringify(item, ctx, onComment, onChompKeep) {
         ctx = Object.assign({ actualString: true }, ctx);
         return stringifyString.stringifyString(item, ctx, onComment, onChompKeep);
@@ -2361,7 +2361,7 @@ var require_bool = __commonJS({
       default: true,
       tag: "tag:yaml.org,2002:bool",
       test: /^(?:[Tt]rue|TRUE|[Ff]alse|FALSE)$/,
-      resolve: (str) => new Scalar.Scalar(str[0] === "t" || str[0] === "T"),
+      resolve: (str2) => new Scalar.Scalar(str2[0] === "t" || str2[0] === "T"),
       stringify({ source, value }, ctx) {
         if (source && boolTag.test.test(source)) {
           const sv = source[0] === "t" || source[0] === "T";
@@ -2413,7 +2413,7 @@ var require_float = __commonJS({
       default: true,
       tag: "tag:yaml.org,2002:float",
       test: /^(?:[-+]?\.(?:inf|Inf|INF)|\.nan|\.NaN|\.NAN)$/,
-      resolve: (str) => str.slice(-3).toLowerCase() === "nan" ? NaN : str[0] === "-" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
+      resolve: (str2) => str2.slice(-3).toLowerCase() === "nan" ? NaN : str2[0] === "-" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
       stringify: stringifyNumber.stringifyNumber
     };
     var floatExp = {
@@ -2422,7 +2422,7 @@ var require_float = __commonJS({
       tag: "tag:yaml.org,2002:float",
       format: "EXP",
       test: /^[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)[eE][-+]?[0-9]+$/,
-      resolve: (str) => parseFloat(str),
+      resolve: (str2) => parseFloat(str2),
       stringify(node) {
         const num = Number(node.value);
         return isFinite(num) ? num.toExponential() : stringifyNumber.stringifyNumber(node);
@@ -2433,11 +2433,11 @@ var require_float = __commonJS({
       default: true,
       tag: "tag:yaml.org,2002:float",
       test: /^[-+]?(?:\.[0-9]+|[0-9]+\.[0-9]*)$/,
-      resolve(str) {
-        const node = new Scalar.Scalar(parseFloat(str));
-        const dot = str.indexOf(".");
-        if (dot !== -1 && str[str.length - 1] === "0")
-          node.minFractionDigits = str.length - dot - 1;
+      resolve(str2) {
+        const node = new Scalar.Scalar(parseFloat(str2));
+        const dot = str2.indexOf(".");
+        if (dot !== -1 && str2[str2.length - 1] === "0")
+          node.minFractionDigits = str2.length - dot - 1;
         return node;
       },
       stringify: stringifyNumber.stringifyNumber
@@ -2454,7 +2454,7 @@ var require_int = __commonJS({
     "use strict";
     var stringifyNumber = require_stringifyNumber();
     var intIdentify = (value) => typeof value === "bigint" || Number.isInteger(value);
-    var intResolve = (str, offset, radix, { intAsBigInt }) => intAsBigInt ? BigInt(str) : parseInt(str.substring(offset), radix);
+    var intResolve = (str2, offset, radix, { intAsBigInt }) => intAsBigInt ? BigInt(str2) : parseInt(str2.substring(offset), radix);
     function intStringify(node, radix, prefix) {
       const { value } = node;
       if (intIdentify(value) && value >= 0)
@@ -2467,7 +2467,7 @@ var require_int = __commonJS({
       tag: "tag:yaml.org,2002:int",
       format: "OCT",
       test: /^0o[0-7]+$/,
-      resolve: (str, _onError, opt) => intResolve(str, 2, 8, opt),
+      resolve: (str2, _onError, opt) => intResolve(str2, 2, 8, opt),
       stringify: (node) => intStringify(node, 8, "0o")
     };
     var int = {
@@ -2475,7 +2475,7 @@ var require_int = __commonJS({
       default: true,
       tag: "tag:yaml.org,2002:int",
       test: /^[-+]?[0-9]+$/,
-      resolve: (str, _onError, opt) => intResolve(str, 0, 10, opt),
+      resolve: (str2, _onError, opt) => intResolve(str2, 0, 10, opt),
       stringify: stringifyNumber.stringifyNumber
     };
     var intHex = {
@@ -2484,7 +2484,7 @@ var require_int = __commonJS({
       tag: "tag:yaml.org,2002:int",
       format: "HEX",
       test: /^0x[0-9a-fA-F]+$/,
-      resolve: (str, _onError, opt) => intResolve(str, 2, 16, opt),
+      resolve: (str2, _onError, opt) => intResolve(str2, 2, 16, opt),
       stringify: (node) => intStringify(node, 16, "0x")
     };
     exports.int = int;
@@ -2537,7 +2537,7 @@ var require_schema2 = __commonJS({
         identify: (value) => typeof value === "string",
         default: true,
         tag: "tag:yaml.org,2002:str",
-        resolve: (str) => str,
+        resolve: (str2) => str2,
         stringify: stringifyJSON
       },
       {
@@ -2554,7 +2554,7 @@ var require_schema2 = __commonJS({
         default: true,
         tag: "tag:yaml.org,2002:bool",
         test: /^true$|^false$/,
-        resolve: (str) => str === "true",
+        resolve: (str2) => str2 === "true",
         stringify: stringifyJSON
       },
       {
@@ -2562,7 +2562,7 @@ var require_schema2 = __commonJS({
         default: true,
         tag: "tag:yaml.org,2002:int",
         test: /^-?(?:0|[1-9][0-9]*)$/,
-        resolve: (str, _onError, { intAsBigInt }) => intAsBigInt ? BigInt(str) : parseInt(str, 10),
+        resolve: (str2, _onError, { intAsBigInt }) => intAsBigInt ? BigInt(str2) : parseInt(str2, 10),
         stringify: ({ value }) => intIdentify(value) ? value.toString() : JSON.stringify(value)
       },
       {
@@ -2570,7 +2570,7 @@ var require_schema2 = __commonJS({
         default: true,
         tag: "tag:yaml.org,2002:float",
         test: /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]*)?(?:[eE][-+]?[0-9]+)?$/,
-        resolve: (str) => parseFloat(str),
+        resolve: (str2) => parseFloat(str2),
         stringify: stringifyJSON
       }
     ];
@@ -2578,9 +2578,9 @@ var require_schema2 = __commonJS({
       default: true,
       tag: "",
       test: /^/,
-      resolve(str, onError) {
-        onError(`Unresolved plain scalar ${JSON.stringify(str)}`);
-        return str;
+      resolve(str2, onError) {
+        onError(`Unresolved plain scalar ${JSON.stringify(str2)}`);
+        return str2;
       }
     };
     var schema3 = [map.map, seq.seq].concat(jsonScalars, jsonError);
@@ -2612,10 +2612,10 @@ var require_binary = __commonJS({
         if (typeof node_buffer.Buffer === "function") {
           return node_buffer.Buffer.from(src, "base64");
         } else if (typeof atob === "function") {
-          const str = atob(src.replace(/[\n\r]/g, ""));
-          const buffer = new Uint8Array(str.length);
-          for (let i = 0; i < str.length; ++i)
-            buffer[i] = str.charCodeAt(i);
+          const str2 = atob(src.replace(/[\n\r]/g, ""));
+          const buffer = new Uint8Array(str2.length);
+          for (let i = 0; i < str2.length; ++i)
+            buffer[i] = str2.charCodeAt(i);
           return buffer;
         } else {
           onError("This environment does not support reading binary tags; either Buffer or atob is required");
@@ -2626,28 +2626,28 @@ var require_binary = __commonJS({
         if (!value)
           return "";
         const buf = value;
-        let str;
+        let str2;
         if (typeof node_buffer.Buffer === "function") {
-          str = buf instanceof node_buffer.Buffer ? buf.toString("base64") : node_buffer.Buffer.from(buf.buffer).toString("base64");
+          str2 = buf instanceof node_buffer.Buffer ? buf.toString("base64") : node_buffer.Buffer.from(buf.buffer).toString("base64");
         } else if (typeof btoa === "function") {
           let s = "";
           for (let i = 0; i < buf.length; ++i)
             s += String.fromCharCode(buf[i]);
-          str = btoa(s);
+          str2 = btoa(s);
         } else {
           throw new Error("This environment does not support writing binary tags; either Buffer or btoa is required");
         }
         type ?? (type = Scalar.Scalar.BLOCK_LITERAL);
         if (type !== Scalar.Scalar.QUOTE_DOUBLE) {
           const lineWidth = Math.max(ctx.options.lineWidth - ctx.indent.length, ctx.options.minContentWidth);
-          const n = Math.ceil(str.length / lineWidth);
+          const n = Math.ceil(str2.length / lineWidth);
           const lines = new Array(n);
           for (let i = 0, o = 0; i < n; ++i, o += lineWidth) {
-            lines[i] = str.substr(o, lineWidth);
+            lines[i] = str2.substr(o, lineWidth);
           }
-          str = lines.join(type === Scalar.Scalar.BLOCK_LITERAL ? "\n" : " ");
+          str2 = lines.join(type === Scalar.Scalar.BLOCK_LITERAL ? "\n" : " ");
         }
-        return stringifyString.stringifyString({ comment, type, value: str }, ctx, onComment, onChompKeep);
+        return stringifyString.stringifyString({ comment, type, value: str2 }, ctx, onComment, onChompKeep);
       }
     };
     exports.binary = binary;
@@ -2853,7 +2853,7 @@ var require_float2 = __commonJS({
       default: true,
       tag: "tag:yaml.org,2002:float",
       test: /^(?:[-+]?\.(?:inf|Inf|INF)|\.nan|\.NaN|\.NAN)$/,
-      resolve: (str) => str.slice(-3).toLowerCase() === "nan" ? NaN : str[0] === "-" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
+      resolve: (str2) => str2.slice(-3).toLowerCase() === "nan" ? NaN : str2[0] === "-" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
       stringify: stringifyNumber.stringifyNumber
     };
     var floatExp = {
@@ -2862,7 +2862,7 @@ var require_float2 = __commonJS({
       tag: "tag:yaml.org,2002:float",
       format: "EXP",
       test: /^[-+]?(?:[0-9][0-9_]*)?(?:\.[0-9_]*)?[eE][-+]?[0-9]+$/,
-      resolve: (str) => parseFloat(str.replace(/_/g, "")),
+      resolve: (str2) => parseFloat(str2.replace(/_/g, "")),
       stringify(node) {
         const num = Number(node.value);
         return isFinite(num) ? num.toExponential() : stringifyNumber.stringifyNumber(node);
@@ -2873,11 +2873,11 @@ var require_float2 = __commonJS({
       default: true,
       tag: "tag:yaml.org,2002:float",
       test: /^[-+]?(?:[0-9][0-9_]*)?\.[0-9_]*$/,
-      resolve(str) {
-        const node = new Scalar.Scalar(parseFloat(str.replace(/_/g, "")));
-        const dot = str.indexOf(".");
+      resolve(str2) {
+        const node = new Scalar.Scalar(parseFloat(str2.replace(/_/g, "")));
+        const dot = str2.indexOf(".");
         if (dot !== -1) {
-          const f = str.substring(dot + 1).replace(/_/g, "");
+          const f = str2.substring(dot + 1).replace(/_/g, "");
           if (f[f.length - 1] === "0")
             node.minFractionDigits = f.length;
         }
@@ -2897,34 +2897,34 @@ var require_int2 = __commonJS({
     "use strict";
     var stringifyNumber = require_stringifyNumber();
     var intIdentify = (value) => typeof value === "bigint" || Number.isInteger(value);
-    function intResolve(str, offset, radix, { intAsBigInt }) {
-      const sign = str[0];
+    function intResolve(str2, offset, radix, { intAsBigInt }) {
+      const sign = str2[0];
       if (sign === "-" || sign === "+")
         offset += 1;
-      str = str.substring(offset).replace(/_/g, "");
+      str2 = str2.substring(offset).replace(/_/g, "");
       if (intAsBigInt) {
         switch (radix) {
           case 2:
-            str = `0b${str}`;
+            str2 = `0b${str2}`;
             break;
           case 8:
-            str = `0o${str}`;
+            str2 = `0o${str2}`;
             break;
           case 16:
-            str = `0x${str}`;
+            str2 = `0x${str2}`;
             break;
         }
-        const n2 = BigInt(str);
+        const n2 = BigInt(str2);
         return sign === "-" ? BigInt(-1) * n2 : n2;
       }
-      const n = parseInt(str, radix);
+      const n = parseInt(str2, radix);
       return sign === "-" ? -1 * n : n;
     }
     function intStringify(node, radix, prefix) {
       const { value } = node;
       if (intIdentify(value)) {
-        const str = value.toString(radix);
-        return value < 0 ? "-" + prefix + str.substr(1) : prefix + str;
+        const str2 = value.toString(radix);
+        return value < 0 ? "-" + prefix + str2.substr(1) : prefix + str2;
       }
       return stringifyNumber.stringifyNumber(node);
     }
@@ -2934,7 +2934,7 @@ var require_int2 = __commonJS({
       tag: "tag:yaml.org,2002:int",
       format: "BIN",
       test: /^[-+]?0b[0-1_]+$/,
-      resolve: (str, _onError, opt) => intResolve(str, 2, 2, opt),
+      resolve: (str2, _onError, opt) => intResolve(str2, 2, 2, opt),
       stringify: (node) => intStringify(node, 2, "0b")
     };
     var intOct = {
@@ -2943,7 +2943,7 @@ var require_int2 = __commonJS({
       tag: "tag:yaml.org,2002:int",
       format: "OCT",
       test: /^[-+]?0[0-7_]+$/,
-      resolve: (str, _onError, opt) => intResolve(str, 1, 8, opt),
+      resolve: (str2, _onError, opt) => intResolve(str2, 1, 8, opt),
       stringify: (node) => intStringify(node, 8, "0")
     };
     var int = {
@@ -2951,7 +2951,7 @@ var require_int2 = __commonJS({
       default: true,
       tag: "tag:yaml.org,2002:int",
       test: /^[-+]?[0-9][0-9_]*$/,
-      resolve: (str, _onError, opt) => intResolve(str, 0, 10, opt),
+      resolve: (str2, _onError, opt) => intResolve(str2, 0, 10, opt),
       stringify: stringifyNumber.stringifyNumber
     };
     var intHex = {
@@ -2960,7 +2960,7 @@ var require_int2 = __commonJS({
       tag: "tag:yaml.org,2002:int",
       format: "HEX",
       test: /^[-+]?0x[0-9a-fA-F_]+$/,
-      resolve: (str, _onError, opt) => intResolve(str, 2, 16, opt),
+      resolve: (str2, _onError, opt) => intResolve(str2, 2, 16, opt),
       stringify: (node) => intStringify(node, 16, "0x")
     };
     exports.int = int;
@@ -3064,9 +3064,9 @@ var require_timestamp = __commonJS({
   "node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/dist/schema/yaml-1.1/timestamp.js"(exports) {
     "use strict";
     var stringifyNumber = require_stringifyNumber();
-    function parseSexagesimal(str, asBigInt) {
-      const sign = str[0];
-      const parts = sign === "-" || sign === "+" ? str.substring(1) : str;
+    function parseSexagesimal(str2, asBigInt) {
+      const sign = str2[0];
+      const parts = sign === "-" || sign === "+" ? str2.substring(1) : str2;
       const num = (n) => asBigInt ? BigInt(n) : Number(n);
       const res = parts.replace(/_/g, "").split(":").reduce((res2, p) => res2 * num(60) + num(p), num(0));
       return sign === "-" ? num(-1) * res : res;
@@ -3103,7 +3103,7 @@ var require_timestamp = __commonJS({
       tag: "tag:yaml.org,2002:int",
       format: "TIME",
       test: /^[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+$/,
-      resolve: (str, _onError, { intAsBigInt }) => parseSexagesimal(str, intAsBigInt),
+      resolve: (str2, _onError, { intAsBigInt }) => parseSexagesimal(str2, intAsBigInt),
       stringify: stringifySexagesimal
     };
     var floatTime = {
@@ -3112,7 +3112,7 @@ var require_timestamp = __commonJS({
       tag: "tag:yaml.org,2002:float",
       format: "TIME",
       test: /^[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*$/,
-      resolve: (str) => parseSexagesimal(str, false),
+      resolve: (str2) => parseSexagesimal(str2, false),
       stringify: stringifySexagesimal
     };
     var timestamp = {
@@ -3123,14 +3123,14 @@ var require_timestamp = __commonJS({
       // may be omitted altogether, resulting in a date format. In such a case, the time part is
       // assumed to be 00:00:00Z (start of day, UTC).
       test: RegExp("^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})(?:(?:t|T|[ \\t]+)([0-9]{1,2}):([0-9]{1,2}):([0-9]{1,2}(\\.[0-9]+)?)(?:[ \\t]*(Z|[-+][012]?[0-9](?::[0-9]{2})?))?)?$"),
-      resolve(str) {
-        const match = str.match(timestamp.test);
-        if (!match)
+      resolve(str2) {
+        const match2 = str2.match(timestamp.test);
+        if (!match2)
           throw new Error("!!timestamp expects a date, starting with yyyy-mm-dd");
-        const [, year, month, day, hour, minute, second] = match.map(Number);
-        const millisec = match[7] ? Number((match[7] + "00").substr(1, 3)) : 0;
+        const [, year, month, day, hour, minute, second] = match2.map(Number);
+        const millisec = match2[7] ? Number((match2[7] + "00").substr(1, 3)) : 0;
         let date = Date.UTC(year, month - 1, day, hour || 0, minute || 0, second || 0, millisec);
-        const tz = match[8];
+        const tz = match2[8];
         if (tz && tz !== "Z") {
           let d = parseSexagesimal(tz, false);
           if (Math.abs(d) < 30)
@@ -3662,11 +3662,11 @@ var require_Document = __commonJS({
           throw new Error(`With a null YAML version, the { schema: Schema } option is required`);
       }
       // json & jsonArg are only used from toJSON()
-      toJS({ json: json2, jsonArg, mapAsMap, maxAliasCount, onAnchor, reviver } = {}) {
+      toJS({ json: json3, jsonArg, mapAsMap, maxAliasCount, onAnchor, reviver } = {}) {
         const ctx = {
           anchors: /* @__PURE__ */ new Map(),
           doc: this,
-          keep: !json2,
+          keep: !json3,
           mapAsMap: mapAsMap === true,
           mapKeyWarned: false,
           maxAliasCount: typeof maxAliasCount === "number" ? maxAliasCount : 100
@@ -4703,8 +4703,8 @@ var require_resolve_flow_scalar = __commonJS({
     }
     function unfoldLines(source) {
       const line = /(.*?)\r?\n/sy;
-      let match = line.exec(source);
-      if (!match)
+      let match2 = line.exec(source);
+      if (!match2)
         return source;
       let trimEnd, trimBoth;
       try {
@@ -4714,11 +4714,11 @@ var require_resolve_flow_scalar = __commonJS({
         trimEnd = /[ \t]+$/;
         trimBoth = /^[ \t]+|[ \t]+$/g;
       }
-      let res = match[1].replace(trimEnd, "");
+      let res = match2[1].replace(trimEnd, "");
       let sep = " ";
       let pos = line.lastIndex;
-      while (match = line.exec(source)) {
-        const lm = match[1].replace(trimBoth, "");
+      while (match2 = line.exec(source)) {
+        const lm = match2[1].replace(trimBoth, "");
         if (lm === "") {
           if (sep === "\n")
             res += sep;
@@ -4732,8 +4732,8 @@ var require_resolve_flow_scalar = __commonJS({
       }
       const last = /[ \t]*(.*)/sy;
       last.lastIndex = pos;
-      match = last.exec(source);
-      return res + sep + (match?.[1] ?? "");
+      match2 = last.exec(source);
+      return res + sep + (match2?.[1] ?? "");
     }
     function doubleQuotedValue(source, onError) {
       let res = "";
@@ -4763,9 +4763,9 @@ var require_resolve_flow_scalar = __commonJS({
             res += parseCharCode(source, i + 1, length, onError);
             i += length;
           } else {
-            const raw = source.substr(i - 1, 2);
-            onError(i - 1, "BAD_DQ_ESCAPE", `Invalid escape sequence ${raw}`);
-            res += raw;
+            const raw2 = source.substr(i - 1, 2);
+            onError(i - 1, "BAD_DQ_ESCAPE", `Invalid escape sequence ${raw2}`);
+            res += raw2;
           }
         } else if (ch === " " || ch === "	") {
           const wsStart = i;
@@ -4837,9 +4837,9 @@ var require_resolve_flow_scalar = __commonJS({
       try {
         return String.fromCodePoint(code);
       } catch {
-        const raw = source.substr(offset - 2, length + 2);
-        onError(offset - 2, "BAD_DQ_ESCAPE", `Invalid escape sequence ${raw}`);
-        return raw;
+        const raw2 = source.substr(offset - 2, length + 2);
+        onError(offset - 2, "BAD_DQ_ESCAPE", `Invalid escape sequence ${raw2}`);
+        return raw2;
       }
     }
     exports.resolveFlowScalar = resolveFlowScalar;
@@ -7435,7 +7435,7 @@ var require_code = __commonJS({
     }
     exports._ = _;
     var plus = new _Code("+");
-    function str(strs, ...args) {
+    function str2(strs, ...args) {
       const expr = [safeStringify(strs[0])];
       let i = 0;
       while (i < args.length) {
@@ -7446,7 +7446,7 @@ var require_code = __commonJS({
       optimize(expr);
       return new _Code(expr);
     }
-    exports.str = str;
+    exports.str = str2;
     function addCodeArg(code, arg) {
       if (arg instanceof _Code)
         code.push(...arg._items);
@@ -7489,7 +7489,7 @@ var require_code = __commonJS({
       return;
     }
     function strConcat(c1, c2) {
-      return c2.emptyStr() ? c1 : c1.emptyStr() ? c2 : str`${c1}${c2}`;
+      return c2.emptyStr() ? c1 : c1.emptyStr() ? c2 : str2`${c1}${c2}`;
     }
     exports.strConcat = strConcat;
     function interpolate(x) {
@@ -7724,7 +7724,7 @@ var require_codegen = __commonJS({
       AND: new code_1._Code("&&"),
       ADD: new code_1._Code("+")
     };
-    var Node = class {
+    var Node5 = class {
       optimizeNodes() {
         return this;
       }
@@ -7732,7 +7732,7 @@ var require_codegen = __commonJS({
         return this;
       }
     };
-    var Def = class extends Node {
+    var Def = class extends Node5 {
       constructor(varKind, name, rhs) {
         super();
         this.varKind = varKind;
@@ -7744,18 +7744,18 @@ var require_codegen = __commonJS({
         const rhs = this.rhs === void 0 ? "" : ` = ${this.rhs}`;
         return `${varKind} ${this.name}${rhs};` + _n;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         if (!names[this.name.str])
           return;
         if (this.rhs)
-          this.rhs = optimizeExpr(this.rhs, names, constants);
+          this.rhs = optimizeExpr(this.rhs, names, constants2);
         return this;
       }
       get names() {
         return this.rhs instanceof code_1._CodeOrName ? this.rhs.names : {};
       }
     };
-    var Assign = class extends Node {
+    var Assign = class extends Node5 {
       constructor(lhs, rhs, sideEffects) {
         super();
         this.lhs = lhs;
@@ -7765,10 +7765,10 @@ var require_codegen = __commonJS({
       render({ _n }) {
         return `${this.lhs} = ${this.rhs};` + _n;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         if (this.lhs instanceof code_1.Name && !names[this.lhs.str] && !this.sideEffects)
           return;
-        this.rhs = optimizeExpr(this.rhs, names, constants);
+        this.rhs = optimizeExpr(this.rhs, names, constants2);
         return this;
       }
       get names() {
@@ -7785,7 +7785,7 @@ var require_codegen = __commonJS({
         return `${this.lhs} ${this.op}= ${this.rhs};` + _n;
       }
     };
-    var Label = class extends Node {
+    var Label = class extends Node5 {
       constructor(label) {
         super();
         this.label = label;
@@ -7795,7 +7795,7 @@ var require_codegen = __commonJS({
         return `${this.label}:` + _n;
       }
     };
-    var Break = class extends Node {
+    var Break = class extends Node5 {
       constructor(label) {
         super();
         this.label = label;
@@ -7806,7 +7806,7 @@ var require_codegen = __commonJS({
         return `break${label};` + _n;
       }
     };
-    var Throw = class extends Node {
+    var Throw = class extends Node5 {
       constructor(error) {
         super();
         this.error = error;
@@ -7818,7 +7818,7 @@ var require_codegen = __commonJS({
         return this.error.names;
       }
     };
-    var AnyCode = class extends Node {
+    var AnyCode = class extends Node5 {
       constructor(code) {
         super();
         this.code = code;
@@ -7829,15 +7829,15 @@ var require_codegen = __commonJS({
       optimizeNodes() {
         return `${this.code}` ? this : void 0;
       }
-      optimizeNames(names, constants) {
-        this.code = optimizeExpr(this.code, names, constants);
+      optimizeNames(names, constants2) {
+        this.code = optimizeExpr(this.code, names, constants2);
         return this;
       }
       get names() {
         return this.code instanceof code_1._CodeOrName ? this.code.names : {};
       }
     };
-    var ParentNode = class extends Node {
+    var ParentNode = class extends Node5 {
       constructor(nodes = []) {
         super();
         this.nodes = nodes;
@@ -7859,12 +7859,12 @@ var require_codegen = __commonJS({
         }
         return nodes.length > 0 ? this : void 0;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         const { nodes } = this;
         let i = nodes.length;
         while (i--) {
           const n = nodes[i];
-          if (n.optimizeNames(names, constants))
+          if (n.optimizeNames(names, constants2))
             continue;
           subtractNames(names, n.names);
           nodes.splice(i, 1);
@@ -7917,12 +7917,12 @@ var require_codegen = __commonJS({
           return void 0;
         return this;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         var _a;
-        this.else = (_a = this.else) === null || _a === void 0 ? void 0 : _a.optimizeNames(names, constants);
-        if (!(super.optimizeNames(names, constants) || this.else))
+        this.else = (_a = this.else) === null || _a === void 0 ? void 0 : _a.optimizeNames(names, constants2);
+        if (!(super.optimizeNames(names, constants2) || this.else))
           return;
-        this.condition = optimizeExpr(this.condition, names, constants);
+        this.condition = optimizeExpr(this.condition, names, constants2);
         return this;
       }
       get names() {
@@ -7945,10 +7945,10 @@ var require_codegen = __commonJS({
       render(opts) {
         return `for(${this.iteration})` + super.render(opts);
       }
-      optimizeNames(names, constants) {
-        if (!super.optimizeNames(names, constants))
+      optimizeNames(names, constants2) {
+        if (!super.optimizeNames(names, constants2))
           return;
-        this.iteration = optimizeExpr(this.iteration, names, constants);
+        this.iteration = optimizeExpr(this.iteration, names, constants2);
         return this;
       }
       get names() {
@@ -7984,10 +7984,10 @@ var require_codegen = __commonJS({
       render(opts) {
         return `for(${this.varKind} ${this.name} ${this.loop} ${this.iterable})` + super.render(opts);
       }
-      optimizeNames(names, constants) {
-        if (!super.optimizeNames(names, constants))
+      optimizeNames(names, constants2) {
+        if (!super.optimizeNames(names, constants2))
           return;
-        this.iterable = optimizeExpr(this.iterable, names, constants);
+        this.iterable = optimizeExpr(this.iterable, names, constants2);
         return this;
       }
       get names() {
@@ -8029,11 +8029,11 @@ var require_codegen = __commonJS({
         (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNodes();
         return this;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         var _a, _b;
-        super.optimizeNames(names, constants);
-        (_a = this.catch) === null || _a === void 0 ? void 0 : _a.optimizeNames(names, constants);
-        (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNames(names, constants);
+        super.optimizeNames(names, constants2);
+        (_a = this.catch) === null || _a === void 0 ? void 0 : _a.optimizeNames(names, constants2);
+        (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNames(names, constants2);
         return this;
       }
       get names() {
@@ -8334,7 +8334,7 @@ var require_codegen = __commonJS({
     function addExprNames(names, from) {
       return from instanceof code_1._CodeOrName ? addNames(names, from.names) : names;
     }
-    function optimizeExpr(expr, names, constants) {
+    function optimizeExpr(expr, names, constants2) {
       if (expr instanceof code_1.Name)
         return replaceName(expr);
       if (!canOptimize(expr))
@@ -8349,14 +8349,14 @@ var require_codegen = __commonJS({
         return items;
       }, []));
       function replaceName(n) {
-        const c = constants[n.str];
+        const c = constants2[n.str];
         if (c === void 0 || names[n.str] !== 1)
           return n;
         delete names[n.str];
         return c;
       }
       function canOptimize(e) {
-        return e instanceof code_1._Code && e._items.some((c) => c instanceof code_1.Name && names[c.str] === 1 && constants[c.str] !== void 0);
+        return e instanceof code_1._Code && e._items.some((c) => c instanceof code_1.Name && names[c.str] === 1 && constants2[c.str] !== void 0);
       }
     }
     function subtractNames(names, from) {
@@ -8416,18 +8416,18 @@ var require_util = __commonJS({
         return;
       if (typeof schema3 === "boolean")
         return;
-      const rules = self.RULES.keywords;
+      const rules2 = self.RULES.keywords;
       for (const key in schema3) {
-        if (!rules[key])
+        if (!rules2[key])
           checkStrictMode(it, `unknown keyword: "${key}"`);
       }
     }
     exports.checkUnknownRules = checkUnknownRules;
-    function schemaHasRules(schema3, rules) {
+    function schemaHasRules(schema3, rules2) {
       if (typeof schema3 == "boolean")
         return !schema3;
       for (const key in schema3)
-        if (rules[key])
+        if (rules2[key])
           return true;
       return false;
     }
@@ -8451,22 +8451,22 @@ var require_util = __commonJS({
       return (0, codegen_1._)`${topSchemaRef}${schemaPath}${(0, codegen_1.getProperty)(keyword)}`;
     }
     exports.schemaRefOrVal = schemaRefOrVal;
-    function unescapeFragment(str) {
-      return unescapeJsonPointer(decodeURIComponent(str));
+    function unescapeFragment(str2) {
+      return unescapeJsonPointer(decodeURIComponent(str2));
     }
     exports.unescapeFragment = unescapeFragment;
-    function escapeFragment(str) {
-      return encodeURIComponent(escapeJsonPointer(str));
+    function escapeFragment(str2) {
+      return encodeURIComponent(escapeJsonPointer(str2));
     }
     exports.escapeFragment = escapeFragment;
-    function escapeJsonPointer(str) {
-      if (typeof str == "number")
-        return `${str}`;
-      return str.replace(/~/g, "~0").replace(/\//g, "~1");
+    function escapeJsonPointer(str2) {
+      if (typeof str2 == "number")
+        return `${str2}`;
+      return str2.replace(/~/g, "~0").replace(/\//g, "~1");
     }
     exports.escapeJsonPointer = escapeJsonPointer;
-    function unescapeJsonPointer(str) {
-      return str.replace(/~1/g, "/").replace(/~0/g, "~");
+    function unescapeJsonPointer(str2) {
+      return str2.replace(/~1/g, "/").replace(/~0/g, "~");
     }
     exports.unescapeJsonPointer = unescapeJsonPointer;
     function eachItem(xs, f) {
@@ -9204,8 +9204,8 @@ var require_keyword = __commonJS({
       var _a;
       const { gen, keyword, schema: schema3, parentSchema, $data, it } = cxt;
       checkAsyncKeyword(it, def);
-      const validate = !$data && def.compile ? def.compile.call(it.self, schema3, parentSchema, it) : def.validate;
-      const validateRef = useKeyword(gen, keyword, validate);
+      const validate2 = !$data && def.compile ? def.compile.call(it.self, schema3, parentSchema, it) : def.validate;
+      const validateRef = useKeyword(gen, keyword, validate2);
       const valid = gen.let("valid");
       cxt.block$data(valid, validateKeyword);
       cxt.ok((_a = def.valid) !== null && _a !== void 0 ? _a : valid);
@@ -9491,8 +9491,8 @@ var require_json_schema_traverse = __commonJS({
         post(schema3, jsonPtr, rootSchema, parentJsonPtr, parentKeyword, parentSchema, keyIndex);
       }
     }
-    function escapeJsonPtr(str) {
-      return str.replace(/~/g, "~0").replace(/\//g, "~1");
+    function escapeJsonPtr(str2) {
+      return str2.replace(/~/g, "~0").replace(/\//g, "~1");
     }
   }
 });
@@ -9900,9 +9900,9 @@ var require_validate = __commonJS({
       }
     }
     function checkKeywordTypes(it, ts) {
-      const rules = it.self.RULES.all;
-      for (const keyword in rules) {
-        const rule = rules[keyword];
+      const rules2 = it.self.RULES.all;
+      for (const keyword in rules2) {
+        const rule = rules2[keyword];
         if (typeof rule == "object" && (0, applicability_1.shouldUseRule)(it.schema, rule)) {
           const { type } = rule.definition;
           if (type.length && !type.some((t) => hasApplicableType(ts, t))) {
@@ -10278,28 +10278,28 @@ var require_compile = __commonJS({
         if (this.opts.code.process)
           sourceCode = this.opts.code.process(sourceCode, sch);
         const makeValidate = new Function(`${names_1.default.self}`, `${names_1.default.scope}`, sourceCode);
-        const validate = makeValidate(this, this.scope.get());
-        this.scope.value(validateName, { ref: validate });
-        validate.errors = null;
-        validate.schema = sch.schema;
-        validate.schemaEnv = sch;
+        const validate2 = makeValidate(this, this.scope.get());
+        this.scope.value(validateName, { ref: validate2 });
+        validate2.errors = null;
+        validate2.schema = sch.schema;
+        validate2.schemaEnv = sch;
         if (sch.$async)
-          validate.$async = true;
+          validate2.$async = true;
         if (this.opts.code.source === true) {
-          validate.source = { validateName, validateCode, scopeValues: gen._values };
+          validate2.source = { validateName, validateCode, scopeValues: gen._values };
         }
         if (this.opts.unevaluated) {
           const { props, items } = schemaCxt;
-          validate.evaluated = {
+          validate2.evaluated = {
             props: props instanceof codegen_1.Name ? void 0 : props,
             items: items instanceof codegen_1.Name ? void 0 : items,
             dynamicProps: props instanceof codegen_1.Name,
             dynamicItems: items instanceof codegen_1.Name
           };
-          if (validate.source)
-            validate.source.evaluated = (0, codegen_1.stringify)(validate.evaluated);
+          if (validate2.source)
+            validate2.source.evaluated = (0, codegen_1.stringify)(validate2.evaluated);
         }
-        sch.validate = validate;
+        sch.validate = validate2;
         return sch;
       } catch (e) {
         delete sch.validate;
@@ -10589,10 +10589,10 @@ var require_utils = __commonJS({
         isIPV6: true
       };
     }
-    function findToken(str, token) {
+    function findToken(str2, token) {
       let ind = 0;
-      for (let i = 0; i < str.length; i++) {
-        if (str[i] === token) ind++;
+      for (let i = 0; i < str2.length; i++) {
+        if (str2[i] === token) ind++;
       }
       return ind;
     }
@@ -11662,7 +11662,7 @@ var require_core = __commonJS({
     var util_1 = require_util();
     var $dataRefSchema = require_data();
     var uri_1 = require_uri();
-    var defaultRegExp = (str, flags) => new RegExp(str, flags);
+    var defaultRegExp = (str2, flags) => new RegExp(str2, flags);
     defaultRegExp.code = "new RegExp";
     var META_IGNORE_OPTIONS = ["removeAdditional", "useDefaults", "coerceTypes"];
     var EXT_SCOPE_NAMES = /* @__PURE__ */ new Set([
@@ -11938,8 +11938,8 @@ var require_core = __commonJS({
             return this;
           }
           case "object": {
-            const cacheKey = schemaKeyRef;
-            this._cache.delete(cacheKey);
+            const cacheKey2 = schemaKeyRef;
+            this._cache.delete(cacheKey2);
             let id = schemaKeyRef[this.opts.schemaId];
             if (id) {
               id = (0, resolve_1.normalizeId)(id);
@@ -12018,15 +12018,15 @@ var require_core = __commonJS({
         return errors.map((e) => `${dataVar}${e.instancePath} ${e.message}`).reduce((text, msg) => text + separator + msg);
       }
       $dataMetaSchema(metaSchema, keywordsJsonPointers) {
-        const rules = this.RULES.all;
+        const rules2 = this.RULES.all;
         metaSchema = JSON.parse(JSON.stringify(metaSchema));
         for (const jsonPointer of keywordsJsonPointers) {
           const segments = jsonPointer.split("/").slice(1);
           let keywords = metaSchema;
           for (const seg of segments)
             keywords = keywords[seg];
-          for (const key in rules) {
-            const rule = rules[key];
+          for (const key in rules2) {
+            const rule = rules2[key];
             if (typeof rule != "object")
               continue;
             const { $data } = rule.definition;
@@ -12457,16 +12457,16 @@ var require_ucs2length = __commonJS({
   "node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/ucs2length.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
-    function ucs2length(str) {
-      const len = str.length;
+    function ucs2length(str2) {
+      const len = str2.length;
       let length = 0;
       let pos = 0;
       let value;
       while (pos < len) {
         length++;
-        value = str.charCodeAt(pos++);
+        value = str2.charCodeAt(pos++);
         if (value >= 55296 && value <= 56319 && pos < len) {
-          value = str.charCodeAt(pos);
+          value = str2.charCodeAt(pos);
           if ((value & 64512) === 56320)
             pos++;
         }
@@ -13799,8 +13799,8 @@ var require_dynamicAnchor = __commonJS({
       const { gen, it } = cxt;
       it.schemaEnv.root.dynamicAnchors[anchor] = true;
       const v = (0, codegen_1._)`${names_1.default.dynamicAnchors}${(0, codegen_1.getProperty)(anchor)}`;
-      const validate = it.errSchemaPath === "#" ? it.validateName : _getValidate(cxt);
-      gen.if((0, codegen_1._)`!${v}`, () => gen.assign(v, validate));
+      const validate2 = it.errSchemaPath === "#" ? it.validateName : _getValidate(cxt);
+      gen.if((0, codegen_1._)`!${v}`, () => gen.assign(v, validate2));
     }
     exports.dynamicAnchor = dynamicAnchor;
     function _getValidate(cxt) {
@@ -13849,11 +13849,11 @@ var require_dynamicRef = __commonJS({
           _callRef(it.validateName, valid)();
         }
       }
-      function _callRef(validate, valid) {
+      function _callRef(validate2, valid) {
         return valid ? () => gen.block(() => {
-          (0, ref_1.callRef)(cxt, validate);
+          (0, ref_1.callRef)(cxt, validate2);
           gen.let(valid, true);
-        }) : () => (0, ref_1.callRef)(cxt, validate);
+        }) : () => (0, ref_1.callRef)(cxt, validate2);
       }
     }
     exports.dynamicRef = dynamicRef;
@@ -14860,9 +14860,35 @@ import { basename, dirname as dirname2, join as join2, resolve } from "node:path
 var PROJECT_RE = /^[a-z][a-z0-9]{0,30}$/;
 var ENVIRONMENT_RE = /^[a-z][a-z0-9]{0,30}$/;
 var FLAG_RE = /^[a-z][a-z0-9_]{0,62}$/;
+var KEY_RE = /^[\x21-\x7E]{1,128}$/;
+var TOKEN_RE = /^swt_[A-Za-z0-9_-]{43}$/;
+var SERVER_TOKEN_RE = /^sws_[A-Za-z0-9_-]{43}$/;
+var LIST_KEY_RE = /^[\x21-\x3F\x41-\x7E]{1,128}$/;
+var MAX_LIST_KEYS = 500;
 var REVISION_RE = /^(?:[0-9a-f]{40}|local)$/;
+var MAX_FLAGS_PER_PROJECT = 200;
+var MAX_DESCRIPTION_LENGTH = 300;
 var SNAPSHOT_SCHEMA_VERSION = 2;
+var SUPPORTED_SNAPSHOT_VERSIONS = [1, 2];
 var LOCAL_REVISION = "local";
+var FLAGS_PATH = "/v1/flags";
+var RULES_PATH = "/v1/rules";
+var HEALTH_PATH = "/healthz";
+var HEADER_KEY = "X-Switch-Key";
+var CACHE_CONTROL_OK = "private, no-cache";
+var CACHE_CONTROL_ERROR = "no-store";
+var VARY = "Authorization, X-Switch-Key";
+var CONTENT_TYPE_JSON = "application/json; charset=utf-8";
+var CORS_MAX_AGE_SECONDS = 7200;
+var CORS_ALLOW_HEADERS = "authorization, x-switch-key, if-none-match";
+var CORS_EXPOSE_HEADERS = "etag";
+var ERROR_STATUS = {
+  invalid_key: 400,
+  unauthorized: 401,
+  not_found: 404,
+  method_not_allowed: 405,
+  internal: 500
+};
 function tokenSecretName(project, environment) {
   return `SWITCH_TOKEN_${project.toUpperCase()}_${environment.toUpperCase()}`;
 }
@@ -14873,14 +14899,82 @@ var RULES_SCHEMA_VERSION = 1;
 var CONFIG_FILE = "switch.config.yaml";
 var CONFIG_RUNTIMES = ["cloudflare", "node", "none"];
 var DEFAULT_SNAPSHOT_BRANCH = "switch-snapshot";
+var CONFIG_CHANGE_MODES = ["direct", "pull_request"];
+var REPOSITORY_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 var INSTANCE_PATH = ".switch/instance.json";
 var INSTANCE_SCHEMA_VERSION = 1;
+var PANEL_PREFIX = "/panel/";
+var PANEL_ASSETS_PREFIX = "/panel/assets/";
+var PANEL_AUTH_PREFIX = "/panel/auth/";
+var PANEL_API_PREFIX = "/panel/api/";
+var PANEL_LOGIN_PATH = "/panel/auth/login";
 var PANEL_CALLBACK_PATH = "/panel/auth/callback";
+var PANEL_LOGOUT_PATH = "/panel/auth/logout";
+var PANEL_SESSION_PATH = "/panel/api/session";
+var PANEL_STATE_PATH = "/panel/api/state";
+var PANEL_CHANGES_PATH = "/panel/api/changes";
+var PANEL_DEPLOYS_PATH = "/panel/api/deploys";
+var PANEL_HEADER = "X-Switch-Panel";
+var SESSION_COOKIE = "switch_session";
+var OAUTH_COOKIE = "switch_oauth";
+var OAUTH_COOKIE_MAX_AGE_SECONDS = 600;
 var SECRET_GITHUB_CLIENT_ID = "SWITCH_GITHUB_CLIENT_ID";
 var SECRET_GITHUB_CLIENT_SECRET = "SWITCH_GITHUB_CLIENT_SECRET";
 var SECRET_SESSION_KEY = "SWITCH_SESSION_KEY";
+var MAIN_BRANCH = "main";
+var FLAGS_DIR = "flags";
+var PR_LABEL = "switch";
+var DEPLOY_WORKFLOW = "deploy.yml";
+var PANEL_ERROR_STATUS = {
+  bad_request: 400,
+  unauthorized: 401,
+  forbidden: 403,
+  not_found: 404,
+  method_not_allowed: 405,
+  conflict: 409,
+  branch_protected: 409,
+  invalid: 422,
+  upstream: 502,
+  not_configured: 503,
+  internal: 500
+};
 
 // src/rules.ts
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function listProblems(name, value) {
+  if (!Array.isArray(value)) return [`${name} must be an array`];
+  const problems = [];
+  if (value.length > MAX_LIST_KEYS) problems.push(`${name} holds more than ${MAX_LIST_KEYS} keys`);
+  const seen = /* @__PURE__ */ new Set();
+  for (const key of value) {
+    if (typeof key !== "string" || !LIST_KEY_RE.test(key)) {
+      problems.push(`${name} has a key that is not 1 to 128 printable ASCII characters without "@"`);
+      break;
+    }
+    if (seen.has(key)) {
+      problems.push(`${name} repeats a key`);
+      break;
+    }
+    seen.add(key);
+  }
+  return problems;
+}
+function stateProblems(state) {
+  if (!isRecord(state) || typeof state["enabled"] !== "boolean" || !Number.isInteger(state["rollout"]) || state["rollout"] < 0 || state["rollout"] > 100) {
+    return ["not a valid state"];
+  }
+  const problems = [];
+  for (const list of ["allow", "deny"]) {
+    if (state[list] !== void 0) problems.push(...listProblems(list, state[list]));
+  }
+  if (problems.length === 0 && Array.isArray(state["allow"]) && Array.isArray(state["deny"])) {
+    const deny = new Set(state["deny"]);
+    if (state["allow"].some((k) => deny.has(k))) problems.push("a key is in both allow and deny");
+  }
+  return problems;
+}
 function normalizeState(state) {
   const out = { enabled: state.enabled, rollout: state.rollout };
   if (state.allow && state.allow.length > 0) out.allow = [...state.allow].sort();
@@ -14894,8 +14988,8 @@ function buildRules(snapshot, project, environment) {
   for (const name of Object.keys(flags).sort()) out[name] = normalizeState(flags[name]);
   return { schemaVersion: RULES_SCHEMA_VERSION, revision: snapshot.revision, project, environment, flags: out };
 }
-function serializeRules(rules) {
-  return JSON.stringify(rules);
+function serializeRules(rules2) {
+  return JSON.stringify(rules2);
 }
 
 // src/flags/errors.ts
@@ -14930,11 +15024,11 @@ function schemaProblems(errors) {
   });
   return problems.length > 0 ? problems : ["/: invalid"];
 }
-function parseFlagsTextWith(validate, text) {
+function parseFlagsTextWith(validate2, text) {
   const parsed = parseYamlText(text);
   if (parsed.problems.length > 0) return { problems: parsed.problems };
   const data = parsed.value;
-  if (!validate(data)) return { problems: schemaProblems(validate.errors) };
+  if (!validate2(data)) return { problems: schemaProblems(validate2.errors) };
   const file = data;
   const problems = [];
   const expected = [...file.environments].sort();
@@ -15423,23 +15517,23 @@ function packageVersion() {
   );
   return pkg.version;
 }
-function resolveAnswers(raw) {
-  const repository = (raw.repository ?? "").trim();
-  const owner = (raw.owner ?? "").trim();
-  const runtime = (raw.runtime ?? "cloudflare").trim();
+function resolveAnswers(raw2) {
+  const repository = (raw2.repository ?? "").trim();
+  const owner = (raw2.owner ?? "").trim();
+  const runtime = (raw2.runtime ?? "cloudflare").trim();
   const answers = {
     runtime,
     repository,
-    address: (raw.address ?? "").trim().replace(/\/+$/, ""),
-    workerName: (raw.workerName ?? INIT_DEFAULTS.workerName).trim(),
-    accountIdVar: (raw.accountIdVar ?? INIT_DEFAULTS.accountIdVar).trim(),
-    project: (raw.project ?? INIT_DEFAULTS.project).trim(),
-    environments: (raw.environments ?? INIT_DEFAULTS.environments).split(",").map((e) => e.trim()),
+    address: (raw2.address ?? "").trim().replace(/\/+$/, ""),
+    workerName: (raw2.workerName ?? INIT_DEFAULTS.workerName).trim(),
+    accountIdVar: (raw2.accountIdVar ?? INIT_DEFAULTS.accountIdVar).trim(),
+    project: (raw2.project ?? INIT_DEFAULTS.project).trim(),
+    environments: (raw2.environments ?? INIT_DEFAULTS.environments).split(",").map((e) => e.trim()),
     owner
   };
   const problems = [];
   if (!CONFIG_RUNTIMES.includes(runtime)) problems.push(`runtime: "${runtime}" must be one of ${CONFIG_RUNTIMES.join(", ")}`);
-  if (raw.owner === void 0) {
+  if (raw2.owner === void 0) {
     problems.push("owner: required; pass --owner <@user or @org/team> (CODEOWNERS rejects a bare organization)");
   } else if (!OWNER_RE.test(answers.owner)) {
     problems.push(`owner: "${answers.owner}" must look like @user or @org/team (a bare organization is not a valid owner)`);
@@ -15635,19 +15729,61 @@ function toBytes(data) {
 async function sha256(data) {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", toBytes(data)));
 }
-function toHex(bytes) {
+function toHex(bytes2) {
   let out = "";
-  for (const b of bytes) out += b.toString(16).padStart(2, "0");
+  for (const b of bytes2) out += b.toString(16).padStart(2, "0");
   return out;
 }
 async function sha256Hex(data) {
   return toHex(await sha256(data));
 }
+async function bucket(flag, key) {
+  const digest = await sha256(`${flag}:${key}`);
+  const view = new DataView(digest.buffer, digest.byteOffset, digest.byteLength);
+  return view.getUint32(0, false) % 100;
+}
+async function isEnabled(flag, state, key) {
+  if (!state.enabled) return false;
+  if (key !== void 0) {
+    if (state.deny?.includes(key)) return false;
+    if (state.allow?.includes(key)) return true;
+  }
+  if (state.rollout === 100) return true;
+  if (key === void 0) return false;
+  return await bucket(flag, key) < state.rollout;
+}
+async function evaluate(flags, key) {
+  const result = {};
+  for (const name of Object.keys(flags).sort()) {
+    const state = flags[name];
+    if (state) result[name] = await isEnabled(name, state, key);
+  }
+  return result;
+}
+function serializeBody(flags, revision) {
+  const sorted = {};
+  for (const name of Object.keys(flags).sort()) sorted[name] = flags[name] === true;
+  return JSON.stringify({ flags: sorted, revision });
+}
+async function etagFor(body) {
+  return `W/"${(await sha256Hex(body)).slice(0, 32)}"`;
+}
+function ifNoneMatchMatches(header, etag) {
+  if (!header) return false;
+  const strip = (v) => v.startsWith("W/") ? v.slice(2) : v;
+  const target = strip(etag);
+  for (const raw2 of header.split(",")) {
+    const candidate = raw2.trim();
+    if (candidate === "") continue;
+    if (candidate === "*" || strip(candidate) === target) return true;
+  }
+  return false;
+}
 
 // src/compiler/token.ts
-function base64url(bytes) {
+function base64url(bytes2) {
   let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
+  for (const b of bytes2) binary += String.fromCharCode(b);
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 async function generateToken(project, environment) {
@@ -15798,6 +15934,15 @@ function eolOf(text) {
 function lineStartOf(text, pos) {
   return text.lastIndexOf("\n", pos - 1) + 1;
 }
+function lineEndOf(text, pos) {
+  const i = text.indexOf("\n", pos);
+  if (i === -1) return text.length;
+  return text[i - 1] === "\r" ? i - 1 : i;
+}
+function nodeEndOf(text, rangeEnd) {
+  const at = rangeEnd > 0 && text[rangeEnd - 1] === "\n" ? rangeEnd - 1 : rangeEnd;
+  return lineEndOf(text, at);
+}
 function validated(check, name, text) {
   const result = check({ name, text });
   if (!result.data) throw new CompileError(result.problems);
@@ -15852,10 +15997,5193 @@ function setFlagWith(check, text, opts) {
   validated(check, opts.name, next);
   return next;
 }
+function flagsMapOf(doc, name) {
+  const flags = doc.get("flags", true);
+  if (!(0, import_yaml2.isMap)(flags) || !flags.range) throw new CompileError([`${name}: flags is not a mapping`]);
+  return flags;
+}
+function checkFlagName(flag) {
+  if (!FLAG_RE.test(flag)) throw new CompileError([`invalid flag name "${flag}"`]);
+}
+function checkDescription(description) {
+  if (description.length < 1 || description.length > MAX_DESCRIPTION_LENGTH) {
+    throw new CompileError([`description must be 1 to ${MAX_DESCRIPTION_LENGTH} characters`]);
+  }
+}
+function stateText(state) {
+  const rollout = state.rollout;
+  if (rollout !== void 0 && !(Number.isInteger(rollout) && rollout >= 0 && rollout <= 100)) {
+    throw new CompileError(["rollout must be an integer from 0 to 100"]);
+  }
+  return rollout === void 0 || rollout === 100 ? `{ enabled: ${state.enabled} }` : `{ enabled: ${state.enabled}, rollout: ${rollout} }`;
+}
+function createFlagWith(check, text, opts) {
+  checkFlagName(opts.flag);
+  checkDescription(opts.description);
+  const before = load(check, opts.name, text, opts.project);
+  if (Object.hasOwn(before.flags, opts.flag)) {
+    throw new CompileError([`${opts.name}: flag "${opts.flag}" already exists`]);
+  }
+  if (Object.keys(before.flags).length >= MAX_FLAGS_PER_PROJECT) {
+    throw new CompileError([`${opts.name}: a project holds at most ${MAX_FLAGS_PER_PROJECT} flags`]);
+  }
+  for (const env of Object.keys(opts.states ?? {})) {
+    if (!before.environments.includes(env)) throw new CompileError([`${opts.name}: unknown environment "${env}"`]);
+  }
+  const eol = eolOf(text);
+  const doc = (0, import_yaml2.parseDocument)(text, { uniqueKeys: true });
+  const flags = flagsMapOf(doc, opts.name);
+  const first = flags.items[0];
+  const firstKey = first && (0, import_yaml2.isScalar)(first.key) ? first.key.range : void 0;
+  const indent = firstKey ? text.slice(lineStartOf(text, firstKey[0]), firstKey[0]) : "  ";
+  const lines = [
+    `${indent}${opts.flag}:`,
+    `${indent}  description: ${JSON.stringify(opts.description)}`,
+    ...before.environments.map((env) => `${indent}  ${env}: ${stateText(opts.states?.[env] ?? { enabled: false })}`)
+  ];
+  const block = lines.join(eol);
+  let next;
+  if (flags.items.length === 0) {
+    let at = flags.range?.[0] ?? 0;
+    while (at > 0 && (text[at - 1] === " " || text[at - 1] === "	")) at--;
+    next = applyEdits(text, [{ at, end: flags.range?.[1] ?? at, text: eol + block }]);
+  } else if (flags.flow) {
+    throw new CompileError([`${opts.name}: flags written in flow style cannot be edited; use block style`]);
+  } else {
+    const at = nodeEndOf(text, flags.range?.[1] ?? text.length);
+    next = applyEdits(text, [{ at, end: at, text: eol + block }]);
+  }
+  validated(check, opts.name, next);
+  return next;
+}
+function describeFlagWith(check, text, opts) {
+  checkDescription(opts.description);
+  const before = load(check, opts.name, text, opts.project);
+  if (!Object.hasOwn(before.flags, opts.flag)) {
+    throw new CompileError([`${opts.name}: unknown flag "${opts.flag}"`]);
+  }
+  const doc = (0, import_yaml2.parseDocument)(text, { uniqueKeys: true });
+  const node = doc.getIn(["flags", opts.flag, "description"], true);
+  if (!(0, import_yaml2.isScalar)(node) || !node.range) throw new CompileError([`${opts.name}: cannot edit ${opts.flag}.description`]);
+  const next = applyEdits(text, [{ at: node.range[0], end: node.range[1], text: JSON.stringify(opts.description) }]);
+  const after = validated(check, opts.name, next);
+  if (after.flags[opts.flag]?.["description"] !== opts.description) {
+    throw new CompileError([`${opts.name}: cannot edit ${opts.flag}.description`]);
+  }
+  return next;
+}
+function deleteFlagWith(check, text, opts) {
+  const before = load(check, opts.name, text, opts.project);
+  if (!Object.hasOwn(before.flags, opts.flag)) {
+    throw new CompileError([`${opts.name}: unknown flag "${opts.flag}"`]);
+  }
+  const doc = (0, import_yaml2.parseDocument)(text, { uniqueKeys: true });
+  const flags = flagsMapOf(doc, opts.name);
+  const index = flags.items.findIndex((i) => (0, import_yaml2.isScalar)(i.key) && i.key.value === opts.flag);
+  const pair = flags.items[index];
+  const keyRange = pair && (0, import_yaml2.isScalar)(pair.key) ? pair.key.range : void 0;
+  const valueRange = pair && (0, import_yaml2.isMap)(pair.value) ? pair.value.range : void 0;
+  if (!pair || !keyRange || !valueRange) throw new CompileError([`${opts.name}: cannot edit ${opts.flag}`]);
+  const commentOnly = (from) => /^[ \t]*#/.test(text.slice(from, lineEndOf(text, from)));
+  let next;
+  if (flags.items.length === 1) {
+    const valueNode = pair.value;
+    if (!(0, import_yaml2.isMap)(valueNode)) throw new CompileError([`${opts.name}: cannot edit ${opts.flag}`]);
+    const parent = flags.range;
+    if (!parent) throw new CompileError([`${opts.name}: cannot edit ${opts.flag}`]);
+    let at = parent[0];
+    while (at > 0 && (text[at - 1] === " " || text[at - 1] === "	" || text[at - 1] === "\n" || text[at - 1] === "\r")) at--;
+    next = applyEdits(text, [{ at, end: nodeEndOf(text, valueRange[1]), text: " {}" }]);
+  } else {
+    let start = lineStartOf(text, keyRange[0]);
+    while (start > 0 && commentOnly(lineStartOf(text, start - 1))) start = lineStartOf(text, start - 1);
+    const nextPair = flags.items[index + 1];
+    const nextKey = nextPair && (0, import_yaml2.isScalar)(nextPair.key) ? nextPair.key.range : void 0;
+    let end;
+    if (nextKey) {
+      end = lineStartOf(text, nextKey[0]);
+      while (end > start && commentOnly(lineStartOf(text, end - 1))) end = lineStartOf(text, end - 1);
+    } else {
+      end = nodeEndOf(text, valueRange[1]);
+      if (text[end] === "\r") end++;
+      if (text[end] === "\n") end++;
+    }
+    next = applyEdits(text, [{ at: start, end, text: "" }]);
+  }
+  validated(check, opts.name, next);
+  return next;
+}
+function renderProjectFile(check, project, environments) {
+  if (!PROJECT_RE.test(project)) throw new CompileError([`invalid project name "${project}"`]);
+  const text = `project: ${project}
+environments: [${environments.join(", ")}]
+flags: {}
+`;
+  validated(check, `${project}.yaml`, text);
+  return text;
+}
 
 // src/compiler/set.ts
 function setFlag(text, opts) {
   return setFlagWith(checkFile, text, opts);
+}
+
+// node_modules/.pnpm/@hono+node-server@2.1.11_hono@4.13.23/node_modules/@hono/node-server/dist/constants-BLSFu_RU.mjs
+var X_ALREADY_SENT = "x-hono-already-sent";
+
+// node_modules/.pnpm/@hono+node-server@2.1.11_hono@4.13.23/node_modules/@hono/node-server/dist/index.mjs
+import { STATUS_CODES, ServerResponse, createServer } from "node:http";
+import { Http2ServerRequest, constants } from "node:http2";
+import { Readable } from "node:stream";
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/helper/websocket/index.js
+var defineWebSocketHelper = (handler) => {
+  return ((...args) => {
+    if (typeof args[0] === "function") {
+      const [createEvents, options] = args;
+      return async function upgradeWebSocket2(c, next) {
+        const result = await handler(c, await createEvents(c), options);
+        if (result) return result;
+        await next();
+      };
+    } else {
+      const [c, events, options] = args;
+      return (async () => {
+        const upgraded = await handler(c, events, options);
+        if (!upgraded) throw new Error("Failed to upgrade WebSocket");
+        return upgraded;
+      })();
+    }
+  });
+};
+
+// node_modules/.pnpm/@hono+node-server@2.1.11_hono@4.13.23/node_modules/@hono/node-server/dist/index.mjs
+var RequestError = class extends Error {
+  constructor(message, options) {
+    super(message, options);
+    this.name = "RequestError";
+  }
+};
+var nonJoinedHeaders = /* @__PURE__ */ new Set([
+  "age",
+  "authorization",
+  "content-length",
+  "content-type",
+  "etag",
+  "expires",
+  "from",
+  "host",
+  "if-modified-since",
+  "if-unmodified-since",
+  "last-modified",
+  "location",
+  "max-forwards",
+  "proxy-authorization",
+  "referer",
+  "retry-after",
+  "server",
+  "user-agent"
+]);
+var validHeaderName = /^[!#$%&'*+\-.^_`|~\dA-Za-z]+$/;
+var isHttpWhitespace = (code) => code === 9 || code === 10 || code === 13 || code === 32;
+var normalizeHeaderValue = (value) => {
+  if (!isHttpWhitespace(value.charCodeAt(0)) && !isHttpWhitespace(value.charCodeAt(value.length - 1))) return value;
+  let start = 0;
+  let end = value.length;
+  while (start < end && isHttpWhitespace(value.charCodeAt(start))) start++;
+  while (end > start && isHttpWhitespace(value.charCodeAt(end - 1))) end--;
+  return value.slice(start, end);
+};
+var forbiddenHeaderValue = /[\0\r\n]/;
+var GlobalHeaders = globalThis.Headers;
+var materializeHeaders = (rawHeaders, HeadersCtor = GlobalHeaders) => {
+  const headers = new HeadersCtor();
+  for (let i = 0; i < rawHeaders.length; i += 2) {
+    const name = rawHeaders[i];
+    if (!name.startsWith(":")) headers.append(name, rawHeaders[i + 1]);
+  }
+  return headers;
+};
+var RequestHeaders = class {
+  #incoming;
+  #rawHeaders;
+  #headers;
+  #invalidValue;
+  constructor(incoming) {
+    this.#incoming = incoming;
+    if (incoming instanceof Http2ServerRequest) this.#rawHeaders = incoming.rawHeaders.slice();
+  }
+  get #lazyRawHeaders() {
+    return this.#rawHeaders ??= this.#incoming.rawHeaders.slice();
+  }
+  get #native() {
+    if (!this.#headers) {
+      this.#headers = materializeHeaders(this.#lazyRawHeaders);
+      this.#rawHeaders = void 0;
+    }
+    return this.#headers;
+  }
+  #normalizedName(name) {
+    if (typeof name !== "string") return;
+    if (!validHeaderName.test(name)) throw new TypeError(`Invalid header name: ${name}`);
+    return name.toLowerCase();
+  }
+  #lookupHttp1(lowerName) {
+    const headers = this.#incoming instanceof Http2ServerRequest ? void 0 : this.#incoming.headers;
+    if (!headers || nonJoinedHeaders.has(lowerName) || lowerName === "set-cookie" || lowerName === "__proto__") return;
+    if (!Object.hasOwn(headers, lowerName)) return null;
+    const rawValue = headers[lowerName];
+    if (typeof rawValue === "string") {
+      const value = normalizeHeaderValue(rawValue);
+      return forbiddenHeaderValue.test(value) ? void 0 : value;
+    }
+  }
+  #lookup(rawHeaders, lowerName) {
+    const separator = lowerName === "cookie" ? "; " : ", ";
+    let value = null;
+    for (let i = 0; i < rawHeaders.length; i += 2) {
+      const rawName = rawHeaders[i];
+      if (rawName.length === lowerName.length && rawName.toLowerCase() === lowerName) {
+        const rawValue = normalizeHeaderValue(rawHeaders[i + 1]);
+        if (forbiddenHeaderValue.test(rawValue)) {
+          this.#invalidValue = true;
+          return;
+        }
+        value = value === null ? rawValue : value + separator + rawValue;
+      }
+    }
+    return value;
+  }
+  append(name, value) {
+    this.#native.append(name, value);
+  }
+  delete(name) {
+    this.#native.delete(name);
+  }
+  get(name) {
+    const lowerName = this.#normalizedName(name);
+    if (lowerName && !this.#headers && !this.#invalidValue) {
+      const http1Value = this.#lookupHttp1(lowerName);
+      if (http1Value !== void 0) return http1Value;
+      const value = this.#lookup(this.#lazyRawHeaders, lowerName);
+      if (value !== void 0) return value;
+    }
+    return this.#native.get(name);
+  }
+  has(name) {
+    const lowerName = this.#normalizedName(name);
+    if (lowerName && !this.#headers && !this.#invalidValue) {
+      const http1Value = this.#lookupHttp1(lowerName);
+      if (http1Value !== void 0) return http1Value !== null;
+      const value = this.#lookup(this.#lazyRawHeaders, lowerName);
+      if (value !== void 0) return value !== null;
+    }
+    return this.#native.has(name);
+  }
+  set(name, value) {
+    this.#native.set(name, value);
+  }
+  getSetCookie() {
+    return this.#native.getSetCookie();
+  }
+  keys() {
+    return this.#native.keys();
+  }
+  values() {
+    return this.#native.values();
+  }
+  entries() {
+    return this.#native.entries();
+  }
+  forEach(callback, thisArg) {
+    this.#native.forEach((value, key) => {
+      callback.call(thisArg, value, key, this);
+    });
+  }
+  [Symbol.iterator]() {
+    return this.entries();
+  }
+};
+Object.defineProperty(RequestHeaders.prototype, /* @__PURE__ */ Symbol.for("nodejs.util.inspect.custom"), { value: function(depth, options, inspectFn) {
+  return `Headers (lightweight) ${inspectFn(Object.fromEntries(this), {
+    ...options,
+    depth: depth == null ? null : depth - 1
+  })}`;
+} });
+Object.setPrototypeOf(RequestHeaders.prototype, GlobalHeaders.prototype);
+var newHeadersFromIncoming = (incoming) => globalThis.Headers === GlobalHeaders ? new RequestHeaders(incoming) : materializeHeaders(incoming.rawHeaders, globalThis.Headers);
+var reValidRequestUrl = /^\/[!#$&-;=?-\[\]_a-z~]*$/;
+var reDotSegment = /\/\.\.?(?:[/?#]|$)/;
+var reValidHost = /^[a-z0-9._-]+(?::(?:[1-5]\d{3,4}|[6-9]\d{3}))?$/;
+var validateRequestTarget = (target) => {
+  const backslash = target.indexOf("\\");
+  if (backslash !== -1) {
+    const query = target.indexOf("?");
+    if (query === -1 || backslash < query) throw new RequestError("Backslash in request path");
+  }
+};
+var buildUrl = (scheme, host, incomingUrl) => {
+  const url = `${scheme}://${host}${incomingUrl}`;
+  if (!reValidHost.test(host)) {
+    validateRequestTarget(incomingUrl);
+    const urlObj = new URL(url);
+    if (urlObj.hostname.length !== host.length && urlObj.hostname !== (host.includes(":") ? host.replace(/:\d+$/, "") : host).toLowerCase()) throw new RequestError("Invalid host header");
+    return urlObj.href;
+  } else if (incomingUrl.length === 0) return url + "/";
+  else {
+    if (incomingUrl.charCodeAt(0) !== 47) throw new RequestError("Invalid URL");
+    if (!reValidRequestUrl.test(incomingUrl) || reDotSegment.test(incomingUrl)) {
+      validateRequestTarget(incomingUrl);
+      return new URL(url).href;
+    }
+    return url;
+  }
+};
+var toRequestError = (e) => {
+  if (e instanceof RequestError) return e;
+  return new RequestError(e.message, { cause: e });
+};
+var GlobalRequest = global.Request;
+var Request$1 = class Request$12 extends GlobalRequest {
+  static [Symbol.hasInstance](instance) {
+    if (this === Request$12) return instance instanceof GlobalRequest || Function.prototype[Symbol.hasInstance].call(this, instance);
+    return Function.prototype[Symbol.hasInstance].call(this, instance);
+  }
+  constructor(input, options) {
+    if (typeof input === "object" && getRequestCache in input) {
+      const hasReplacementBody = options !== void 0 && "body" in options && options.body != null;
+      if (input[bodyConsumedDirectlyKey] && !hasReplacementBody) throw new TypeError("Cannot construct a Request with a Request object that has already been used.");
+      input = input[getRequestCache]();
+    }
+    if (typeof options?.body?.getReader !== "undefined") options.duplex ??= "half";
+    super(input, options);
+  }
+};
+var wrapBodyStream = /* @__PURE__ */ Symbol("wrapBodyStream");
+var byteExactEncodings = /* @__PURE__ */ new Set([
+  "latin1",
+  "binary",
+  "hex",
+  "base64",
+  "base64url"
+]);
+var isByteExactEncoding = (encoding) => encoding === null || byteExactEncodings.has(encoding);
+var bodyBufferedBeforeDisconnectKey = /* @__PURE__ */ Symbol("bodyBufferedBeforeDisconnect");
+var bodyBufferedLengthBeforeDisconnectKey = /* @__PURE__ */ Symbol("bodyBufferedLengthBeforeDisconnect");
+var toBufferChunk = (chunk, encoding) => Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding ?? "utf8");
+var isRecoverableDisconnectedIncoming = (incoming) => !(incoming instanceof Http2ServerRequest) && !!incoming.complete && !!incoming.readableAborted && typeof incoming.read === "function" && isByteExactEncoding(incoming.readableEncoding);
+var recordBodyBufferedBeforeDisconnect = (incoming) => {
+  if (incoming.readableDidRead || !isRecoverableDisconnectedIncoming(incoming)) return;
+  const incomingWithRecovery = incoming;
+  incomingWithRecovery[bodyBufferedLengthBeforeDisconnectKey] ??= incoming.readableLength;
+};
+var readBodyBufferedBeforeDisconnect = (incoming, chunks) => {
+  if (incoming.readableDidRead && !chunks || !isRecoverableDisconnectedIncoming(incoming)) return;
+  const incomingWithRecovery = incoming;
+  if (incomingWithRecovery[bodyBufferedBeforeDisconnectKey] !== void 0) return incomingWithRecovery[bodyBufferedBeforeDisconnectKey];
+  let result;
+  const errored = incoming.errored;
+  if (errored && errored.code !== "ECONNRESET") result = errored;
+  else if (incomingWithRecovery[bodyBufferedLengthBeforeDisconnectKey] !== void 0 && incoming.readableLength !== incomingWithRecovery[bodyBufferedLengthBeforeDisconnectKey]) result = newBodyUnusableError();
+  else {
+    const bodyChunks = chunks ?? [];
+    let chunk;
+    while ((chunk = incoming.read()) !== null) bodyChunks.push(toBufferChunk(chunk, incoming.readableEncoding));
+    const buffer = bodyChunks.length === 1 ? bodyChunks[0] : Buffer.concat(bodyChunks);
+    result = buffer;
+    const contentLength = incoming.headers["content-length"];
+    if (typeof contentLength === "string" && /^\d+$/.test(contentLength)) {
+      const expectedLength = Number(contentLength);
+      if (Number.isSafeInteger(expectedLength) && buffer.length !== expectedLength) result = newBodyUnusableError();
+    }
+  }
+  incomingWithRecovery[bodyBufferedBeforeDisconnectKey] = result;
+  return result;
+};
+var enqueueBufferedBody = (controller, buffered) => {
+  if (buffered instanceof Error) {
+    controller.error(buffered);
+    return;
+  }
+  if (buffered.length > 0) controller.enqueue(buffered);
+  controller.close();
+};
+var newRequestFromIncoming = (method, url, headers, incoming, abortController) => {
+  const init = {
+    method,
+    headers,
+    signal: abortController.signal
+  };
+  if (method === "TRACE") {
+    init.method = "GET";
+    const req = new Request$1(url, init);
+    Object.defineProperty(req, "method", { get() {
+      return "TRACE";
+    } });
+    return req;
+  }
+  if (!(method === "GET" || method === "HEAD")) if ("rawBody" in incoming && incoming.rawBody instanceof Buffer) init.body = new ReadableStream({ start(controller) {
+    controller.enqueue(incoming.rawBody);
+    controller.close();
+  } });
+  else if (incoming[wrapBodyStream]) {
+    let reader;
+    init.body = new ReadableStream({ async pull(controller) {
+      try {
+        if (!reader) {
+          const buffered = readBodyBufferedBeforeDisconnect(incoming);
+          if (buffered !== void 0) {
+            enqueueBufferedBody(controller, buffered);
+            return;
+          }
+        }
+        reader ||= Readable.toWeb(incoming).getReader();
+        const { done, value } = await reader.read();
+        if (done) controller.close();
+        else controller.enqueue(value);
+      } catch (error) {
+        controller.error(error);
+      }
+    } });
+  } else {
+    const buffered = readBodyBufferedBeforeDisconnect(incoming);
+    if (buffered !== void 0) init.body = new ReadableStream({ start(controller) {
+      enqueueBufferedBody(controller, buffered);
+    } });
+    else init.body = Readable.toWeb(incoming);
+  }
+  return new Request$1(url, init);
+};
+var getRequestCache = /* @__PURE__ */ Symbol("getRequestCache");
+var requestCache = /* @__PURE__ */ Symbol("requestCache");
+var incomingKey = /* @__PURE__ */ Symbol("incomingKey");
+var urlKey = /* @__PURE__ */ Symbol("urlKey");
+var methodKey = /* @__PURE__ */ Symbol("methodKey");
+var headersKey = /* @__PURE__ */ Symbol("headersKey");
+var abortControllerKey = /* @__PURE__ */ Symbol("abortControllerKey");
+var getAbortController = /* @__PURE__ */ Symbol("getAbortController");
+var abortRequest = /* @__PURE__ */ Symbol("abortRequest");
+var bodyBufferKey = /* @__PURE__ */ Symbol("bodyBuffer");
+var bodyReadPromiseKey = /* @__PURE__ */ Symbol("bodyReadPromise");
+var bodyConsumedDirectlyKey = /* @__PURE__ */ Symbol("bodyConsumedDirectly");
+var bodyLockReaderKey = /* @__PURE__ */ Symbol("bodyLockReader");
+var abortReasonKey = /* @__PURE__ */ Symbol("abortReason");
+var newBodyUnusableError = () => {
+  return /* @__PURE__ */ new TypeError("Body is unusable");
+};
+var rejectBodyUnusable = () => {
+  return Promise.reject(newBodyUnusableError());
+};
+var textDecoder = new TextDecoder();
+var consumeBodyDirectOnce = (request) => {
+  if (request[bodyConsumedDirectlyKey]) return rejectBodyUnusable();
+  request[bodyConsumedDirectlyKey] = true;
+};
+var toArrayBuffer = (buf) => {
+  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+};
+var contentType = (request) => {
+  return (request[headersKey] ||= newHeadersFromIncoming(request[incomingKey])).get("content-type") || "";
+};
+var methodTokenRegExp = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+var normalizeIncomingMethod = (method) => {
+  if (typeof method !== "string" || method.length === 0) return "GET";
+  switch (method) {
+    case "DELETE":
+    case "GET":
+    case "HEAD":
+    case "OPTIONS":
+    case "PATCH":
+    case "POST":
+    case "PUT":
+    case "QUERY":
+      return method;
+  }
+  const upper = method.toUpperCase();
+  switch (upper) {
+    case "DELETE":
+    case "GET":
+    case "HEAD":
+    case "OPTIONS":
+    case "POST":
+    case "PUT":
+      return upper;
+    default:
+      return method;
+  }
+};
+var validateDirectReadMethod = (method) => {
+  if (!methodTokenRegExp.test(method)) return /* @__PURE__ */ new TypeError(`'${method}' is not a valid HTTP method.`);
+  const normalized = method.toUpperCase();
+  if (normalized === "CONNECT" || normalized === "TRACK" || normalized === "TRACE" && method !== "TRACE") return /* @__PURE__ */ new TypeError(`'${method}' HTTP method is unsupported.`);
+};
+var readBodyWithFastPath = (request, method, fromBuffer) => {
+  if (request[bodyConsumedDirectlyKey]) return rejectBodyUnusable();
+  const methodName = request.method;
+  if (methodName === "GET" || methodName === "HEAD") return request[getRequestCache]()[method]();
+  const methodValidationError = validateDirectReadMethod(methodName);
+  if (methodValidationError) return Promise.reject(methodValidationError);
+  if (request[requestCache]) {
+    if (methodName !== "TRACE") return request[requestCache][method]();
+  }
+  const alreadyUsedError = consumeBodyDirectOnce(request);
+  if (alreadyUsedError) return alreadyUsedError;
+  const raw2 = readRawBodyIfAvailable(request);
+  if (raw2) {
+    const result = Promise.resolve(fromBuffer(raw2, request));
+    request[bodyBufferKey] = void 0;
+    return result;
+  }
+  return readBodyDirect(request).then((buf) => {
+    const result = fromBuffer(buf, request);
+    request[bodyBufferKey] = void 0;
+    return result;
+  });
+};
+var readRawBodyIfAvailable = (request) => {
+  const incoming = request[incomingKey];
+  if ("rawBody" in incoming && incoming.rawBody instanceof Buffer) return incoming.rawBody;
+};
+var normalizeAbortError = (request, incoming) => {
+  if (incoming.errored) return incoming.errored;
+  const reason = request[abortReasonKey];
+  if (reason !== void 0) return reason instanceof Error ? reason : new Error(String(reason));
+  return /* @__PURE__ */ new Error("Client connection prematurely closed.");
+};
+var readBodyDirect = (request) => {
+  if (request[bodyBufferKey]) return Promise.resolve(request[bodyBufferKey]);
+  if (request[bodyReadPromiseKey]) return request[bodyReadPromiseKey];
+  const incoming = request[incomingKey];
+  if (incoming.readableDidRead) return rejectBodyUnusable();
+  const buffered = readBodyBufferedBeforeDisconnect(incoming);
+  if (buffered !== void 0) {
+    if (buffered instanceof Error) return Promise.reject(buffered);
+    request[bodyBufferKey] = buffered;
+    return Promise.resolve(buffered);
+  }
+  const promise = new Promise((resolve2, reject) => {
+    const chunks = [];
+    let settled = false;
+    const finish = (callback) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      callback();
+    };
+    const recoverCompleteBodyAfterDisconnect = (error) => {
+      const streamError = incoming.errored ?? error;
+      if (!isRecoverableDisconnectedIncoming(incoming) || streamError && streamError.code !== "ECONNRESET") return false;
+      finish(() => {
+        const recovered = readBodyBufferedBeforeDisconnect(incoming, chunks);
+        if (recovered instanceof Error) reject(recovered);
+        else if (recovered === void 0) reject(error ?? normalizeAbortError(request, incoming));
+        else {
+          request[bodyBufferKey] = recovered;
+          resolve2(recovered);
+        }
+      });
+      return true;
+    };
+    const onData = (chunk) => {
+      chunks.push(toBufferChunk(chunk, incoming.readableEncoding));
+    };
+    const onEnd = () => {
+      finish(() => {
+        const buffer = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks);
+        request[bodyBufferKey] = buffer;
+        resolve2(buffer);
+      });
+    };
+    const onError = (error) => {
+      if (recoverCompleteBodyAfterDisconnect(error)) return;
+      finish(() => {
+        reject(error);
+      });
+    };
+    const onClose = () => {
+      if (incoming.readableEnded) {
+        onEnd();
+        return;
+      }
+      if (recoverCompleteBodyAfterDisconnect()) return;
+      finish(() => {
+        reject(normalizeAbortError(request, incoming));
+      });
+    };
+    const cleanup = () => {
+      incoming.off("data", onData);
+      incoming.off("end", onEnd);
+      incoming.off("error", onError);
+      incoming.off("close", onClose);
+      request[bodyReadPromiseKey] = void 0;
+    };
+    incoming.on("data", onData);
+    incoming.on("end", onEnd);
+    incoming.on("error", onError);
+    incoming.on("close", onClose);
+    queueMicrotask(() => {
+      if (settled) return;
+      if (incoming.readableEnded) onEnd();
+      else if (incoming.errored) onError(incoming.errored);
+      else if (incoming.destroyed) onClose();
+    });
+  });
+  request[bodyReadPromiseKey] = promise;
+  return promise;
+};
+var requestPrototype = {
+  get method() {
+    return this[methodKey];
+  },
+  get url() {
+    return this[urlKey];
+  },
+  get headers() {
+    return this[headersKey] ||= newHeadersFromIncoming(this[incomingKey]);
+  },
+  [abortRequest](reason) {
+    if (this[abortReasonKey] === void 0) this[abortReasonKey] = reason;
+    const abortController = this[abortControllerKey];
+    if (abortController && !abortController.signal.aborted) abortController.abort(reason);
+  },
+  [getAbortController]() {
+    this[abortControllerKey] ||= new AbortController();
+    if (this[abortReasonKey] !== void 0 && !this[abortControllerKey].signal.aborted) this[abortControllerKey].abort(this[abortReasonKey]);
+    return this[abortControllerKey];
+  },
+  [getRequestCache]() {
+    const abortController = this[getAbortController]();
+    if (this[requestCache]) return this[requestCache];
+    const method = this.method;
+    if (this[bodyConsumedDirectlyKey] && !(method === "GET" || method === "HEAD")) {
+      this[bodyBufferKey] = void 0;
+      const init = {
+        method: method === "TRACE" ? "GET" : method,
+        headers: this.headers,
+        signal: abortController.signal
+      };
+      if (method !== "TRACE") {
+        init.body = new ReadableStream({ start(c) {
+          c.close();
+        } });
+        init.duplex = "half";
+      }
+      const req = new Request$1(this[urlKey], init);
+      if (method === "TRACE") Object.defineProperty(req, "method", { get() {
+        return "TRACE";
+      } });
+      return this[requestCache] = req;
+    }
+    return this[requestCache] = newRequestFromIncoming(this.method, this[urlKey], this.headers, this[incomingKey], abortController);
+  },
+  get body() {
+    if (!this[bodyConsumedDirectlyKey]) return this[getRequestCache]().body;
+    const request = this[getRequestCache]();
+    if (!this[bodyLockReaderKey] && request.body) this[bodyLockReaderKey] = request.body.getReader();
+    return request.body;
+  },
+  get bodyUsed() {
+    if (this[bodyConsumedDirectlyKey]) return true;
+    if (this[requestCache]) return this[requestCache].bodyUsed;
+    return false;
+  }
+};
+Object.defineProperty(requestPrototype, "signal", { get() {
+  return this[getAbortController]().signal;
+} });
+[
+  "cache",
+  "credentials",
+  "destination",
+  "duplex",
+  "integrity",
+  "mode",
+  "redirect",
+  "referrer",
+  "referrerPolicy",
+  "keepalive"
+].forEach((k) => {
+  Object.defineProperty(requestPrototype, k, { get() {
+    return this[getRequestCache]()[k];
+  } });
+});
+["clone", "formData"].forEach((k) => {
+  Object.defineProperty(requestPrototype, k, { value: function() {
+    if (this[bodyConsumedDirectlyKey]) {
+      if (k === "clone") throw newBodyUnusableError();
+      return rejectBodyUnusable();
+    }
+    return this[getRequestCache]()[k]();
+  } });
+});
+Object.defineProperty(requestPrototype, "text", { value: function() {
+  return readBodyWithFastPath(this, "text", (buf) => textDecoder.decode(buf));
+} });
+Object.defineProperty(requestPrototype, "arrayBuffer", { value: function() {
+  return readBodyWithFastPath(this, "arrayBuffer", (buf) => toArrayBuffer(buf));
+} });
+Object.defineProperty(requestPrototype, "blob", { value: function() {
+  return readBodyWithFastPath(this, "blob", (buf, request) => {
+    const type = contentType(request);
+    const init = type ? { headers: { "content-type": type } } : void 0;
+    return new Response(buf, init).blob();
+  });
+} });
+Object.defineProperty(requestPrototype, "bytes", { value: function() {
+  return this.arrayBuffer().then((buf) => new Uint8Array(buf));
+} });
+Object.defineProperty(requestPrototype, "json", { value: function() {
+  if (this[bodyConsumedDirectlyKey]) return rejectBodyUnusable();
+  return this.text().then(JSON.parse);
+} });
+Object.defineProperty(requestPrototype, /* @__PURE__ */ Symbol.for("nodejs.util.inspect.custom"), { value: function(depth, options, inspectFn) {
+  return `Request (lightweight) ${inspectFn({
+    method: this.method,
+    url: this.url,
+    headers: this.headers,
+    nativeRequest: this[requestCache]
+  }, {
+    ...options,
+    depth: depth == null ? null : depth - 1
+  })}`;
+} });
+Object.setPrototypeOf(requestPrototype, Request$1.prototype);
+var newRequest = (incoming, defaultHostname) => {
+  const req = Object.create(requestPrototype);
+  req[incomingKey] = incoming;
+  req[methodKey] = normalizeIncomingMethod(incoming.method);
+  const incomingUrl = incoming.url || "";
+  if (incomingUrl[0] !== "/" && (incomingUrl.startsWith("http://") || incomingUrl.startsWith("https://"))) {
+    if (incoming instanceof Http2ServerRequest) throw new RequestError("Absolute URL for :path is not allowed in HTTP/2");
+    try {
+      validateRequestTarget(incomingUrl);
+      req[urlKey] = new URL(incomingUrl).href;
+    } catch (e) {
+      throw new RequestError("Invalid absolute URL", { cause: e });
+    }
+    return req;
+  }
+  const host = (incoming instanceof Http2ServerRequest ? incoming.authority : incoming.headers.host) || defaultHostname;
+  if (!host) throw new RequestError("Missing host header");
+  let scheme;
+  if (incoming instanceof Http2ServerRequest) {
+    scheme = incoming.scheme;
+    if (!(scheme === "http" || scheme === "https")) throw new RequestError("Unsupported scheme");
+  } else scheme = incoming.socket && incoming.socket.encrypted ? "https" : "http";
+  try {
+    req[urlKey] = buildUrl(scheme, host, incomingUrl);
+  } catch (e) {
+    if (e instanceof RequestError) throw e;
+    else throw new RequestError("Invalid URL", { cause: e });
+  }
+  return req;
+};
+var defaultContentType = "text/plain; charset=UTF-8";
+var responseCache = /* @__PURE__ */ Symbol("responseCache");
+var getResponseCache = /* @__PURE__ */ Symbol("getResponseCache");
+var cacheKey = /* @__PURE__ */ Symbol("cache");
+var GlobalResponse = global.Response;
+var Response$1 = class Response$12 {
+  #body;
+  #init;
+  static [Symbol.hasInstance](instance) {
+    if (this === Response$12) return instance instanceof GlobalResponse || Function.prototype[Symbol.hasInstance].call(this, instance);
+    return Function.prototype[Symbol.hasInstance].call(this, instance);
+  }
+  [getResponseCache]() {
+    const cache = this[cacheKey];
+    const liveHeaders = cache && cache[2] instanceof Headers ? cache[2] : void 0;
+    delete this[cacheKey];
+    return this[responseCache] ||= new GlobalResponse(this.#body, liveHeaders ? {
+      status: this.#init?.status,
+      statusText: this.#init?.statusText,
+      headers: liveHeaders
+    } : this.#init);
+  }
+  constructor(body, init) {
+    let headers;
+    this.#body = body;
+    if (init instanceof GlobalResponse) {
+      const cachedGlobalResponse = init[responseCache];
+      if (cachedGlobalResponse) {
+        this.#init = cachedGlobalResponse;
+        this[getResponseCache]();
+        return;
+      }
+      this.#init = #init in init ? init.#init : init;
+      headers = new Headers(init.headers);
+    } else this.#init = init;
+    if (body == null || typeof body === "string" || typeof body?.getReader !== "undefined" || body instanceof Blob || body instanceof Uint8Array) this[cacheKey] = [
+      init?.status || 200,
+      body ?? null,
+      headers || init?.headers
+    ];
+  }
+  get headers() {
+    const cache = this[cacheKey];
+    if (cache) {
+      if (!(cache[2] instanceof Headers)) cache[2] = new Headers(cache[2] || (cache[1] === null ? void 0 : { "content-type": defaultContentType }));
+      return cache[2];
+    }
+    return this[getResponseCache]().headers;
+  }
+  get status() {
+    return this[cacheKey]?.[0] ?? this[getResponseCache]().status;
+  }
+  get ok() {
+    const status = this.status;
+    return status >= 200 && status < 300;
+  }
+};
+[
+  "body",
+  "bodyUsed",
+  "redirected",
+  "statusText",
+  "trailers",
+  "type",
+  "url"
+].forEach((k) => {
+  Object.defineProperty(Response$1.prototype, k, { get() {
+    return this[getResponseCache]()[k];
+  } });
+});
+[
+  "arrayBuffer",
+  "blob",
+  "bytes",
+  "clone",
+  "formData",
+  "json",
+  "text"
+].forEach((k) => {
+  Object.defineProperty(Response$1.prototype, k, { value: function() {
+    return this[getResponseCache]()[k]();
+  } });
+});
+Object.defineProperty(Response$1.prototype, /* @__PURE__ */ Symbol.for("nodejs.util.inspect.custom"), { value: function(depth, options, inspectFn) {
+  return `Response (lightweight) ${inspectFn({
+    status: this.status,
+    headers: this.headers,
+    ok: this.ok,
+    nativeResponse: this[responseCache]
+  }, {
+    ...options,
+    depth: depth == null ? null : depth - 1
+  })}`;
+} });
+Object.setPrototypeOf(Response$1, GlobalResponse);
+Object.setPrototypeOf(Response$1.prototype, GlobalResponse.prototype);
+var validRedirectUrl = /^https?:\/\/[!#-;=?-[\]_a-z~A-Z]+$/;
+var parseRedirectUrl = (url) => {
+  if (url instanceof URL) return url.href;
+  if (validRedirectUrl.test(url)) return url;
+  return new URL(url).href;
+};
+var validRedirectStatuses = /* @__PURE__ */ new Set([
+  301,
+  302,
+  303,
+  307,
+  308
+]);
+Object.defineProperty(Response$1, "redirect", {
+  value: function redirect(url, status = 302) {
+    if (!validRedirectStatuses.has(status)) throw new RangeError("Invalid status code");
+    return new Response$1(null, {
+      status,
+      headers: { location: parseRedirectUrl(url) }
+    });
+  },
+  writable: true,
+  configurable: true
+});
+Object.defineProperty(Response$1, "json", {
+  value: function json2(data, init) {
+    const body = JSON.stringify(data);
+    if (body === void 0) throw new TypeError("The data is not JSON serializable");
+    const initHeaders = init?.headers;
+    let headers;
+    if (initHeaders) {
+      headers = new Headers(initHeaders);
+      if (!headers.has("content-type")) headers.set("content-type", "application/json");
+    } else headers = { "content-type": "application/json" };
+    return new Response$1(body, {
+      status: init?.status ?? 200,
+      statusText: init?.statusText,
+      headers
+    });
+  },
+  writable: true,
+  configurable: true
+});
+async function readWithoutBlocking(readPromise) {
+  return Promise.race([readPromise, Promise.resolve().then(() => Promise.resolve(void 0))]);
+}
+function writeFromReadableStreamDefaultReader(reader, writable, currentReadPromise) {
+  const cancel = (error) => {
+    reader.cancel(error).catch(() => {
+    });
+  };
+  const stream = writable.stream;
+  if (writable.destroyed || stream?.closed || stream?.destroyed) {
+    cancel();
+    return reader.closed;
+  }
+  writable.on("close", cancel);
+  writable.on("error", cancel);
+  (currentReadPromise ?? reader.read()).then(flow, handleStreamError);
+  return reader.closed.finally(() => {
+    writable.off("close", cancel);
+    writable.off("error", cancel);
+  });
+  function handleStreamError(error) {
+    if (error) writable.destroy(error);
+  }
+  function onDrain() {
+    reader.read().then(flow, handleStreamError);
+  }
+  function flow({ done, value }) {
+    try {
+      if (done) writable.end();
+      else if (!writable.write(value)) writable.once("drain", onDrain);
+      else reader.read().then(flow, handleStreamError);
+    } catch (e) {
+      handleStreamError(e);
+    }
+  }
+}
+function writeFromReadableStream(stream, writable) {
+  if (stream.locked) throw new TypeError("ReadableStream is locked.");
+  else if (writable.destroyed) {
+    stream.cancel().catch(() => {
+    });
+    return;
+  }
+  return writeFromReadableStreamDefaultReader(stream.getReader(), writable);
+}
+var buildOutgoingHttpHeaders = (headers, defaultContentType2) => {
+  const res = {};
+  if (!(headers instanceof Headers)) headers = new Headers(headers ?? void 0);
+  if (headers.has("set-cookie")) {
+    const cookies = [];
+    for (const [k, v] of headers) if (k === "set-cookie") cookies.push(v);
+    else res[k] = v;
+    if (cookies.length > 0) res["set-cookie"] = cookies;
+  } else for (const [k, v] of headers) res[k] = v;
+  if (defaultContentType2) res["content-type"] ??= defaultContentType2;
+  return res;
+};
+var outgoingEnded = /* @__PURE__ */ Symbol("outgoingEnded");
+var incomingDraining = /* @__PURE__ */ Symbol("incomingDraining");
+var DRAIN_TIMEOUT_MS = 500;
+var MAX_DRAIN_BYTES = 64 * 1024 * 1024;
+var drainIncoming = (incoming) => {
+  const incomingWithDrainState = incoming;
+  if (incoming.destroyed || incomingWithDrainState[incomingDraining]) return;
+  incomingWithDrainState[incomingDraining] = true;
+  if (incoming instanceof Http2ServerRequest) {
+    try {
+      incoming.stream?.close?.(constants.NGHTTP2_NO_ERROR);
+    } catch {
+    }
+    return;
+  }
+  let bytesRead = 0;
+  const cleanup = () => {
+    clearTimeout(timer);
+    incoming.off("data", onData);
+    incoming.off("end", cleanup);
+    incoming.off("error", cleanup);
+  };
+  const forceClose = () => {
+    cleanup();
+    const socket = incoming.socket;
+    if (socket && !socket.destroyed) {
+      if (typeof socket.destroySoon === "function") socket.destroySoon();
+      else if (typeof socket.destroy === "function") socket.destroy();
+    }
+  };
+  const timer = setTimeout(forceClose, DRAIN_TIMEOUT_MS);
+  timer.unref?.();
+  const onData = (chunk) => {
+    bytesRead += chunk.length;
+    if (bytesRead > MAX_DRAIN_BYTES) forceClose();
+  };
+  incoming.on("data", onData);
+  incoming.on("end", cleanup);
+  incoming.on("error", cleanup);
+  incoming.resume();
+};
+var makeCloseHandler = (req, incoming, outgoing, needsBodyCleanup) => () => {
+  if (incoming.errored) {
+    recordBodyBufferedBeforeDisconnect(incoming);
+    req[abortRequest](incoming.errored.toString());
+  } else if (!outgoing.writableFinished || incoming instanceof Http2ServerRequest && incoming.aborted) {
+    recordBodyBufferedBeforeDisconnect(incoming);
+    req[abortRequest]("Client connection prematurely closed.");
+  }
+  if (needsBodyCleanup && !incoming.readableEnded) setTimeout(() => {
+    if (!incoming.readableEnded) setTimeout(() => {
+      drainIncoming(incoming);
+    });
+  });
+};
+var isImmediateCacheableResponse = (res) => {
+  if (!(cacheKey in res)) return false;
+  const body = res[cacheKey][1];
+  return body === null || typeof body === "string" || body instanceof Uint8Array;
+};
+var handleRequestError = () => new Response(null, { status: 400 });
+var handleFetchError = (e) => new Response(null, { status: e instanceof Error && (e.name === "TimeoutError" || e.constructor.name === "TimeoutError") ? 504 : 500 });
+var handleResponseError = (e, outgoing) => {
+  const err = e instanceof Error ? e : new Error("unknown error", { cause: e });
+  if (err.code === "ERR_STREAM_PREMATURE_CLOSE") console.info("The user aborted a request.");
+  else {
+    console.error(e);
+    if (!outgoing.headersSent) {
+      if (outgoing instanceof ServerResponse) outgoing._contentLength = null;
+      outgoing.writeHead(500, { "Content-Type": "text/plain" });
+    }
+    outgoing.end(`Error: ${err.message}`);
+    outgoing.destroy(err);
+  }
+};
+var flushHeaders = (outgoing) => {
+  if ("flushHeaders" in outgoing && outgoing.writable) outgoing.flushHeaders();
+};
+var trySetContentLength = (outgoing, status, length) => {
+  const http1 = outgoing;
+  if (http1._contentLength === null && http1._hasBody && http1.useChunkedEncodingByDefault && !http1._removedContLen && status >= 200 && status !== 204 && status !== 304 && !outgoing.hasHeader("content-length") && !outgoing.hasHeader("transfer-encoding") && !outgoing.hasHeader("trailer")) {
+    http1._contentLength = length;
+    return true;
+  }
+  return false;
+};
+var writeDefaultHeaders = (outgoing, status, length) => {
+  if (trySetContentLength(outgoing, status, length)) outgoing.writeHead(status, { "Content-Type": defaultContentType });
+  else outgoing.writeHead(status, {
+    "Content-Type": defaultContentType,
+    "Content-Length": length
+  });
+};
+var responseViaCache = async (res, outgoing) => {
+  let [status, body, header] = res[cacheKey];
+  if (!header) {
+    if (body === null) {
+      outgoing.writeHead(status);
+      outgoing.end();
+    } else if (typeof body === "string") {
+      writeDefaultHeaders(outgoing, status, Buffer.byteLength(body));
+      outgoing.end(body);
+    } else if (body instanceof Uint8Array) {
+      writeDefaultHeaders(outgoing, status, body.byteLength);
+      outgoing.end(body);
+    } else if (body instanceof Blob) {
+      writeDefaultHeaders(outgoing, status, body.size);
+      outgoing.end(new Uint8Array(await body.arrayBuffer()));
+    } else {
+      outgoing.writeHead(status, { "Content-Type": defaultContentType });
+      flushHeaders(outgoing);
+      await writeFromReadableStream(body, outgoing)?.catch((e) => handleResponseError(e, outgoing));
+    }
+    outgoing[outgoingEnded]?.();
+    return;
+  }
+  let hasContentLength = false;
+  let plainHeaders = false;
+  let canAutoLength = true;
+  if (header instanceof Headers) {
+    hasContentLength = header.has("content-length");
+    header = buildOutgoingHttpHeaders(header, body === null ? void 0 : defaultContentType);
+  } else if (Array.isArray(header)) {
+    const headerObj = new Headers(header);
+    hasContentLength = headerObj.has("content-length");
+    header = buildOutgoingHttpHeaders(headerObj, body === null ? void 0 : defaultContentType);
+  } else {
+    plainHeaders = true;
+    for (const key in header) {
+      if (key.length === 14 && key.toLowerCase() === "content-length") {
+        hasContentLength = true;
+        break;
+      }
+      if (key.length === 17 && key.toLowerCase() === "transfer-encoding" || key.length === 7 && key.toLowerCase() === "trailer") canAutoLength = false;
+    }
+  }
+  if (!hasContentLength) {
+    let length;
+    if (typeof body === "string") length = Buffer.byteLength(body);
+    else if (body instanceof Uint8Array) length = body.byteLength;
+    else if (body instanceof Blob) length = body.size;
+    if (length !== void 0 && (!plainHeaders || !canAutoLength || !trySetContentLength(outgoing, status, length))) {
+      if (plainHeaders) header = { ...header };
+      header["Content-Length"] = length;
+    }
+  }
+  outgoing.writeHead(status, header);
+  if (body == null) outgoing.end();
+  else if (typeof body === "string" || body instanceof Uint8Array) outgoing.end(body);
+  else if (body instanceof Blob) outgoing.end(new Uint8Array(await body.arrayBuffer()));
+  else {
+    flushHeaders(outgoing);
+    await writeFromReadableStream(body, outgoing)?.catch((e) => handleResponseError(e, outgoing));
+  }
+  outgoing[outgoingEnded]?.();
+};
+var isPromise = (res) => typeof res.then === "function";
+var responseViaResponseObject = async (res, outgoing, options = {}) => {
+  if (isPromise(res)) if (options.errorHandler) try {
+    res = await res;
+  } catch (err) {
+    const errRes = await options.errorHandler(err);
+    if (!errRes) return;
+    res = errRes;
+  }
+  else res = await res.catch(handleFetchError);
+  if (cacheKey in res) return responseViaCache(res, outgoing);
+  const resHeaderRecord = buildOutgoingHttpHeaders(res.headers, res.body === null ? void 0 : defaultContentType);
+  if (res.body) {
+    const reader = res.body.getReader();
+    const values = [];
+    let done = false;
+    let currentReadPromise = void 0;
+    if (resHeaderRecord["transfer-encoding"] !== "chunked") {
+      let maxReadCount = 2;
+      for (let i = 0; i < maxReadCount; i++) {
+        currentReadPromise ||= reader.read();
+        const chunk = await readWithoutBlocking(currentReadPromise);
+        if (!chunk) {
+          if (i === 1) {
+            await new Promise((resolve2) => setTimeout(resolve2));
+            maxReadCount = 3;
+            continue;
+          }
+          break;
+        }
+        currentReadPromise = void 0;
+        if (chunk.value) values.push(chunk.value);
+        if (chunk.done) {
+          done = true;
+          break;
+        }
+      }
+      if (done && !("content-length" in resHeaderRecord)) resHeaderRecord["content-length"] = values.reduce((acc, value) => acc + value.length, 0);
+    }
+    outgoing.writeHead(res.status, resHeaderRecord);
+    values.forEach((value) => {
+      outgoing.write(value);
+    });
+    if (done) outgoing.end();
+    else {
+      if (values.length === 0) flushHeaders(outgoing);
+      await writeFromReadableStreamDefaultReader(reader, outgoing, currentReadPromise);
+    }
+  } else if (resHeaderRecord[X_ALREADY_SENT]) {
+  } else {
+    outgoing.writeHead(res.status, resHeaderRecord);
+    outgoing.end();
+  }
+  outgoing[outgoingEnded]?.();
+};
+var getRequestListener = (fetchCallback, options = {}) => {
+  const autoCleanupIncoming = options.autoCleanupIncoming ?? true;
+  if (options.overrideGlobalObjects !== false && global.Request !== Request$1) {
+    Object.defineProperty(global, "Request", { value: Request$1 });
+    Object.defineProperty(global, "Response", { value: Response$1 });
+  }
+  return async (incoming, outgoing) => {
+    let res, req;
+    let needsBodyCleanup = false;
+    let closeHandlerAttached = false;
+    const ensureCloseHandler = () => {
+      if (!req || closeHandlerAttached) return;
+      closeHandlerAttached = true;
+      outgoing.on("close", makeCloseHandler(req, incoming, outgoing, needsBodyCleanup));
+    };
+    try {
+      req = newRequest(incoming, options.hostname);
+      needsBodyCleanup = autoCleanupIncoming && !(incoming.method === "GET" || incoming.method === "HEAD");
+      if (needsBodyCleanup) {
+        incoming[wrapBodyStream] = true;
+        if (incoming instanceof Http2ServerRequest) outgoing[outgoingEnded] = () => {
+          if (!incoming.readableEnded) setTimeout(() => {
+            if (!incoming.readableEnded) setTimeout(() => {
+              incoming.destroy();
+              outgoing.destroy();
+            });
+          });
+        };
+      }
+      res = fetchCallback(req, {
+        incoming,
+        outgoing
+      });
+      if (!isPromise(res) && isImmediateCacheableResponse(res)) {
+        if (needsBodyCleanup && !incoming.readableEnded) outgoing.once("finish", () => {
+          if (!incoming.readableEnded) drainIncoming(incoming);
+        });
+        return responseViaCache(res, outgoing);
+      }
+      ensureCloseHandler();
+    } catch (e) {
+      if (!res) if (options.errorHandler) {
+        ensureCloseHandler();
+        res = await options.errorHandler(req ? e : toRequestError(e));
+        if (!res) return;
+      } else if (!req) res = handleRequestError();
+      else res = handleFetchError(e);
+      else return handleResponseError(e, outgoing);
+    }
+    try {
+      return await responseViaResponseObject(res, outgoing, options);
+    } catch (e) {
+      return handleResponseError(e, outgoing);
+    }
+  };
+};
+var CloseEvent = globalThis.CloseEvent ?? class extends Event {
+  #eventInitDict;
+  constructor(type, eventInitDict = {}) {
+    super(type, eventInitDict);
+    this.#eventInitDict = eventInitDict;
+  }
+  get wasClean() {
+    return this.#eventInitDict.wasClean ?? false;
+  }
+  get code() {
+    return this.#eventInitDict.code ?? 0;
+  }
+  get reason() {
+    return this.#eventInitDict.reason ?? "";
+  }
+};
+var ErrorEvent = globalThis.ErrorEvent ?? class extends Event {
+  #eventInitDict;
+  constructor(type, eventInitDict = {}) {
+    super(type, eventInitDict);
+    this.#eventInitDict = eventInitDict;
+  }
+  get message() {
+    return this.#eventInitDict.message ?? "";
+  }
+  get filename() {
+    return this.#eventInitDict.filename ?? "";
+  }
+  get lineno() {
+    return this.#eventInitDict.lineno ?? 0;
+  }
+  get colno() {
+    return this.#eventInitDict.colno ?? 0;
+  }
+  get error() {
+    return this.#eventInitDict.error ?? null;
+  }
+};
+var generateConnectionSymbol = () => /* @__PURE__ */ Symbol("connection");
+var CONNECTION_SYMBOL_KEY = /* @__PURE__ */ Symbol("CONNECTION_SYMBOL_KEY");
+var WAIT_FOR_WEBSOCKET_SYMBOL = /* @__PURE__ */ Symbol("WAIT_FOR_WEBSOCKET_SYMBOL");
+var responseHeadersToSkip = /* @__PURE__ */ new Set([
+  "connection",
+  "content-length",
+  "keep-alive",
+  "proxy-authenticate",
+  "proxy-authorization",
+  "te",
+  "trailer",
+  "transfer-encoding",
+  "upgrade",
+  "sec-websocket-accept",
+  "sec-websocket-extensions",
+  "sec-websocket-protocol"
+]);
+var appendResponseHeaders = (headers, responseHeaders) => {
+  if (!responseHeaders) return;
+  responseHeaders.forEach((value, key) => {
+    if (responseHeadersToSkip.has(key.toLowerCase())) return;
+    headers.push(`${key}: ${value}`);
+  });
+};
+var rejectUpgradeRequest = (socket, status, responseHeaders) => {
+  if (socket.destroyed) return;
+  const responseLines = ["Connection: close", "Content-Length: 0"];
+  appendResponseHeaders(responseLines, responseHeaders);
+  socket.end(`HTTP/1.1 ${status.toString()} ${STATUS_CODES[status] ?? ""}\r
+${responseLines.join("\r\n")}\r
+\r
+`);
+};
+var createUpgradeRequest = (request) => {
+  const protocol = request.socket.encrypted ? "https" : "http";
+  const incomingUrl = request.url ?? "/";
+  let url;
+  if (incomingUrl[0] !== "/" && (incomingUrl.startsWith("http://") || incomingUrl.startsWith("https://"))) {
+    validateRequestTarget(incomingUrl);
+    url = new URL(incomingUrl).href;
+  } else url = buildUrl(protocol, request.headers.host ?? "localhost", incomingUrl);
+  const headers = new Headers();
+  for (const key in request.headers) {
+    const value = request.headers[key];
+    if (!value) continue;
+    headers.append(key, Array.isArray(value) ? value[0] : value);
+  }
+  return new Request(url, { headers });
+};
+var setupWebSocket = (options) => {
+  const { server, fetchCallback, wss } = options;
+  const waiterMap = /* @__PURE__ */ new Map();
+  wss.on("connection", (ws, request) => {
+    const waiter = waiterMap.get(request);
+    if (waiter) {
+      waiter.resolve(ws);
+      waiterMap.delete(request);
+    }
+  });
+  const rejectWaiter = (request) => {
+    const waiter = waiterMap.get(request);
+    if (waiter) {
+      waiterMap.delete(request);
+      waiter.reject(/* @__PURE__ */ new Error("WebSocket handshake aborted"));
+    }
+  };
+  const waitForWebSocket = (request, connectionSymbol) => {
+    return new Promise((resolve2, reject) => {
+      waiterMap.set(request, {
+        resolve: resolve2,
+        reject,
+        connectionSymbol
+      });
+    });
+  };
+  server.on("upgrade", async (request, socket, head) => {
+    const ignoreSocketError = () => {
+    };
+    socket.on("error", ignoreSocketError);
+    if (request.headers.upgrade?.toLowerCase() !== "websocket") {
+      if (server.listenerCount("upgrade") === 1) rejectUpgradeRequest(socket, 400);
+      return;
+    }
+    const reclaimWaiterOnClose = () => rejectWaiter(request);
+    socket.once("close", reclaimWaiterOnClose);
+    const env = {
+      incoming: request,
+      outgoing: void 0,
+      wss,
+      [WAIT_FOR_WEBSOCKET_SYMBOL]: waitForWebSocket
+    };
+    let status = 400;
+    let responseHeaders;
+    try {
+      const response = await fetchCallback(createUpgradeRequest(request), env);
+      if (response instanceof Response) {
+        status = response.status;
+        responseHeaders = response.headers;
+      }
+    } catch (error) {
+      if (server.listenerCount("upgrade") === 1) rejectUpgradeRequest(socket, error instanceof RequestError ? 400 : 500);
+      return;
+    }
+    if (socket.destroyed) {
+      rejectWaiter(request);
+      return;
+    }
+    const waiter = waiterMap.get(request);
+    if (!waiter || waiter.connectionSymbol !== env[CONNECTION_SYMBOL_KEY]) {
+      rejectWaiter(request);
+      if (server.listenerCount("upgrade") === 1) rejectUpgradeRequest(socket, status, responseHeaders);
+      return;
+    }
+    const addResponseHeaders = (headers) => {
+      appendResponseHeaders(headers, responseHeaders);
+    };
+    wss.on("headers", addResponseHeaders);
+    try {
+      wss.handleUpgrade(request, socket, head, (ws) => {
+        socket.off("close", reclaimWaiterOnClose);
+        socket.off("error", ignoreSocketError);
+        wss.emit("connection", ws, request);
+      });
+    } finally {
+      wss.off("headers", addResponseHeaders);
+    }
+  });
+  server.on("close", () => {
+    wss.close();
+  });
+};
+var upgradeWebSocket = defineWebSocketHelper(async (c, events, options) => {
+  if (c.req.header("upgrade")?.toLowerCase() !== "websocket") return;
+  const env = c.env;
+  const waitForWebSocket = env[WAIT_FOR_WEBSOCKET_SYMBOL];
+  if (!waitForWebSocket || !env.incoming) return new Response(null, { status: 500 });
+  const connectionSymbol = generateConnectionSymbol();
+  env[CONNECTION_SYMBOL_KEY] = connectionSymbol;
+  (async () => {
+    let ws;
+    try {
+      ws = await waitForWebSocket(env.incoming, connectionSymbol);
+    } catch {
+      return;
+    }
+    const messagesReceivedInStarting = [];
+    const bufferMessage = (data, isBinary) => {
+      messagesReceivedInStarting.push([data, isBinary]);
+    };
+    ws.on("message", bufferMessage);
+    const ctx = {
+      binaryType: "arraybuffer",
+      close(code, reason) {
+        ws.close(code, reason);
+      },
+      protocol: ws.protocol,
+      raw: ws,
+      get readyState() {
+        return ws.readyState;
+      },
+      send(source, opts) {
+        ws.send(source, { compress: opts?.compress });
+      },
+      url: new URL(c.req.url)
+    };
+    try {
+      events?.onOpen?.(new Event("open"), ctx);
+    } catch (e) {
+      (options?.onError ?? console.error)(e);
+    }
+    const handleMessage = (data, isBinary) => {
+      const datas = Array.isArray(data) ? data : [data];
+      for (const data2 of datas) try {
+        events?.onMessage?.(new MessageEvent("message", { data: isBinary ? data2 instanceof ArrayBuffer ? data2 : data2.buffer.slice(data2.byteOffset, data2.byteOffset + data2.byteLength) : typeof data2 === "string" ? data2 : Buffer.from(data2).toString("utf-8") }), ctx);
+      } catch (e) {
+        (options?.onError ?? console.error)(e);
+      }
+    };
+    ws.off("message", bufferMessage);
+    for (const message of messagesReceivedInStarting) handleMessage(...message);
+    ws.on("message", (data, isBinary) => {
+      handleMessage(data, isBinary);
+    });
+    ws.on("close", (code, reason) => {
+      try {
+        events?.onClose?.(new CloseEvent("close", {
+          code,
+          reason: reason.toString()
+        }), ctx);
+      } catch (e) {
+        (options?.onError ?? console.error)(e);
+      }
+    });
+    ws.on("error", (error) => {
+      try {
+        events?.onError?.(new ErrorEvent("error", { error }), ctx);
+      } catch (e) {
+        (options?.onError ?? console.error)(e);
+      }
+    });
+  })();
+  return new Response();
+});
+var createAdaptorServer = (options) => {
+  const fetchCallback = options.fetch;
+  const requestListener = getRequestListener(fetchCallback, {
+    hostname: options.hostname,
+    overrideGlobalObjects: options.overrideGlobalObjects,
+    autoCleanupIncoming: options.autoCleanupIncoming
+  });
+  const server = (options.createServer || createServer)(options.serverOptions || {}, requestListener);
+  if (options.websocket && options.websocket.server) {
+    if (options.websocket.server.options.noServer !== true) throw new Error("WebSocket server must be created with { noServer: true } option");
+    setupWebSocket({
+      server,
+      fetchCallback,
+      wss: options.websocket.server
+    });
+  }
+  return server;
+};
+var serve = (options, listeningListener) => {
+  const server = createAdaptorServer(options);
+  server.listen(options?.port ?? 3e3, options.hostname, () => {
+    const serverInfo = server.address();
+    listeningListener && listeningListener(serverInfo);
+  });
+  return server;
+};
+
+// src/runtimes/node/index.ts
+import { readFile } from "node:fs/promises";
+
+// src/server/http.ts
+function isApiPath(path) {
+  return path === "/v1" || path.startsWith("/v1/") && path !== RULES_PATH;
+}
+function withCors(headers, path) {
+  if (isApiPath(path)) {
+    headers.set("Access-Control-Allow-Origin", "*");
+    headers.set("Access-Control-Allow-Headers", CORS_ALLOW_HEADERS);
+    headers.set("Access-Control-Expose-Headers", CORS_EXPOSE_HEADERS);
+  }
+  return headers;
+}
+function baseHeaders(cacheControl) {
+  return new Headers({
+    "Content-Type": CONTENT_TYPE_JSON,
+    "Cache-Control": cacheControl,
+    "X-Content-Type-Options": "nosniff"
+  });
+}
+function errorResponse(code, path, extra) {
+  const headers = baseHeaders(CACHE_CONTROL_ERROR);
+  for (const [k, v] of Object.entries(extra ?? {})) headers.set(k, v);
+  return new Response(JSON.stringify({ error: code }), {
+    status: ERROR_STATUS[code],
+    headers: withCors(headers, path)
+  });
+}
+function safePath(request) {
+  try {
+    return new URL(request.url).pathname;
+  } catch {
+    return "/";
+  }
+}
+function timingSafeEqual(a, b) {
+  const length = Math.max(a.length, b.length);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < length; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return diff === 0;
+}
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/http-exception.js
+var HTTPException = class extends Error {
+  res;
+  status;
+  /**
+  * Creates an instance of `HTTPException`.
+  * @param status - HTTP status code for the exception. Defaults to 500.
+  * @param options - Additional options for the exception.
+  */
+  constructor(status = 500, options) {
+    super(options?.message, { cause: options?.cause });
+    this.res = options?.res;
+    this.status = status;
+  }
+  /**
+  * Returns the response object associated with the exception.
+  * If a response object is not provided, a new response is created with the error message and status code.
+  * @returns The response object.
+  */
+  getResponse() {
+    if (this.res) return new Response(this.res.body, {
+      status: this.status,
+      headers: this.res.headers
+    });
+    return new Response(this.message, { status: this.status });
+  }
+};
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/request/constants.js
+var GET_MATCH_RESULT = /* @__PURE__ */ Symbol();
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/utils/buffer.js
+var bufferToFormData = (arrayBuffer, contentType2) => {
+  return new Response(arrayBuffer, { headers: { "Content-Type": contentType2.replace(/^[^;]+/, (mediaType) => mediaType.toLowerCase()) } }).formData();
+};
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/utils/body.js
+var MAX_NESTED_OBJECTS = 1e4;
+var isRawRequest = (request) => "headers" in request;
+var parseBody = async (request, options = /* @__PURE__ */ Object.create(null)) => {
+  const { all = false, dot = false } = options;
+  const mediaType = (isRawRequest(request) ? request.headers : request.raw.headers).get("Content-Type")?.split(";")[0].trim().toLowerCase();
+  if (mediaType === "multipart/form-data" || mediaType === "application/x-www-form-urlencoded") return parseFormData(request, {
+    all,
+    dot
+  });
+  return {};
+};
+async function parseFormData(request, options) {
+  if (!isRawRequest(request) && request.bodyCache.formData) return convertFormDataToBodyData(await request.bodyCache.formData, options);
+  const headers = isRawRequest(request) ? request.headers : request.raw.headers;
+  const arrayBuffer = await request.arrayBuffer();
+  const formDataPromise = bufferToFormData(arrayBuffer, headers.get("Content-Type") || "");
+  if (!isRawRequest(request)) request.bodyCache.formData = formDataPromise;
+  const formData = await formDataPromise;
+  if (formData) return convertFormDataToBodyData(formData, options);
+  return {};
+}
+function convertFormDataToBodyData(formData, options) {
+  const form = /* @__PURE__ */ Object.create(null);
+  const nestingState = { count: 0 };
+  formData.forEach((value, key) => {
+    if (!(options.all || key.endsWith("[]"))) form[key] = value;
+    else handleParsingAllValues(form, key, value);
+  });
+  if (options.dot) Object.entries(form).forEach(([key, value]) => {
+    if (key.includes(".")) {
+      handleParsingNestedValues(form, key, value, nestingState);
+      delete form[key];
+    }
+  });
+  return form;
+}
+var handleParsingAllValues = (form, key, value) => {
+  if (form[key] !== void 0) {
+    if (Array.isArray(form[key])) form[key].push(value);
+    else form[key] = [form[key], value];
+  } else if (!key.endsWith("[]")) form[key] = value;
+  else form[key] = [value];
+};
+var handleParsingNestedValues = (form, key, value, state) => {
+  if (/(?:^|\.)(?:__proto__|constructor\.prototype)\./.test(key)) return;
+  let nestedForm = form;
+  const keys = key.split(".", 34);
+  if (keys.length > 33) throwNestingLimitExceeded();
+  keys.forEach((key2, index) => {
+    if (index === keys.length - 1) nestedForm[key2] = value;
+    else {
+      if (!nestedForm[key2] || typeof nestedForm[key2] !== "object" || Array.isArray(nestedForm[key2]) || nestedForm[key2] instanceof File) {
+        if (state.count++ >= MAX_NESTED_OBJECTS) throwNestingLimitExceeded();
+        nestedForm[key2] = /* @__PURE__ */ Object.create(null);
+      }
+      nestedForm = nestedForm[key2];
+    }
+  });
+};
+var throwNestingLimitExceeded = () => {
+  throw new Error("Nesting limit exceeded");
+};
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/utils/url.js
+var splitPath = (path) => {
+  const paths = path.split("/");
+  if (paths[0] === "") paths.shift();
+  return paths;
+};
+var splitRoutingPath = (routePath2) => {
+  const { groups, path } = extractGroupsFromPath(routePath2);
+  const paths = splitPath(path);
+  return replaceGroupMarks(paths, groups);
+};
+var extractGroupsFromPath = (path) => {
+  const groups = [];
+  path = path.replace(/\{[^}]+\}/g, (match2, index) => {
+    const mark = `@${index}`;
+    groups.push([mark, match2]);
+    return mark;
+  });
+  return {
+    groups,
+    path
+  };
+};
+var replaceGroupMarks = (paths, groups) => {
+  for (let i = groups.length - 1; i >= 0; i--) {
+    const [mark] = groups[i];
+    for (let j = paths.length - 1; j >= 0; j--) if (paths[j].includes(mark)) {
+      paths[j] = paths[j].replace(mark, groups[i][1]);
+      break;
+    }
+  }
+  return paths;
+};
+var patternCache = {};
+var getPattern = (label, next) => {
+  if (label === "*") return "*";
+  const match2 = label.match(/^\:([^\{\}]+)(?:\{(.+)\})?$/);
+  if (match2) {
+    const cacheKey2 = `${label}#${next}`;
+    if (!patternCache[cacheKey2]) {
+      if (match2[2]) patternCache[cacheKey2] = next && next[0] !== ":" && next[0] !== "*" ? [
+        cacheKey2,
+        match2[1],
+        new RegExp(`^(?:${match2[2]})(?=/${next})`)
+      ] : [
+        label,
+        match2[1],
+        new RegExp(`^(?:${match2[2]})$`)
+      ];
+      else patternCache[cacheKey2] = [
+        label,
+        match2[1],
+        true
+      ];
+    }
+    return patternCache[cacheKey2];
+  }
+  return null;
+};
+var tryDecode = (str2, decoder2) => {
+  try {
+    return decoder2(str2);
+  } catch {
+    return str2.replace(/(?:%[0-9A-Fa-f]{2})+/g, (match2) => {
+      try {
+        return decoder2(match2);
+      } catch {
+        return match2;
+      }
+    });
+  }
+};
+var decodeURIWithPreservedPercent = (value) => decodeURI(value.includes("%25") ? value.replace(/%25/g, "%2525") : value);
+var getPath = (request) => {
+  const url = request.url;
+  const start = url.charCodeAt(0) === 47 ? 0 : url.indexOf("/", url.indexOf(":") + 4);
+  let i = start;
+  for (; i < url.length; i++) {
+    const charCode = url.charCodeAt(i);
+    if (charCode === 37) {
+      const queryIndex = url.indexOf("?", i);
+      const hashIndex = url.indexOf("#", i);
+      const end = queryIndex === -1 ? hashIndex === -1 ? void 0 : hashIndex : hashIndex === -1 ? queryIndex : Math.min(queryIndex, hashIndex);
+      const path = url.slice(start, end);
+      const decoded = tryDecode(path, decodeURIWithPreservedPercent);
+      if (/%(?![0-9A-Fa-f]{2})/.test(path)) {
+        const rewritten = new URL("http://localhost");
+        rewritten.pathname = decoded.replace(/[\\\t\n\r]/g, encodeURIComponent);
+        if (tryDecode(rewritten.pathname, decodeURIWithPreservedPercent) !== decoded) return tryDecode(path.replace(/%(?![0-9A-Fa-f]{2})/g, "%25"), decodeURIWithPreservedPercent);
+      }
+      return decoded;
+    } else if (charCode === 63 || charCode === 35) break;
+  }
+  return url.slice(start, i);
+};
+var getPathNoStrict = (request) => {
+  const result = getPath(request);
+  return result.length > 1 && result.at(-1) === "/" ? result.slice(0, -1) : result;
+};
+var mergePath = (base, sub, ...rest) => {
+  if (rest.length) sub = mergePath(sub, ...rest);
+  return `${base?.[0] === "/" ? "" : "/"}${base}${sub === "/" ? "" : `${base?.at(-1) === "/" ? "" : "/"}${sub?.[0] === "/" ? sub.slice(1) : sub}`}`;
+};
+var checkOptionalParameter = (path) => {
+  if (path.charCodeAt(path.length - 1) !== 63 || !path.includes(":")) return null;
+  const segments = path.split("/");
+  const results = [];
+  let basePath = "";
+  segments.forEach((segment) => {
+    if (segment !== "" && !/\:/.test(segment)) basePath += "/" + segment;
+    else if (/\:/.test(segment)) {
+      if (segment.charCodeAt(segment.length - 1) === 63) {
+        if (results.length === 0 && basePath === "") results.push("/");
+        else results.push(basePath);
+        const optionalSegment = segment.slice(0, -1);
+        basePath += "/" + optionalSegment;
+        results.push(basePath);
+      } else basePath += "/" + segment;
+    }
+  });
+  return results.filter((v, i, a) => a.indexOf(v) === i);
+};
+var tryDecodeURIComponent = (str2) => str2.indexOf("%") !== -1 ? tryDecode(str2, decodeURIComponent_) : str2;
+var _decodeURI = (value) => {
+  if (value.indexOf("+") !== -1) value = value.replace(/\+/g, " ");
+  return tryDecodeURIComponent(value);
+};
+var _getQueryParam = (url, key, multiple) => {
+  const hashIndex = url.indexOf("#", 8);
+  if (hashIndex !== -1) url = url.slice(0, hashIndex);
+  let encoded;
+  if (!multiple && key && !/[%+&=]/.test(key)) {
+    const queryIndex = url.indexOf("?", 8);
+    let keyIndex2 = queryIndex;
+    if (keyIndex2 === -1) return;
+    if (!url.startsWith(key, keyIndex2 + 1)) keyIndex2 = url.indexOf(`&${key}`, keyIndex2 + 1);
+    while (keyIndex2 !== -1) {
+      const trailingKeyCode = url.charCodeAt(keyIndex2 + key.length + 1);
+      if (trailingKeyCode === 61 || trailingKeyCode === 38 || isNaN(trailingKeyCode)) {
+        if (keyIndex2 > queryIndex && /(?:^|&)[^=&]*[%+]/.test(url.slice(queryIndex + 1, keyIndex2))) break;
+        if (trailingKeyCode === 61) {
+          const valueIndex = keyIndex2 + key.length + 2;
+          const endIndex = url.indexOf("&", valueIndex);
+          return _decodeURI(url.slice(valueIndex, endIndex === -1 ? void 0 : endIndex));
+        }
+        return "";
+      }
+      keyIndex2 = url.indexOf(`&${key}`, keyIndex2 + 1);
+    }
+    encoded = /[%+]/.test(url);
+    if (!encoded) return;
+  }
+  const results = /* @__PURE__ */ Object.create(null);
+  encoded ??= /[%+]/.test(url);
+  let keyIndex = url.indexOf("?", 8);
+  while (keyIndex !== -1) {
+    const nextKeyIndex = url.indexOf("&", keyIndex + 1);
+    let valueIndex = url.indexOf("=", keyIndex);
+    if (valueIndex > nextKeyIndex && nextKeyIndex !== -1) valueIndex = -1;
+    let name = url.slice(keyIndex + 1, valueIndex === -1 ? nextKeyIndex === -1 ? void 0 : nextKeyIndex : valueIndex);
+    if (encoded) name = _decodeURI(name);
+    keyIndex = nextKeyIndex;
+    if (name === "") continue;
+    let value;
+    if (valueIndex === -1) value = "";
+    else {
+      value = url.slice(valueIndex + 1, nextKeyIndex === -1 ? void 0 : nextKeyIndex);
+      if (encoded) value = _decodeURI(value);
+    }
+    if (multiple) {
+      if (!(results[name] && Array.isArray(results[name]))) results[name] = [];
+      results[name].push(value);
+    } else results[name] ??= value;
+  }
+  return key ? results[key] : results;
+};
+var getQueryParam = _getQueryParam;
+var getQueryParams = (url, key) => {
+  return _getQueryParam(url, key, true);
+};
+var decodeURIComponent_ = decodeURIComponent;
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/request.js
+var HonoRequest = class {
+  /**
+  * `.raw` can get the raw Request object.
+  *
+  * @see {@link https://hono.dev/docs/api/request#raw}
+  *
+  * @example
+  * ```ts
+  * // For Cloudflare Workers
+  * app.post('/', async (c) => {
+  *   const metadata = c.req.raw.cf?.hostMetadata?
+  *   ...
+  * })
+  * ```
+  */
+  raw;
+  #validatedData;
+  #matchResult;
+  routeIndex = 0;
+  /**
+  * `.path` can get the pathname of the request.
+  *
+  * @see {@link https://hono.dev/docs/api/request#path}
+  *
+  * @example
+  * ```ts
+  * app.get('/about/me', (c) => {
+  *   const pathname = c.req.path // `/about/me`
+  * })
+  * ```
+  */
+  path;
+  bodyCache = {};
+  constructor(request, path = "/", matchResult = [[]]) {
+    this.raw = request;
+    this.path = path;
+    this.#matchResult = matchResult;
+  }
+  param(key) {
+    return key ? this.#getDecodedParam(key) : this.#getAllDecodedParams();
+  }
+  #getDecodedParam(key) {
+    const paramKey = this.#matchResult[0][this.routeIndex]?.[1][key];
+    const param = this.#getParamValue(paramKey);
+    return param && tryDecodeURIComponent(param);
+  }
+  #getAllDecodedParams() {
+    const decoded = {};
+    const keys = Object.keys(this.#matchResult[0][this.routeIndex]?.[1] ?? {});
+    for (const key of keys) {
+      const value = this.#getParamValue(this.#matchResult[0][this.routeIndex][1][key]);
+      if (value !== void 0) decoded[key] = tryDecodeURIComponent(value);
+    }
+    return decoded;
+  }
+  #getParamValue(paramKey) {
+    return this.#matchResult[1] ? this.#matchResult[1][paramKey] : paramKey;
+  }
+  query(key) {
+    return getQueryParam(this.url, key);
+  }
+  queries(key) {
+    return getQueryParams(this.url, key);
+  }
+  header(name) {
+    if (name) return this.raw.headers.get(name) ?? void 0;
+    const headerData = /* @__PURE__ */ Object.create(null);
+    this.raw.headers.forEach((value, key) => {
+      headerData[key] = value;
+    });
+    return headerData;
+  }
+  async parseBody(options) {
+    return parseBody(this, options);
+  }
+  #cachedBody = (key) => {
+    const { bodyCache, raw: raw2 } = this;
+    const cachedBody = bodyCache[key];
+    if (cachedBody) return cachedBody;
+    for (const anyCachedKey in bodyCache) return bodyCache[anyCachedKey].then((body) => {
+      if (anyCachedKey === "json") body = JSON.stringify(body);
+      const contentType2 = anyCachedKey === "formData" ? void 0 : raw2.headers.get("content-type");
+      return new Response(body, { headers: contentType2 ? { "Content-Type": contentType2 } : void 0 })[key]();
+    });
+    return bodyCache[key] = raw2[key]();
+  };
+  /**
+  * `.json()` can parse Request body of type `application/json`
+  *
+  * @see {@link https://hono.dev/docs/api/request#json}
+  *
+  * @example
+  * ```ts
+  * app.post('/entry', async (c) => {
+  *   const body = await c.req.json()
+  * })
+  * ```
+  */
+  json() {
+    return this.#cachedBody("text").then((text) => JSON.parse(text));
+  }
+  /**
+  * `.text()` can parse Request body of type `text/plain`
+  *
+  * @see {@link https://hono.dev/docs/api/request#text}
+  *
+  * @example
+  * ```ts
+  * app.post('/entry', async (c) => {
+  *   const body = await c.req.text()
+  * })
+  * ```
+  */
+  text() {
+    return this.#cachedBody("text");
+  }
+  /**
+  * `.arrayBuffer()` parse Request body as an `ArrayBuffer`
+  *
+  * @see {@link https://hono.dev/docs/api/request#arraybuffer}
+  *
+  * @example
+  * ```ts
+  * app.post('/entry', async (c) => {
+  *   const body = await c.req.arrayBuffer()
+  * })
+  * ```
+  */
+  arrayBuffer() {
+    return this.#cachedBody("arrayBuffer");
+  }
+  /**
+  * `.bytes()` parses the request body as a `Uint8Array`.
+  *
+  * @see {@link https://hono.dev/docs/api/request#bytes}
+  *
+  * @example
+  * ```ts
+  * app.post('/entry', async (c) => {
+  *   const body = await c.req.bytes()
+  * })
+  * ```
+  */
+  bytes() {
+    return this.#cachedBody("arrayBuffer").then((buffer) => new Uint8Array(buffer));
+  }
+  /**
+  * Parses the request body as a `Blob`.
+  * @example
+  * ```ts
+  * app.post('/entry', async (c) => {
+  *   const body = await c.req.blob();
+  * });
+  * ```
+  * @see https://hono.dev/docs/api/request#blob
+  */
+  blob() {
+    return this.#cachedBody("blob");
+  }
+  /**
+  * Parses the request body as `FormData`.
+  * @example
+  * ```ts
+  * app.post('/entry', async (c) => {
+  *   const body = await c.req.formData();
+  * });
+  * ```
+  * @see https://hono.dev/docs/api/request#formdata
+  */
+  formData() {
+    return this.#cachedBody("formData");
+  }
+  /**
+  * Adds validated data to the request.
+  *
+  * @param target - The target of the validation.
+  * @param data - The validated data to add.
+  */
+  addValidatedData(target, data) {
+    (this.#validatedData ??= {})[target] = data;
+  }
+  valid(target) {
+    return this.#validatedData?.[target];
+  }
+  /**
+  * `.url` can get the request url strings.
+  *
+  * @see {@link https://hono.dev/docs/api/request#url}
+  *
+  * @example
+  * ```ts
+  * app.get('/about/me', (c) => {
+  *   const url = c.req.url // `http://localhost:8787/about/me`
+  *   ...
+  * })
+  * ```
+  */
+  get url() {
+    return this.raw.url;
+  }
+  /**
+  * `.method` can get the method name of the request.
+  *
+  * @see {@link https://hono.dev/docs/api/request#method}
+  *
+  * @example
+  * ```ts
+  * app.get('/about/me', (c) => {
+  *   const method = c.req.method // `GET`
+  * })
+  * ```
+  */
+  get method() {
+    return this.raw.method;
+  }
+  get [GET_MATCH_RESULT]() {
+    return this.#matchResult;
+  }
+  /**
+  * `.matchedRoutes` can return a matched route in the handler
+  *
+  * @deprecated
+  *
+  * Use matchedRoutes helper defined in "hono/route" instead.
+  *
+  * @see {@link https://hono.dev/docs/api/request#matchedroutes}
+  *
+  * @example
+  * ```ts
+  * app.use('*', async function logger(c, next) {
+  *   await next()
+  *   c.req.matchedRoutes.forEach(({ handler, method, path }, i) => {
+  *     const name = handler.name || (handler.length < 2 ? '[handler]' : '[middleware]')
+  *     console.log(
+  *       method,
+  *       ' ',
+  *       path,
+  *       ' '.repeat(Math.max(10 - path.length, 0)),
+  *       name,
+  *       i === c.req.routeIndex ? '<- respond from here' : ''
+  *     )
+  *   })
+  * })
+  * ```
+  */
+  get matchedRoutes() {
+    return this.#matchResult[0].map(([[, route]]) => route);
+  }
+  /**
+  * `.routePath` can retrieve the path registered within the handler
+  *
+  * @deprecated
+  *
+  * Use routePath helper defined in "hono/route" instead.
+  *
+  * @see {@link https://hono.dev/docs/api/request#routepath}
+  *
+  * @example
+  * ```ts
+  * app.get('/posts/:id', (c) => {
+  *   return c.json({ path: c.req.routePath })
+  * })
+  * ```
+  */
+  get routePath() {
+    return this.#matchResult[0].map(([[, route]]) => route)[this.routeIndex].path;
+  }
+};
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/utils/html.js
+var HtmlEscapedCallbackPhase = {
+  Stringify: 1,
+  BeforeStream: 2,
+  Stream: 3
+};
+var raw = (value, callbacks) => {
+  const escapedString = new String(value);
+  escapedString.isEscaped = true;
+  escapedString.callbacks = callbacks;
+  return escapedString;
+};
+var resolveCallback = async (str2, phase, preserveCallbacks, context, buffer) => {
+  if (typeof str2 === "object" && !(str2 instanceof String)) {
+    if (!(str2 instanceof Promise)) str2 = str2.toString();
+    if (str2 instanceof Promise) str2 = await str2;
+  }
+  const callbacks = str2.callbacks;
+  if (!callbacks?.length) return Promise.resolve(str2);
+  if (buffer) buffer[0] += str2;
+  else buffer = [str2];
+  const resStr = Promise.all(callbacks.map((c) => c({
+    phase,
+    buffer,
+    context
+  }))).then((res) => Promise.all(res.filter(Boolean).map((str3) => resolveCallback(str3, phase, false, context, buffer))).then(() => buffer[0]));
+  if (preserveCallbacks) return raw(await resStr, callbacks);
+  else return resStr;
+};
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/context.js
+var TEXT_PLAIN = "text/plain; charset=UTF-8";
+var setDefaultContentType = (contentType2, headers) => {
+  return {
+    "Content-Type": contentType2,
+    ...headers
+  };
+};
+var createResponseInstance = (body, init) => new Response(body, init);
+var Context = class {
+  #rawRequest;
+  #req;
+  /**
+  * `.env` can get bindings (environment variables, secrets, KV namespaces, D1 database, R2 bucket etc.) in Cloudflare Workers.
+  *
+  * @see {@link https://hono.dev/docs/api/context#env}
+  *
+  * @example
+  * ```ts
+  * // Environment object for Cloudflare Workers
+  * app.get('*', async c => {
+  *   const counter = c.env.COUNTER
+  * })
+  * ```
+  */
+  env = {};
+  #var;
+  finalized = false;
+  /**
+  * `.error` can get the error object from the middleware if the Handler throws an error.
+  *
+  * @see {@link https://hono.dev/docs/api/context#error}
+  *
+  * @example
+  * ```ts
+  * app.use('*', async (c, next) => {
+  *   await next()
+  *   if (c.error) {
+  *     // do something...
+  *   }
+  * })
+  * ```
+  */
+  error;
+  #status;
+  #executionCtx;
+  #res;
+  #layout;
+  #renderer;
+  #notFoundHandler;
+  #preparedHeaders;
+  #matchResult;
+  #path;
+  /**
+  * Creates an instance of the Context class.
+  *
+  * @param req - The Request object.
+  * @param options - Optional configuration options for the context.
+  */
+  constructor(req, options) {
+    this.#rawRequest = req;
+    if (options) {
+      this.#executionCtx = options.executionCtx;
+      this.env = options.env;
+      this.#notFoundHandler = options.notFoundHandler;
+      this.#path = options.path;
+      this.#matchResult = options.matchResult;
+    }
+  }
+  /**
+  * `.req` is the instance of {@link HonoRequest}.
+  */
+  get req() {
+    this.#req ??= new HonoRequest(this.#rawRequest, this.#path, this.#matchResult);
+    return this.#req;
+  }
+  /**
+  * @see {@link https://hono.dev/docs/api/context#event}
+  * The FetchEvent associated with the current request.
+  *
+  * @throws Will throw an error if the context does not have a FetchEvent.
+  */
+  get event() {
+    if (this.#executionCtx && "respondWith" in this.#executionCtx) return this.#executionCtx;
+    else throw Error("This context has no FetchEvent");
+  }
+  /**
+  * @see {@link https://hono.dev/docs/api/context#executionctx}
+  * The ExecutionContext associated with the current request.
+  *
+  * @throws Will throw an error if the context does not have an ExecutionContext.
+  */
+  get executionCtx() {
+    if (this.#executionCtx) return this.#executionCtx;
+    else throw Error("This context has no ExecutionContext");
+  }
+  /**
+  * @see {@link https://hono.dev/docs/api/context#res}
+  * The Response object for the current request.
+  */
+  get res() {
+    return this.#res ||= createResponseInstance(null, { headers: this.#preparedHeaders ??= new Headers() });
+  }
+  /**
+  * Sets the Response object for the current request.
+  *
+  * @param _res - The Response object to set.
+  */
+  set res(_res) {
+    if (this.#res && _res) {
+      _res = createResponseInstance(_res.body, _res);
+      for (const [k, v] of this.#res.headers.entries()) {
+        if (k === "content-type") continue;
+        if (k === "set-cookie") {
+          const cookies = this.#res.headers.getSetCookie();
+          _res.headers.delete("set-cookie");
+          for (const cookie of cookies) _res.headers.append("set-cookie", cookie);
+        } else _res.headers.set(k, v);
+      }
+    }
+    this.#res = _res;
+    this.finalized = true;
+  }
+  /**
+  * `.render()` can create a response within a layout.
+  *
+  * @see {@link https://hono.dev/docs/api/context#render-setrenderer}
+  *
+  * @example
+  * ```ts
+  * app.get('/', (c) => {
+  *   return c.render('Hello!')
+  * })
+  * ```
+  */
+  render = (...args) => {
+    this.#renderer ??= (content) => this.html(content);
+    return this.#renderer(...args);
+  };
+  /**
+  * Sets the layout for the response.
+  *
+  * @param layout - The layout to set.
+  * @returns The layout function.
+  */
+  setLayout = (layout) => this.#layout = layout;
+  /**
+  * Gets the current layout for the response.
+  *
+  * @returns The current layout function.
+  */
+  getLayout = () => this.#layout;
+  /**
+  * `.setRenderer()` can set the layout in the custom middleware.
+  *
+  * @see {@link https://hono.dev/docs/api/context#render-setrenderer}
+  *
+  * @example
+  * ```tsx
+  * app.use('*', async (c, next) => {
+  *   c.setRenderer((content) => {
+  *     return c.html(
+  *       <html>
+  *         <body>
+  *           <p>{content}</p>
+  *         </body>
+  *       </html>
+  *     )
+  *   })
+  *   await next()
+  * })
+  * ```
+  */
+  setRenderer = (renderer) => {
+    this.#renderer = renderer;
+  };
+  /**
+  * `.header()` can set headers.
+  *
+  * @see {@link https://hono.dev/docs/api/context#header}
+  *
+  * @example
+  * ```ts
+  * app.get('/welcome', (c) => {
+  *   // Set headers
+  *   c.header('X-Message', 'Hello!')
+  *   c.header('Content-Type', 'text/plain')
+  *
+  *   // Append multiple headers using the append option (e.g. Vary)
+  *   c.header('Vary', 'Accept-Encoding', { append: true })
+  *   c.header('Vary', 'User-Agent', { append: true })
+  *
+  *   return c.body('Thank you for coming')
+  * })
+  * ```
+  */
+  header = (name, value, options) => {
+    if (this.finalized && !this.#res.bodyUsed) this.#res = createResponseInstance(this.#res.body, this.#res);
+    const headers = this.#res ? this.#res.headers : this.#preparedHeaders ??= new Headers();
+    if (value === void 0) headers.delete(name);
+    else if (options?.append) headers.append(name, value);
+    else headers.set(name, value);
+  };
+  status = (status) => {
+    this.#status = status;
+  };
+  /**
+  * `.set()` can set the value specified by the key.
+  *
+  * @see {@link https://hono.dev/docs/api/context#set-get}
+  *
+  * @example
+  * ```ts
+  * app.use('*', async (c, next) => {
+  *   c.set('message', 'Hono is hot!!')
+  *   await next()
+  * })
+  * ```
+  */
+  set = (key, value) => {
+    this.#var ??= /* @__PURE__ */ new Map();
+    this.#var.set(key, value);
+  };
+  /**
+  * `.get()` can use the value specified by the key.
+  *
+  * @see {@link https://hono.dev/docs/api/context#set-get}
+  *
+  * @example
+  * ```ts
+  * app.get('/', (c) => {
+  *   const message = c.get('message')
+  *   return c.text(`The message is "${message}"`)
+  * })
+  * ```
+  */
+  get = (key) => {
+    return this.#var ? this.#var.get(key) : void 0;
+  };
+  /**
+  * `.var` can access the value of a variable.
+  *
+  * @see {@link https://hono.dev/docs/api/context#var}
+  *
+  * @example
+  * ```ts
+  * const result = c.var.client.oneMethod()
+  * ```
+  */
+  get var() {
+    if (!this.#var) return {};
+    return Object.fromEntries(this.#var);
+  }
+  #newResponse(data, arg, headers) {
+    let responseHeaders = this.#res ? new Headers(this.#res.headers) : this.#preparedHeaders;
+    if (typeof arg === "object" && arg.headers) {
+      responseHeaders ??= new Headers();
+      for (const [key, value] of new Headers(arg.headers)) if (key === "set-cookie") responseHeaders.append(key, value);
+      else responseHeaders.set(key, value);
+    }
+    if (headers) {
+      if (!responseHeaders) {
+        let count = 0;
+        for (const k in headers) if (++count > 1 || typeof headers[k] !== "string") {
+          responseHeaders = new Headers();
+          break;
+        }
+      }
+      if (responseHeaders) for (const k in headers) {
+        const v = headers[k];
+        if (typeof v === "string") responseHeaders.set(k, v);
+        else {
+          responseHeaders.delete(k);
+          for (const v2 of v) responseHeaders.append(k, v2);
+        }
+      }
+    }
+    const status = typeof arg === "number" ? arg : arg?.status ?? this.#status;
+    return createResponseInstance(data, {
+      status,
+      headers: responseHeaders ?? headers
+    });
+  }
+  newResponse = (...args) => this.#newResponse(...args);
+  /**
+  * `.body()` can return the HTTP response.
+  * You can set headers with `.header()` and set HTTP status code with `.status`.
+  * This can also be set in `.text()`, `.json()` and so on.
+  *
+  * @see {@link https://hono.dev/docs/api/context#body}
+  *
+  * @example
+  * ```ts
+  * app.get('/welcome', (c) => {
+  *   // Set headers
+  *   c.header('X-Message', 'Hello!')
+  *   c.header('Content-Type', 'text/plain')
+  *   // Set HTTP status code
+  *   c.status(201)
+  *
+  *   // Return the response body
+  *   return c.body('Thank you for coming')
+  * })
+  * ```
+  */
+  body = (data, arg, headers) => this.#newResponse(data, arg, headers);
+  /**
+  * `.text()` can render text as `Content-Type:text/plain`.
+  *
+  * @see {@link https://hono.dev/docs/api/context#text}
+  *
+  * @example
+  * ```ts
+  * app.get('/say', (c) => {
+  *   return c.text('Hello!')
+  * })
+  * ```
+  */
+  text = (text, arg, headers) => {
+    return !this.#preparedHeaders && !this.#status && !arg && !headers && !this.finalized ? new Response(text) : this.#newResponse(text, arg, setDefaultContentType(TEXT_PLAIN, headers));
+  };
+  /**
+  * `.json()` can render JSON as `Content-Type:application/json`.
+  *
+  * @see {@link https://hono.dev/docs/api/context#json}
+  *
+  * @example
+  * ```ts
+  * app.get('/api', (c) => {
+  *   return c.json({ message: 'Hello!' })
+  * })
+  * ```
+  */
+  json = (object, arg, headers) => {
+    return this.#newResponse(JSON.stringify(object), arg, setDefaultContentType("application/json", headers));
+  };
+  html = (html, arg, headers) => {
+    const res = (html2) => this.#newResponse(html2, arg, setDefaultContentType("text/html; charset=UTF-8", headers));
+    return typeof html === "object" ? resolveCallback(html, HtmlEscapedCallbackPhase.Stringify, false, {}).then(res) : res(html);
+  };
+  /**
+  * `.redirect()` can Redirect, default status code is 302.
+  *
+  * @see {@link https://hono.dev/docs/api/context#redirect}
+  *
+  * @example
+  * ```ts
+  * app.get('/redirect', (c) => {
+  *   return c.redirect('/')
+  * })
+  * app.get('/redirect-permanently', (c) => {
+  *   return c.redirect('/', 301)
+  * })
+  * ```
+  */
+  redirect = (location, status) => {
+    const locationString = String(location);
+    this.header("Location", !/[^\x00-\xFF]/.test(locationString) ? locationString : encodeURI(locationString));
+    return this.newResponse(null, status ?? 302);
+  };
+  /**
+  * `.notFound()` can return the Not Found Response.
+  *
+  * @see {@link https://hono.dev/docs/api/context#notfound}
+  *
+  * @example
+  * ```ts
+  * app.get('/notfound', (c) => {
+  *   return c.notFound()
+  * })
+  * ```
+  */
+  notFound = () => {
+    this.#notFoundHandler ??= () => createResponseInstance();
+    return this.#notFoundHandler(this);
+  };
+};
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/compose.js
+var compose = (middleware, onError, onNotFound) => {
+  return (context, next) => {
+    let index = -1;
+    return dispatch(0);
+    async function dispatch(i) {
+      if (i <= index) throw new Error("next() called multiple times");
+      index = i;
+      let res;
+      let isError = false;
+      let handler;
+      if (middleware[i]) {
+        handler = middleware[i][0][0];
+        context.req.routeIndex = i;
+      } else handler = i === middleware.length && next || void 0;
+      if (handler) try {
+        res = await handler(context, () => dispatch(i + 1));
+      } catch (err) {
+        if (err instanceof Error && onError) {
+          context.error = err;
+          res = await onError(err, context);
+          isError = true;
+        } else throw err;
+      }
+      else if (context.finalized === false && onNotFound) res = await onNotFound(context);
+      if (res && (context.finalized === false || isError)) context.res = res;
+      return context;
+    }
+  };
+};
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/helper/route/index.js
+var matchedRoutes = (c) => c.req[GET_MATCH_RESULT][0].map(([[, route]]) => route);
+var routePath = (c, index) => matchedRoutes(c).at(index ?? c.req.routeIndex)?.path ?? "";
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/router.js
+var METHODS = [
+  "get",
+  "post",
+  "put",
+  "delete",
+  "options",
+  "patch",
+  "query"
+];
+var MESSAGE_MATCHER_IS_ALREADY_BUILT = "Can not add a route since the matcher is already built.";
+var UnsupportedPathError = class extends Error {
+};
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/utils/constants.js
+var COMPOSED_HANDLER = "__COMPOSED_HANDLER";
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/utils/mount.js
+var countTrailingSlashes = (path) => {
+  let index = path.length;
+  while (index > 0 && path.charCodeAt(index - 1) === 47) index--;
+  return path.length - index;
+};
+var getPathPrefixLength = (c, pathPrefix, routePath2) => {
+  if (!/[:*]/.test(pathPrefix)) return pathPrefix.length;
+  const path = c.req.path;
+  const matchResult = c.req[GET_MATCH_RESULT];
+  const paramNames = /* @__PURE__ */ new Set();
+  let length = 0;
+  for (const part of splitRoutingPath(pathPrefix)) {
+    if (part[0] === ":" && part.endsWith("}?")) throw new Error(`mount(): Optional regular expression parameters are not supported in "${routePath2}".`);
+    const pattern = getPattern(part);
+    if (pattern && pattern !== "*") {
+      const name = pattern[1];
+      if (paramNames.has(name)) throw new Error(`mount(): Duplicate path parameter "${name}" in "${routePath2}".`);
+      paramNames.add(name);
+    }
+    if (pattern && pattern !== "*" && pattern[2] !== true) {
+      const value = matchResult.length === 2 ? matchResult[1][matchResult[0][c.req.routeIndex][1][pattern[1]]] : matchResult[0][c.req.routeIndex][1][pattern[1]];
+      length += value.length + 1;
+    } else if (pattern || part.endsWith("*")) {
+      const end = path.indexOf("/", length + 1);
+      length = end === -1 ? path.length : end;
+    } else length += part.length + 1;
+  }
+  return length;
+};
+var createMountedRequest = (c, pathPrefix, routePath2) => {
+  if (/[^/]\*$/.test(routePath2)) throw new Error(`mount(): Wildcard must follow "/" in "${routePath2}".`);
+  const prefixLength = getPathPrefixLength(c, pathPrefix, routePath2);
+  const path = c.req.path.slice(prefixLength) || "/";
+  if (prefixLength > c.req.path.length || path[0] !== "/" || /\/(?:\.|%2e){1,2}(?:\/|$)/i.test(path)) throw new HTTPException(400, { message: "Invalid mounted path" });
+  const rawUrl = c.req.raw.url;
+  if (/^[^/?#]*\/\/[^/?#\\]*[?#\\]/.test(rawUrl)) throw new HTTPException(400, { message: "Invalid mounted path" });
+  const rawPathEnd = rawUrl.search(/[?#]/);
+  const rawTrailingSlashes = countTrailingSlashes(rawPathEnd === -1 ? rawUrl : rawUrl.slice(0, rawPathEnd));
+  if (rawTrailingSlashes > 1 && countTrailingSlashes(c.req.path) === rawTrailingSlashes - 1) throw new HTTPException(400, { message: "Invalid mounted path" });
+  const url = new URL(rawUrl);
+  url.pathname = path.replace(/[\\\t\n\r]/g, encodeURIComponent);
+  if (path.includes("%")) {
+    let decoded;
+    try {
+      decoded = decodeURI(path);
+    } catch {
+    }
+    if (decoded === void 0) {
+      if (tryDecode(url.pathname, (value) => decodeURI(value.replace(/%25/g, "%2525"))) !== path) throw new HTTPException(400, { message: "Invalid mounted path" });
+    }
+  }
+  return new Request(url, c.req.raw);
+};
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/hono-base.js
+var notFoundHandler = (c) => {
+  return c.text("404 Not Found", 404);
+};
+var errorHandler = (err, c) => {
+  if ("getResponse" in err) {
+    const res = err.getResponse();
+    return c.newResponse(res.body, res);
+  }
+  console.error(err);
+  return c.text("Internal Server Error", 500);
+};
+var Hono = class Hono2 {
+  get;
+  post;
+  put;
+  delete;
+  options;
+  patch;
+  query;
+  all;
+  on;
+  use;
+  router;
+  getPath;
+  _basePath = "/";
+  #path = "/";
+  routes = [];
+  constructor(options = {}) {
+    [...METHODS, "all"].forEach((method) => {
+      this[method] = (args1, ...args) => {
+        const methodName = method.toUpperCase();
+        if (typeof args1 === "string") this.#path = args1;
+        else this.#addRoute(methodName, this.#path, args1);
+        args.forEach((handler) => {
+          this.#addRoute(methodName, this.#path, handler);
+        });
+        return this;
+      };
+    });
+    this.on = (method, path, ...handlers) => {
+      for (const p of [path].flat()) {
+        this.#path = p;
+        for (const m of [method].flat()) {
+          const methodName = m.toUpperCase();
+          for (const handler of handlers) this.#addRoute(methodName, this.#path, handler);
+        }
+      }
+      return this;
+    };
+    this.use = (arg1, ...handlers) => {
+      if (typeof arg1 === "string") this.#path = arg1;
+      else {
+        this.#path = "*";
+        handlers.unshift(arg1);
+      }
+      handlers.forEach((handler) => {
+        this.#addRoute("ALL", this.#path, handler);
+      });
+      return this;
+    };
+    const { strict, ...optionsWithoutStrict } = options;
+    Object.assign(this, optionsWithoutStrict);
+    this.getPath = strict ?? true ? options.getPath ?? getPath : getPathNoStrict;
+  }
+  #clone() {
+    const clone = new Hono2({
+      router: this.router,
+      getPath: this.getPath
+    });
+    clone.errorHandler = this.errorHandler;
+    clone.#notFoundHandler = this.#notFoundHandler;
+    clone.routes = this.routes;
+    return clone;
+  }
+  #notFoundHandler = notFoundHandler;
+  errorHandler = errorHandler;
+  /**
+  * `.route()` allows grouping other Hono instance in routes.
+  *
+  * @see {@link https://hono.dev/docs/api/routing#grouping}
+  *
+  * @param {string} path - base Path
+  * @param {Hono} app - other Hono instance
+  * @returns {Hono} routed Hono instance
+  *
+  * @example
+  * ```ts
+  * const app = new Hono()
+  * const app2 = new Hono()
+  *
+  * app2.get("/user", (c) => c.text("user"))
+  * app.route("/api", app2) // GET /api/user
+  * ```
+  */
+  route(path, app) {
+    const subApp = this.basePath(path);
+    app.routes.map((r) => {
+      let handler;
+      if (app.errorHandler === errorHandler) handler = r.handler;
+      else {
+        handler = async (c, next) => (await compose([], app.errorHandler)(c, () => r.handler(c, next))).res;
+        handler[COMPOSED_HANDLER] = r.handler;
+      }
+      subApp.#addRoute(r.method, r.path, handler, r.basePath);
+    });
+    return this;
+  }
+  /**
+  * `.basePath()` allows base paths to be specified.
+  *
+  * @see {@link https://hono.dev/docs/api/routing#base-path}
+  *
+  * @param {string} path - base Path
+  * @returns {Hono} changed Hono instance
+  *
+  * @example
+  * ```ts
+  * const api = new Hono().basePath('/api')
+  * ```
+  */
+  basePath(path) {
+    const subApp = this.#clone();
+    subApp._basePath = mergePath(this._basePath, path);
+    return subApp;
+  }
+  /**
+  * `.onError()` handles an error and returns a customized Response.
+  *
+  * @see {@link https://hono.dev/docs/api/hono#error-handling}
+  *
+  * @param {ErrorHandler} handler - request Handler for error
+  * @returns {Hono} changed Hono instance
+  *
+  * @example
+  * ```ts
+  * app.onError((err, c) => {
+  *   console.error(`${err}`)
+  *   return c.text('Custom Error Message', 500)
+  * })
+  * ```
+  */
+  onError = (handler) => {
+    this.errorHandler = handler;
+    return this;
+  };
+  /**
+  * `.notFound()` allows you to customize a Not Found Response.
+  *
+  * @see {@link https://hono.dev/docs/api/hono#not-found}
+  *
+  * @param {NotFoundHandler} handler - request handler for not-found
+  * @returns {Hono} changed Hono instance
+  *
+  * @example
+  * ```ts
+  * app.notFound((c) => {
+  *   return c.text('Custom 404 Message', 404)
+  * })
+  * ```
+  */
+  notFound = (handler) => {
+    this.#notFoundHandler = handler;
+    return this;
+  };
+  /**
+  * `.mount()` allows you to mount applications built with other frameworks into your Hono application.
+  *
+  * @deprecated Use `mount()` from `hono/mount` instead. `.mount()` will be removed in v5.
+  *
+  * @see {@link https://hono.dev/docs/api/hono#mount}
+  *
+  * @param {string} path - base Path
+  * @param {Function} applicationHandler - other Request Handler
+  * @param {MountOptions} [options] - options of `.mount()`
+  * @returns {Hono} mounted Hono instance
+  * @throws {Error} If automatic request rewriting encounters duplicate path parameter names or an optional regular expression parameter.
+  * @throws {HTTPException} With status 400 if automatic request rewriting cannot safely preserve the routed path.
+  *
+  * @example
+  * ```ts
+  * import { Router as IttyRouter } from 'itty-router'
+  * import { Hono } from 'hono'
+  * // Create itty-router application
+  * const ittyRouter = IttyRouter()
+  * // GET /itty-router/hello
+  * ittyRouter.get('/hello', () => new Response('Hello from itty-router'))
+  *
+  * const app = new Hono()
+  * app.mount('/itty-router', ittyRouter.handle)
+  * ```
+  *
+  * @example
+  * ```ts
+  * const app = new Hono()
+  * // Send the request to another application without modification.
+  * app.mount('/app', anotherApp, {
+  *   replaceRequest: (req) => req,
+  * })
+  * ```
+  */
+  mount(path, applicationHandler, options) {
+    let replaceRequest;
+    let optionHandler;
+    if (options) {
+      if (typeof options === "function") optionHandler = options;
+      else {
+        optionHandler = options.optionHandler;
+        if (options.replaceRequest === false) replaceRequest = (request) => request;
+        else replaceRequest = options.replaceRequest;
+      }
+    }
+    const getOptions = optionHandler ? (c) => {
+      const options2 = optionHandler(c);
+      return Array.isArray(options2) ? options2 : [options2];
+    } : (c) => {
+      let executionContext = void 0;
+      try {
+        executionContext = c.executionCtx;
+      } catch {
+      }
+      return [c.env, executionContext];
+    };
+    const defaultReplaceRequest = (c) => {
+      const mountedRoutePath = routePath(c);
+      return createMountedRequest(c, mountedRoutePath.replace(/\/?\*$/, ""), mountedRoutePath);
+    };
+    const handler = async (c, next) => {
+      const res = await applicationHandler(replaceRequest ? replaceRequest(c.req.raw) : defaultReplaceRequest(c), ...getOptions(c));
+      if (res) return res;
+      await next();
+    };
+    this.#addRoute("ALL", mergePath(path, "*"), handler);
+    return this;
+  }
+  #addRoute(method, path, handler, baseRoutePath) {
+    path = mergePath(this._basePath, path);
+    const r = {
+      basePath: baseRoutePath !== void 0 ? mergePath(this._basePath, baseRoutePath) : this._basePath,
+      path,
+      method,
+      handler
+    };
+    this.router.add(method, path, [handler, r]);
+    this.routes.push(r);
+  }
+  #handleError(err, c) {
+    if (err instanceof Error) return this.errorHandler(err, c);
+    throw err;
+  }
+  #dispatch(request, executionCtx, env, method) {
+    if (method === "HEAD") return (async () => new Response(null, await this.#dispatch(request, executionCtx, env, "GET")))();
+    const path = this.getPath(request, { env });
+    const matchResult = this.router.match(method, path);
+    const c = new Context(request, {
+      path,
+      matchResult,
+      env,
+      executionCtx,
+      notFoundHandler: this.#notFoundHandler
+    });
+    if (matchResult[0].length === 1) {
+      let res;
+      try {
+        res = matchResult[0][0][0][0](c, async () => {
+          c.res = await this.#notFoundHandler(c);
+        });
+      } catch (err) {
+        return this.#handleError(err, c);
+      }
+      return res instanceof Promise ? res.then((resolved) => resolved || (c.finalized ? c.res : this.#notFoundHandler(c))).catch((err) => this.#handleError(err, c)) : res ?? this.#notFoundHandler(c);
+    }
+    const composed = compose(matchResult[0], this.errorHandler, this.#notFoundHandler);
+    return (async () => {
+      try {
+        const context = await composed(c);
+        if (!context.finalized) throw new Error("Context is not finalized. Did you forget to return a Response object or `await next()`?");
+        return context.res;
+      } catch (err) {
+        return this.#handleError(err, c);
+      }
+    })();
+  }
+  /**
+  * `.fetch()` will be entry point of your app.
+  *
+  * @see {@link https://hono.dev/docs/api/hono#fetch}
+  *
+  * @param {Request} request - request Object of request
+  * @param {Env} env - env Object
+  * @param {ExecutionContext} executionCtx - context of execution
+  * @returns {Response | Promise<Response>} response of request
+  *
+  */
+  fetch = (request, ...rest) => {
+    return this.#dispatch(request, rest[1], rest[0], request.method);
+  };
+  /**
+  * `.request()` is a useful method for testing.
+  * You can pass a URL or pathname to send a GET request.
+  * app will return a Response object.
+  * ```ts
+  * test('GET /hello is ok', async () => {
+  *   const res = await app.request('/hello')
+  *   expect(res.status).toBe(200)
+  * })
+  * ```
+  * @see https://hono.dev/docs/api/hono#request
+  */
+  request = (input, requestInit, Env, executionCtx) => {
+    if (input instanceof Request) return this.fetch(requestInit ? new Request(input, requestInit) : input, Env, executionCtx);
+    input = input.toString();
+    return this.fetch(new Request(/^https?:\/\//.test(input) ? input : `http://localhost${mergePath("/", input)}`, requestInit), Env, executionCtx);
+  };
+  /**
+  * `.fire()` automatically adds a global fetch event listener.
+  * This can be useful for environments that adhere to the Service Worker API, such as non-ES module Cloudflare Workers.
+  * @deprecated
+  * Use `fire` from `hono/service-worker` instead.
+  * ```ts
+  * import { Hono } from 'hono'
+  * import { fire } from 'hono/service-worker'
+  *
+  * const app = new Hono()
+  * // ...
+  * fire(app)
+  * ```
+  * @see https://hono.dev/docs/api/hono#fire
+  * @see https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API
+  * @see https://developers.cloudflare.com/workers/reference/migrate-to-module-workers/
+  */
+  fire = () => {
+    addEventListener("fetch", (event) => {
+      event.respondWith(this.#dispatch(event.request, event, void 0, event.request.method));
+    });
+  };
+};
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/router/utils.js
+var createNullObject = () => /* @__PURE__ */ Object.create(null);
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/router/reg-exp-router/matcher.js
+var emptyParam = [];
+function match(method, path) {
+  const matchers = this.buildAllMatchers();
+  const match2 = ((method2, path2) => {
+    const matcher = matchers[method2] || matchers["ALL"];
+    const staticMatch = matcher[2][path2];
+    if (staticMatch) return staticMatch;
+    const match3 = path2.match(matcher[0]);
+    if (!match3) return [[], emptyParam];
+    const index = match3.indexOf("", 1);
+    return [matcher[1][index], match3];
+  });
+  this.match = match2;
+  return match2(method, path);
+}
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/router/reg-exp-router/node.js
+var LABEL_REG_EXP_STR = "[^/]+";
+var ONLY_WILDCARD_REG_EXP_STR = "[^]*";
+var TAIL_WILDCARD_REG_EXP_STR = "(?:|/[^]*)";
+var PATH_ERROR = /* @__PURE__ */ Symbol();
+var regExpMetaChars = /* @__PURE__ */ new Set(".\\+*[^]$()");
+function compareKey(a, b) {
+  if (a.length === 1) return b.length === 1 ? a < b ? -1 : 1 : -1;
+  if (b.length === 1) return 1;
+  if (a === "[^]*" || a === "(?:|/[^]*)") return b === "[^]*" ? -1 : 1;
+  else if (b === "[^]*" || b === "(?:|/[^]*)") return -1;
+  if (a === "[^/]+") return 1;
+  else if (b === "[^/]+") return -1;
+  return a.length === b.length ? a < b ? -1 : 1 : b.length - a.length;
+}
+var Node = class Node2 {
+  #index;
+  #varIndex;
+  #children = createNullObject();
+  insert(tokens, index, paramMap, context, keys) {
+    let node = this;
+    for (let i = 0, len = tokens.length; i < len; i++) {
+      const token = tokens[i];
+      const pattern = token.length === 1 ? token === "*" ? i === len - 1 ? [
+        "",
+        "",
+        ONLY_WILDCARD_REG_EXP_STR
+      ] : [
+        "",
+        "",
+        LABEL_REG_EXP_STR
+      ] : null : token === "/*" ? [
+        "",
+        "",
+        TAIL_WILDCARD_REG_EXP_STR
+      ] : token.match(/^\:([^\{\}]+)(?:\{(.+)\})?$/);
+      let nextNode;
+      if (pattern) {
+        const name = pattern[1];
+        let regexpStr = pattern[2] || "[^/]+";
+        if (name && pattern[2]) {
+          if (new RegExp(regexpStr).test("")) throw PATH_ERROR;
+          regexpStr = regexpStr.replace(/^\((?!\?:)(?=[^)]+\)$)/, "(?:");
+          if (/\((?!\?:)/.test(regexpStr)) throw PATH_ERROR;
+          if (regexpStr.length === 1 && regExpMetaChars.has(regexpStr)) throw PATH_ERROR;
+        }
+        keys.push(regexpStr);
+        nextNode = node.#children[regexpStr];
+        if (!nextNode) {
+          if (regexpStr !== "[^]*" && regexpStr !== "(?:|/[^]*)") {
+            for (const k in node.#children) if ((regexpStr.length > 1 || k.length > 1) && k !== "[^]*" && k !== "(?:|/[^]*)") throw PATH_ERROR;
+          }
+          nextNode = node.#children[regexpStr] = new Node2();
+        }
+        if (name !== "") {
+          nextNode.#varIndex ??= context.varIndex++;
+          paramMap.push([name, nextNode.#varIndex]);
+        }
+      } else {
+        keys.push(token);
+        nextNode = node.#children[token];
+        if (!nextNode) {
+          for (const k in node.#children) if (k.length > 1 && k !== "[^]*" && k !== "(?:|/[^]*)") throw PATH_ERROR;
+          nextNode = node.#children[token] = new Node2();
+        }
+      }
+      node = nextNode;
+    }
+    if (node.#index !== void 0) throw PATH_ERROR;
+    node.#index = index;
+  }
+  buildRegExpStr() {
+    const strList = Object.keys(this.#children).sort(compareKey).map((k) => {
+      const c = this.#children[k];
+      const childStr = c.buildRegExpStr();
+      return childStr === "" ? "" : (typeof c.#varIndex === "number" ? `(${k})@${c.#varIndex}` : regExpMetaChars.has(k) ? `\\${k}` : k) + childStr;
+    }).filter(Boolean);
+    if (typeof this.#index === "number" && this.#index !== -1) strList.unshift(`#${this.#index}`);
+    if (strList.length === 0) return "";
+    if (strList.length === 1) return strList[0];
+    return "(?:" + strList.join("|") + ")";
+  }
+};
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/router/reg-exp-router/trie.js
+var Trie = class {
+  #context = { varIndex: 0 };
+  #root = new Node();
+  #index = 0;
+  paths = createNullObject();
+  insert(path, isStatic) {
+    const keys = [];
+    if (isStatic) {
+      this.#root.insert(path.split(""), -1, [], this.#context, keys);
+      this.paths[path] = [
+        -1,
+        [],
+        keys
+      ];
+      return;
+    }
+    const paramAssoc = [];
+    const groups = [];
+    let markedPath = path;
+    for (let i = 0; ; ) {
+      let replaced = false;
+      markedPath = markedPath.replace(/\{(?:\{[\d,]+\}|[^}])+\}/g, (m) => {
+        const mark = `@\\${i}`;
+        groups[i] = [mark, m];
+        i++;
+        replaced = true;
+        return mark;
+      });
+      if (!replaced) break;
+    }
+    const tokens = markedPath.match(/(?::[^\/]+)|(?:\/\*$)|./gs) || [];
+    for (let i = groups.length - 1; i >= 0; i--) {
+      const [mark] = groups[i];
+      for (let j = tokens.length - 1; j >= 0; j--) if (tokens[j].indexOf(mark) !== -1) {
+        tokens[j] = tokens[j].replace(mark, groups[i][1]);
+        break;
+      }
+    }
+    this.#root.insert(tokens, this.#index, paramAssoc, this.#context, keys);
+    this.paths[path] = [
+      this.#index++,
+      paramAssoc,
+      keys
+    ];
+  }
+  buildRegExp() {
+    let regexp = this.#root.buildRegExpStr();
+    if (regexp === "") return [
+      /^$/,
+      [],
+      []
+    ];
+    let captureIndex = 0;
+    const indexReplacementMap = [];
+    const paramReplacementMap = [];
+    regexp = regexp.replace(/#(\d+)|@(\d+)|\.\*\$/g, (_, handlerIndex, paramIndex) => {
+      if (handlerIndex !== void 0) {
+        indexReplacementMap[++captureIndex] = Number(handlerIndex);
+        return "$()";
+      }
+      if (paramIndex !== void 0) {
+        paramReplacementMap[Number(paramIndex)] = ++captureIndex;
+        return "";
+      }
+      return "";
+    });
+    return [
+      new RegExp(`^${regexp}`),
+      indexReplacementMap,
+      paramReplacementMap
+    ];
+  }
+};
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/router/reg-exp-router/router.js
+function endsWithWildcard(keys) {
+  const tail = keys[keys.length - 1];
+  return tail === "[^]*" || tail === "(?:|/[^]*)";
+}
+function covers(wildcard, target) {
+  const last = wildcard.length - 1;
+  for (let i = 0; i < last; i++) if (wildcard[i] !== target[i]) return false;
+  return wildcard[last] === "[^]*" || target.length === last || target[last] === "/";
+}
+var RegExpRouter = class {
+  name = "RegExpRouter";
+  #handlers;
+  #tries;
+  constructor() {
+    this.#handlers = { ["ALL"]: [] };
+    this.#tries = { ["ALL"]: new Trie() };
+  }
+  #insertPath(method, path) {
+    try {
+      this.#tries[method].insert(path, !/\*|\/:/.test(path));
+    } catch (e) {
+      throw e === PATH_ERROR ? new UnsupportedPathError(path) : e;
+    }
+  }
+  add(method, path, handler) {
+    const handlers = this.#handlers;
+    if (!handlers) throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
+    const tries = this.#tries;
+    if (!handlers[method]) {
+      tries[method] = new Trie();
+      handlers[method] = [...handlers["ALL"]];
+      for (const p in tries["ALL"].paths) this.#insertPath(method, p);
+    }
+    if (path === "/*") path = "*";
+    const methods = method === "ALL" ? Object.keys(handlers) : [method];
+    const paths = checkOptionalParameter(path) || [path];
+    for (const path2 of paths) for (const m of methods) {
+      if (!tries[m].paths[path2]) this.#insertPath(m, path2);
+      handlers[m].push([handler, path2]);
+    }
+  }
+  match = match;
+  buildAllMatchers() {
+    const matchers = createNullObject();
+    for (const method of Object.keys(this.#handlers)) matchers[method] = this.#buildMatcher(method);
+    this.#handlers = this.#tries = void 0;
+    return matchers;
+  }
+  #buildMatcher(method) {
+    const handlers = this.#handlers[method];
+    const trie = this.#tries[method];
+    const staticMap = createNullObject();
+    const handlerData = [];
+    const [regexp, indexReplacementMap, paramReplacementMap] = trie.buildRegExp();
+    const own = createNullObject();
+    const entries = handlers.map(([h, p], i) => {
+      (own[p] ??= []).push(i);
+      return [h, trie.paths[p][1].reduceRight((map, [key, varIndex]) => {
+        map[key] = paramReplacementMap[varIndex];
+        return map;
+      }, createNullObject())];
+    });
+    const wildcards = Object.keys(own).filter((p) => endsWithWildcard(trie.paths[p][2]));
+    for (const path in trie.paths) {
+      const [index, , keys] = trie.paths[path];
+      const indexes = [...own[path]];
+      for (const p of wildcards) if (p !== path && covers(trie.paths[p][2], keys)) indexes.push(...own[p]);
+      const data = indexes.sort((a, b) => a - b).map((i) => entries[i]);
+      if (index === -1) {
+        const last = Math.max(-1, ...data.flatMap(([, map]) => Object.values(map)));
+        staticMap[path] = [data, last === -1 ? emptyParam : path.match(regexp).slice(0, last + 1)];
+      } else handlerData[index] = data;
+    }
+    return [
+      regexp,
+      indexReplacementMap.map((i) => handlerData[i]),
+      staticMap
+    ];
+  }
+};
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/router/smart-router/router.js
+var SmartRouter = class {
+  name = "SmartRouter";
+  #routers = [];
+  #routes = [];
+  constructor(init) {
+    this.#routers = init.routers;
+  }
+  add(method, path, handler) {
+    if (!this.#routes) throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
+    this.#routes.push([
+      method,
+      path,
+      handler
+    ]);
+  }
+  match(method, path) {
+    if (!this.#routes) throw new Error("Fatal error");
+    const routers = this.#routers;
+    const routes = this.#routes;
+    const len = routers.length;
+    let i = 0;
+    let res;
+    for (; i < len; i++) {
+      const router = routers[i];
+      try {
+        for (let i2 = 0, len2 = routes.length; i2 < len2; i2++) router.add(...routes[i2]);
+        res = router.match(method, path);
+      } catch (e) {
+        if (e instanceof UnsupportedPathError) continue;
+        throw e;
+      }
+      this.match = router.match.bind(router);
+      this.#routers = [router];
+      this.#routes = void 0;
+      break;
+    }
+    if (i === len) throw new Error("Fatal error");
+    this.name = `SmartRouter + ${this.activeRouter.name}`;
+    return res;
+  }
+  get activeRouter() {
+    if (this.#routes || this.#routers.length !== 1) throw new Error("No active router has been determined yet.");
+    return this.#routers[0];
+  }
+};
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/router/trie-router/node.js
+var emptyParams = createNullObject();
+var order = 0;
+var Node3 = class Node4 {
+  #methods = [];
+  #children = createNullObject();
+  #patterns = [];
+  #pattern;
+  #params = emptyParams;
+  insert(method, path, handler) {
+    let curNode = this;
+    const parts = splitRoutingPath(path);
+    const possibleKeys = /* @__PURE__ */ new Set();
+    let i = 0;
+    for (const p of parts) {
+      const nextP = parts[++i];
+      const pattern = getPattern(p, nextP) || (nextP === void 0 && p && p.indexOf("*") === p.length - 1 ? p : null);
+      const isParam = Array.isArray(pattern);
+      const key = isParam ? pattern[0] : pattern || p;
+      const child = curNode.#children[key] ||= new Node4();
+      if (pattern && !child.#pattern) {
+        child.#pattern = pattern;
+        curNode.#patterns.push(child);
+      }
+      curNode = child;
+      if (isParam) possibleKeys.add(pattern[1]);
+    }
+    const methodMap = createNullObject();
+    methodMap[method] = {
+      handler,
+      possibleKeys: [...possibleKeys],
+      score: ++order
+    };
+    curNode.#methods.push(methodMap);
+  }
+  #pushHandlerSets(handlerSets, node, method, nodeParams, params) {
+    for (let i = 0, len = node.#methods.length; i < len; i++) {
+      const m = node.#methods[i];
+      const handlerSet = m[method] || m["ALL"];
+      if (handlerSet) {
+        handlerSet.params = createNullObject();
+        handlerSets.push(handlerSet);
+        for (let i2 = 0, len2 = handlerSet.possibleKeys.length; i2 < len2; i2++) {
+          const key = handlerSet.possibleKeys[i2];
+          handlerSet.params[key] = params?.[key] && !i2 ? params[key] : nodeParams[key] ?? params?.[key];
+        }
+      }
+    }
+  }
+  search(method, path) {
+    const handlerSets = [];
+    this.#params = emptyParams;
+    let curNodes = [this];
+    const parts = splitPath(path);
+    const curNodesQueue = [];
+    const len = parts.length;
+    let partOffsets = null;
+    for (let i = 0; i < len; i++) {
+      const part = parts[i];
+      const isLast = i === len - 1;
+      const tempNodes = [];
+      for (let j = 0, len2 = curNodes.length; j < len2; j++) {
+        const node = curNodes[j];
+        const nextNode = node.#children[part];
+        if (nextNode) {
+          nextNode.#params = node.#params;
+          if (isLast) {
+            if (nextNode.#children["*"]) this.#pushHandlerSets(handlerSets, nextNode.#children["*"], method, node.#params);
+            this.#pushHandlerSets(handlerSets, nextNode, method, node.#params);
+          } else tempNodes.push(nextNode);
+        }
+        for (const child of node.#patterns) {
+          const pattern = child.#pattern;
+          const params = node.#params === emptyParams ? {} : { ...node.#params };
+          if (typeof pattern === "string") {
+            if (pattern === "*" || part.startsWith(pattern.slice(0, -1))) {
+              this.#pushHandlerSets(handlerSets, child, method, node.#params);
+              if (pattern === "*") {
+                child.#params = params;
+                tempNodes.push(child);
+              }
+            }
+            continue;
+          }
+          const [, name, matcher] = pattern;
+          if (!part && matcher === true) continue;
+          if (matcher !== true) {
+            if (!partOffsets) {
+              partOffsets = [];
+              let offset = path[0] === "/" ? 1 : 0;
+              for (let p = 0; p < len; p++) {
+                partOffsets[p] = offset;
+                offset += parts[p].length + 1;
+              }
+            }
+            const restPathString = path.slice(partOffsets[i]);
+            const m = matcher.exec(restPathString);
+            if (m) {
+              if (!Object.hasOwn(params, name)) params[name] = m[0];
+              this.#pushHandlerSets(handlerSets, child, method, node.#params, params);
+              if (m[0].length === restPathString.length && child.#children["*"]) this.#pushHandlerSets(handlerSets, child.#children["*"], method, node.#params, params);
+              for (const _ in child.#children) {
+                child.#params = params;
+                const componentCount = m[0].match(/\//g)?.length ?? 0;
+                (curNodesQueue[componentCount] ||= []).push(child);
+                break;
+              }
+              continue;
+            }
+          }
+          if (matcher === true || matcher.test(part)) {
+            if (!Object.hasOwn(params, name)) params[name] = part;
+            if (isLast) {
+              this.#pushHandlerSets(handlerSets, child, method, params, node.#params);
+              if (child.#children["*"]) this.#pushHandlerSets(handlerSets, child.#children["*"], method, params, node.#params);
+            } else {
+              child.#params = params;
+              tempNodes.push(child);
+            }
+          }
+        }
+      }
+      const shifted = curNodesQueue.shift();
+      curNodes = shifted ? tempNodes.concat(shifted) : tempNodes;
+    }
+    if (handlerSets[1]) handlerSets.sort((a, b) => {
+      return a.score - b.score;
+    });
+    return [handlerSets.map(({ handler, params }) => [handler, params])];
+  }
+};
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/router/trie-router/router.js
+var TrieRouter = class {
+  name = "TrieRouter";
+  #node = new Node3();
+  add(method, path, handler) {
+    for (const result of checkOptionalParameter(path) || [path]) this.#node.insert(method, result, handler);
+  }
+  match(method, path) {
+    return this.#node.search(method, path);
+  }
+};
+
+// node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/hono.js
+var Hono3 = class extends Hono {
+  /**
+  * Creates an instance of the Hono class.
+  *
+  * @param options - Optional configuration options for the Hono instance.
+  */
+  constructor(options = {}) {
+    super(options);
+    this.router = options.router ?? new SmartRouter({ routers: [new RegExpRouter(), new TrieRouter()] });
+  }
+};
+
+// src/server/panel/ui-assets.generated.ts
+var bytes = (base64) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+var UI_ASSETS = {
+  "/": { contentType: "text/html; charset=utf-8", body: '<!doctype html>\n<html lang="en">\n  <head>\n    <meta charset="utf-8" />\n    <meta name="viewport" content="width=device-width, initial-scale=1" />\n    <meta name="color-scheme" content="dark light" />\n    <meta name="theme-color" content="#0f0f0f" />\n    <title>Switch</title>\n    <link rel="icon" href="/panel/assets/icon-B-5JUB31.svg" type="image/svg+xml" />\n    <script type="module" crossorigin src="/panel/assets/index-DKc7wYJU.js"></script>\n    <link rel="stylesheet" crossorigin href="/panel/assets/style-BvDaNuts.css">\n    <link rel="manifest" href="/panel/assets/manifest-1a37e453.webmanifest" />\n  </head>\n  <body>\n    <div id="root"></div>\n  </body>\n</html>\n' },
+  "/panel/assets/icon-192-8d580653.png": { contentType: "image/png", body: bytes("iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAAGQklEQVR42u3dPY4jVRSG4drBdTgBgSEkcgAhyAFCZPRkSAQUEhGCiGBEgORoAmICEmRNQkgvgKCX0BkbYAG9BKMjqiVr1J62y2XX/Xmu9Catabfn1PnuPX9V1XUZrJTSMqV0k1LapJS2KaW7lNJ9SmmHKrgfrul2uMZxrZddq2tw+D6ldJtSeuAgzfIw+EBfvSBSSovhP2pnx7tOivCRRW27/dbFxYlsiz4VUkrrIe5zMXEO4UNrOz6cCLmfCEOGL6nFJZPmTY6Ov5Lc4srJ8ioX5+/t+pjpNOjndn6xPmbPDeaq6avwIKdK0eKazi/eR455wYLzgwg4P4hgegGI+VFMTqDaA9WhCev8DIoS6afo8GpyoeRm2eocAUh6UXxSfM5gGwOiBjanOv9S6IPKQqGlqg9UhY68k4vBUCNrDS9okD0T+zMUamYp9odc4MCwGwOhBRZGHmBEQtcXusOSX7SeDAt/0HQYNDyhl1HQErf7AjD3g+bmg8T/kAcMb+tgDLTIjbl/tH2fgPEHND0WYfoTTU+H6gCj6Y4wI6BlCAAEABAAQAAAAQAEABAAQAAAAQAEABAAQAAAAQAEABAAQAAAAQAEABAAQAAAAQAEABAAQAAAAQAEABDAlXjx3ovdx599tPv65692r978tNv89cvuj39+3/3575umCRuELcImYZuwUdiKACrggw/f37384cvdr3+/bt7RTyVsFrYLGxJAYcQuFjsaR56GsGXYlAAKcPw4zjntZQjb1iaErpZQx45/3ROhltCoeAF88c3nktmZkuewPQHMyI+/fc8ZZyauAQHMUNJU2cmrYlRq6bTj/GhZBB3nR8siKEoAnP8853zs9u4TP5vSrvFZBCDhzaJKEzb79OUnR9s4/m38zrlVtZIS466UUienPt7xY2c/JxSJ343POEcIpZRIuxKaXOr8x/Hd628njcHjs+IzxwqxhGZZ9gLQ4T3O2S45ohCfPWYTimtHAGcanoM/n3ReY6eNvzEmWc59dihrARhsy6vsOKYMHdeQAOz+Fwl75oixx+RkOZ8Cndi/TOZ0qlM3p5xzgS7Xyg8nf3e1Z+5rdGp1KNeKUJYCiFvxOPrh0CeHcYP4DqeEQnFNCcDIw9lEgyqX6xTfpfQRiewEEDsLR8979x97CuQ4KNep/rj55FozWjlWg7ITwCnHamucMth2LeI7lRi+ZSsA5c/D5FpKLLkcmp0AdH/Lm7M/tmiRY1c4OwGY/CyvmXTsqR3XlgAmOk6VP8vM2wiAAAiAAAiAAAiAAAiAACTBkmACUAZVBiUAjTCNMAIwCmEUwjAcZzcMZxwaxqHdEAM3xLglEm6JdFM83BTvsSjwWBQPxoIHY3k0Ijwa0cNx4eG4Ho8Oj0f3ggx4QYZXJMErkrwkD16S5zWp8JrUGgXgRdnKsk0LgAg4f/MCIALO37wAJMZu0iGAvRKpPsE8VaZSSp1VC+CxWaZjfN1HtJTQ5GpGAPstewN0lyNsm/tsT9MC2BeCE2HaHb82x69aAPuhUdyKp2I0rrITtqsl1GlSAG+XTmMXe+x+xnEuef4/mQ1bPHaJw0alljQJACAAgAAAAgAIACAAgAAAAgAIACAAgABAAIwAAgAIACAAgAAAAgAIACAAgAAAAgAIACAAgAAAAgAIACAAoEAB3DMEGuU+BHDHEGiUuxDAliHQKNsQwIYh0CibEMANQ6BRbkIAS4ZAoyy7WCmlB8ZAYzx0jyuldMsgaIzbfQH0DILG6PcFIA9Am/H/ngh0hNFOB/jtJQxCk+HPngAWDINGWHRPLWMRaGL84dCSDKO55PcJEZgORb3Tn8+tlNKaoVAp6+6YJRdAU7H/gVzAfBCqmft5NvZ/QgTuE0A9c/9jlu4wquz6niCAlVAIhYc+q+6cZUQCVY08jBSBqhDqrfocKQINMtTT8BohgIWkGCUkvQeH3YgAnJ8IwPknEYGcANnE/FdzftUhVF3tGdkn0CzDHE2uvsthDR1jeQGuGe+vutzWMEDnNMAld/1Nl/MaRqnlBpg81j95pHlmIaxVijBRhWfdlbqcCGhixz+yd9BLlvFMctvPUtOf4VToh6dSS5rbTmpvB19Ydq2uQRA3QxVpO8R9Toq6dva74dpuhmudhcP/B5OpmctabkcDAAAAAElFTkSuQmCC") },
+  "/panel/assets/icon-512-0842431f.png": { contentType: "image/png", body: bytes("iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAYAAAD0eNT6AAAT3ElEQVR42u3dr44cxxYH4HmDNjQImAQ6ZIGtIFsDrCjMXnalC7KWjCJHWsnAusDSIIOQBg4IiUYmF9oPEDDYaFjogvsA+wh7dVY90WZjj/fPzHRVna+lDyW2d3umq35ddapqMnEVcXVdNxscd10377qu77puecGq67ozgMKtLrVd/dCmHa/bOS2+K2MnPx0egHgYFsPDcarBABI6HdrAxdAmRts41VO4Wujs71zo7HX0ANcLButQcEeP4qqhw386DHcZrgfY7rRCP7SxAoGriE7/YJjXWnpAAfZmObS9B3oi1747/UiiJx5CgNGdDG2yMODS6QMIAy7X7eb0j8znA1RbN3CkZsB13bf9hYcHoBkLowKuTR3/kWI+gOaLB4/0eK6Lw/zm9gFy1QqYHkjc8c9tzgOQftOhuSCg4wdAEHA1OsdvqB+AjVMDesx2Ov6Zjh+AawYBpxZW3PFPVfUDcMtVA04orKzzn/viArAlcz2r4X4ATAu4Cqvu731BAdix3moBb/0AGA1wjdT5e+sHYLTRAD3x/jv+A6f0AVCAlYOG9ruhj538AChpJ0EbCO2483dMLwClWuipd7OpjyF/AGqYErB50Bbn+w35A1DTlIC6gC3M9/syAVAjdQG28wUgKdsIK/YDQHGga9OWvh98WQBozAdbCG/u/FX6A9DyCgEhQOcPgBCg89f5AyAE6PwBQAjQ+QOAEKDzBwAhoM4AYKkfAAxLBG3yAwA2C7K9LwAkMm+183ewDwBsdtRa53/gQwWAKzlopfOfDmcj+1AB4Muiz5y2EAAs9wOAay4PVPEPAFYGKPoDAEWBZRf9mfcHgNvXAxyY9wcA9QDFdv69DwsAtqovvfOf+ZAAYCdmJZ/wd+IDAoCdOCny5EBD/wCQbCrA0D8AJJwKMPQPAPubCnDELwDkNB+785/6EABgFNMxA8DSBwAAo1gq/AMABYEK/wBAQaCT/gCgZUf76vzt+AcABY0C7GWHQMv+ACDZssDh7f/UjQaAopzudBTA2z8AJBsF8PYPAAlHAVT+A0DCFQEq/wEg2b4A3v4BIOEogD3/AaAay211/gduJgBU5WAbAWDhRgJAVRbbWPrnRgJAfe4o/gMAxYDXCgArNxAAqrRS/AcAigGvHAB6Nw4Aqtbb+Q8A8jkx/A8ApgEM/wOAaQDD/wCQexrA8D8AJJwG6Lru2I0CgKYcO/kPAPJZ2vsfAHK6sykAPHWDAKBJTy3/AwDLAR3+AwAJrMz/A4A6gL8CwMyNAYCmzT4VAOZuDAA0bW79PwDYD+A8AJy6MQDQtNPLnf/UTQGAFKYKAAEgcyGgAkAASFgI2HXdwg0BgBQWVgAAQOaVAFYAAEDClQBuBgDkYQUAAGRdCSAAAEDOAHDsRgBAKsf2AACAjHsBdF3XuxEAkEpvDwAAyLgXgAAAAAIAAJAkAKzcCABIZWUXQABISAAAAAEAABAAAAABAAAQAAAAAQAAEAAAAAEAABAAAAABAAAQAAAAAQAAEAAAAAEAABAAAAABAAAQAAAAAQAABAAAQAAAAAQAAEAAAAAEAABAAAAABAAAQAAAAAQAAEAAAAAEAABAAAAABAAAQAAAAAQAAEAAAAAEAAAQAAAAAQAAEAAAAAEAABAAAAABAAAQAAAAAQAAEAAAAAEAABAAAAABAAAQAAAAAQAAEAAAAAEAABAAAEAAAAAEAABAAAAABAAAQAAAAAQAAEAAAAAEAABAAAAABAAAQAAAAAQAAEAAAAAEAABAAAAABAAAQACgWN9+d+/sweP7Z//+z7/OvXr38mz+/vW5tx/7s//+7x0UK76j6+9rfHfX3+P4Tsd32zOOAEB6d7+6+1dHHw3lL3+80YGQQnzX1+EgnoF4FrQJCAA03eE/Onx49vzNM509fCIUxLMRz4hAgABA9b659/XZ4YsnOny4QSCIZyeeIW0JAgA6fRAGQACgLD/8+P154ZMGG3YnnrF41rQ5CACM/rYf85a///mbxhn2KJ65ePaMCiAAsPeO/+dff9IQQwHiWRQEEADY+Rp9w/xQ7vSAvQYQAPDGD0YEQADg5mv3Y55Rowr1iWfXngIIANyoql9xH9RfLGjVAAIA5vlBfQAIAPxT7E2usYR2xTOurUMA4G9Ffnbugzw7CyoSRADAXD+oDUAAIFuFv6V9YMmglQICAIb8AVMCCAC0XOVvyB+4PCVglYAAQOPz/Ro74HPUBQgANCjOE9fAAV8SbYU2UwCgEYr9gOsWB2o7BQB0/oAQgACAzh8QAhAA0PkDQgACADp/QAhAAEC1P2B1AAIA1vkD9glAAGDrO/xpoGA73n7sz+bvX58fnxtvvg8e3z+3acvc+G/r/y/+TPzZ+Dvi72rp3tgxUACgsL39be8Lt9sPPzrs6Lx3cThO/J3xd8e/Ufs5HNHWODtAAKCQU/0c7APX9+rdy/Mh7TFOw4t/M/7t+BlqDUxOERQAUPEPVXVcY3X6XwoDtQV5KwMEABT9QRWdVQ1z1/Ez1hTqFQUKAJj3h2I7/hrnq+NnriEIqAcQABiBeX/YPL/fQscUv0PpdQLRFmmTBQD2JCqJNfLw6eV7UW3f2jMfv1PJywmjTdI2CwBY7w86oYTh3/4AAgA7FhuLaOzh70PQmTqf+F1LnAKMtkkbLQCg6h/2VuSXcT16/M4lFglaFSAAsKMHXtU/6GxKfimINsoGQQIAW/b8zTONPgydjPnmv08JlPRyEG2Vz0UAYItLgTT8oPOvJQTYG0AAwHa/YP/5hOeC2CZYAMCyP9D5Jw0BRmoEACz7A4VlCQuGLQsUADD3D+b8k9YEqAUQADD3D4aRE04fqgUQAPD2D9b5J90nwCiAAIB1/+DNMeFIon0BBACuya5/qPjXDrSwMiDaMp+DAIA9/8G8f8J6ANM5AgCW/oFz5Ucy5lHClgQKACj+g896+7HXBuxY3GPFgAgAhTp88URnQEoPHt/XBuxY3OOxPt9o23wGAgAblLKNJ+zTq3cvPf97Evd6rOJO918AwPA/GB5O2M74nAUADP+DNf8J9wYwDSAAYPgfvBUmHAUwDSAA8JnNOnQGePun9VEAmzwJAFzy6PChDgGb/tD85kDR1rn/AgD2/if5lr+e/XzTjs4GEAAw/4/T/jz7CbcdF/wEAMz/k5y54Lxtj89eAKCA3bnAxj82BrLrowBAwkM6wPC/aQCHPgkAJNuaEwz/M8Y0gBEgAQAFgKj+J2Eb5DsgADDQKZCJ4V/TkMF9FwBsxjHSZhzg2F/GLES2CZQA4MGzAgDz/ySsAxAEBQBDb1YAkMjbj73nvlDx2ZgKEgAQAGAn5u9fe+4LFZ+NACAAYAkgaPS9jFgKKADQUuqGMR2+eOK5L1R8NkaDBAAEAFD4pSBZABAAaKnwBgQASggACkIFAJsA6RRI5Jt7X3vuCxWfjc2ABAAEANDga498HwQABADQ4GuPfB8EAAQA0OBrj3wfBAAEANDga498HwQABADQ4GuPfB8EAAQA0OBrj3wfBAAEACwD9NxbBigACADYCAgbAWEjIAQAWwGDAICtgBEABABwGBAOA0IAaJTjgHEcMCVwHLAAQOMPHYzJW5/RSGFQAEAAICGFXwqSBQABgJEKb2Bsd7+669kvTHwmCkIFAPbs2+/u6RSwEoB0LyLR9rn3AoDNgHQKKAQk2VSk+y4A0HVnv/zxRsdAGvF999znboN8BwQALAVEHQAJ5/8tARQAsBKApH748XvPfiHiszANJABgJQB4AzQCqRBUAKDlITgwDcBYbY/PXgBAISCmAUg2/K8AUADgkudvnukUsBqA5l88oq1z7wUALnh0+FCnQDo2g8m3CVm0de6/AIA6AJL7+defPP8jiXtv/l8AcCPUAcBovrn3ted/z+Kem/ZBACjI4YsnOgSMAtDs23+0ce6/AEBBqRyMAmhnfM4CAKYBwMZANv4x/C8AYBoA7A5n11HD/wIApgFgR95+7LUBOxb32PA/AkDB5u9f6xBIySExbR46Fm2az0AAoNDtOcHmQDb9se2zAEABfv/zN50BabcItlnMdjcZG7O4ONoyn4MAgLMBwN4ASdb82/tfAEAxIBg2TjydqPhPAKDC5A7qAcz7G8kRADAKAKPMHwsBN+v8S6gj8vYvAGBJINwqBCgKvF7RXwmdv6V/AgANDOOBlQEq/k3fCACoBQAhQOdv7l8AQC0AqAkw52/uXwDAvgAgBKTu/K37FwBotLAH7BNgnb+CTQEAZwTA6HPNGTuc+J1LrA0SygQALAuEvRYHZpoSiN+1lGI/y/4EACwLBEcJ78GYR/pa9icAoBGAYr392J89eHy/uWc+fqf43YQvBACKHAKEUrx697KJpWjxO8TvUvoUjDZZAGDPDYNVAfDlIsEag0D8zDVsABZtkDX/AgBWBUDRQaCGOer4GWva+VPVvwCAbYKhmhUD0WmVtHQwfpb4mWqb1rPdrwCA/b+h2jqBscLAutMvfX7fuQwCAOoBoPmRgahkj2r7XXRs8XfG3x3/Ru2B3by/AID9AaDp5YSxsU102Icvnpx33mFTxxf/bf3/xZ+JPxt/R8nL96z3FwDcCEWBAIr+BABqFm8eGipg26Jt0cYKAFgZACRbRqltFQAQAgCdPwIAQgCg80cAQAgAdP4IAAgBgM4fAQCrAwDV/ggA2CcAsM4fAYC97Rho22Dg8va+dvgTAEhydoADhID1OQj29hcASHaKoOJAUOznVD8BgMR1AaYEIN+Qv/l+BABMCYAhfwQAMovjSzWQ0K54xrV1CAB8dpVAnGGusYR2xDOtyh8BALUBYK4fBAA2rxR4/uaZhhQqFM+uCn8EAG5dJGjJINSztE+RHwIA6gPAPD8IABgRAG/8IACwhSAQ84yKBWH/xX3x7On4EQAoYtWA6QHY/TC/qn4EAIodFYjzxO0sCNvbuS+eKW/7CAAIA6DTBwGAevYUeHT48HzeUiCAf3b48WzEM2LtPgIAzQeCB4/vn+9N/urdS6GAVJ19fOfjux/PgA4fAQCGvQbWwWAdDqLwKbz92OtAKFp8R9ff13Unv+7ordFHAAAABAAAQAAAAAQAAEAAAAAEAABAAAAABAAAQAAAAAQAABAAAAABAAAQAAAAAQAAEAAAAAEAABAAAAABAAAQAAAAAQAAEAAAAAEAABAAAAABAAAQAAAAAQAAEAAAQABwEwBAAAAABAAAQAAAAAQAAEAAAAAEAABAAAAABAAAQAAAAAQAAEAAAAAEAABAAAAABAAAQAAAAAQAAEAAAAABAAAQAAAAAQAAEAAAAAEAABAAAAABAAAQAAAAAQAAEAAAAAEAABAAAAABAAAQAAAAAQAAEAAAAAEAAAQAAEAAAAAEAABAAAAABAAAQAAAAAQAAKC4ALByIwAglVUEgKUbAQCpLAUAABAAAIAsAaB3IwAglT4CwNyNAIBU5hEAjt0IAEjlOALAzI0AgFRmAgAAZAwAcbkRAJDHZH11XXfqhgBACqcXA4C9AAAgyx4AFwLAwg0BgBQWFwOAvQAAIMseABcCgJUAAJBpBcAQAKZuCACkMJ1cvKwEAIBEKwCsBACAhCsAFAICQMICQIWAAJCwAPBCALjjxgBA0+5MPnV1XbdycwCgSavJ566u63o3CACa1G8KAE/dIABo0tNNAUAdAABkmv+3HwAAJFr//4kAcOxGAUBTjq8SAA7cKABoysHkKlfXdSduFgA04WRy1ctyQABIsPzPNAAAJB/+Nw0AAAmH/00DAEDC4X/TAACQdPjf4UAAUL3V5KZX13VHbiAAVOnoNgHA2QAAUKc7k9tcXdct3EQAqMpicttLMSAAJCn+c0IgAFRrOdnWpRgQABIU/9kZEACqdDLZ9mUUAACSvf1fWBJ46uYCQJFOb730b0MImLvBAFCk+WRXl1EAAEj29m8UAAASvv1fGgWwIgAACqn83/nbvxUBAJCg8t++AACQbN3/FQLAzI0HgFHNJmNczggAgNEsJ2NdXddNfQAAMIrpZMzLskAAaHDZn4JAAEhe+KcgEACSFv5tCAG9DwUAdqqflHbZIRAAdjv0v7cd/0wFAIChf1MBAGDof2MIWPmwAGArVpNarq7rDoaziX1wAHBz0ZceTGq6nBgIALd2NKnx6rpu4cMDgBtZTGq+1AMAQMPz/l84MEg9AABcfd5/OmnhGooCfagA8GUHk5YuRYEA0GjRn6ODAeDG5pOWLysDAKCxiv9rhIAPPmwAOPdhkuUaTg60PBCA9Mv9ij3hTwgAAJ2/EAAAOn8hAAB0/kIAAOj8hQAA0PlfNQRYIghAc0v9dP42CwLAJj8u2wYD0LC5Ht0BQgDkcqQnv/1Rwqe+SABU4rS5I31HDAFTKwQAqKTSf6rnVhwIgGI/1xbrAkwJAFDSkL/5/j3WBZgSAKCEIX/z/SMEgd6XD4CR9HricUPArOu6E19EAPYk+pyZHricLYSNBgCw87d+W/oaDQDAW7/LNsIANMp2vhVuHrT0xQXghpY29TEtAIDhflfFGwgJAgBs6vht6NPwaoG5nQQBuLST31x1vyAAgI7flSAImBoASDjUr+N3XawRsGoAoO2qfnP8rs8GgQPHDgM0ZeHAHtdNpgecOghQn5Vhfte2RgV6tQIAxc/t9972XcIAgE7f5dpZGDhWPAiw92K+Y52+q6SagadDElU3ALDd+fx+aGPN6buqCASzYZOJpU2HAK68Oc9yaDtnOnxXK6FgeiEULAQDQEd/3hauO3sn77lShoPZ4Hh4GPrh4VgzrQDUMlx/se3qhzbteN3OafHLuP4PrltDrVnUF2gAAAAASUVORK5CYII=") },
+  "/panel/assets/icon-B-5JUB31.svg": { contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#0f0f0f"/><rect x="96" y="176" width="320" height="160" rx="80" fill="#a6e3a1"/><circle cx="336" cy="256" r="52" fill="#0f0f0f"/></svg>\n' },
+  "/panel/assets/index-DKc7wYJU.js": { contentType: "text/javascript; charset=utf-8", body: 'var e=class extends Error{constructor(e){let t=Error,n=t.stackTraceLimit;n&&(t.stackTraceLimit=0),super(),n&&(t.stackTraceLimit=n),this.source=e}},t=class extends Error{constructor(e,t){try{var n=String(t instanceof Error?t.message:t)}catch{}super(n,{cause:t}),this.source=e}};function n(e){return e instanceof t?e.cause:e}var r=1024,i=2048,a=4096,o=8192,s=16384,c=1<<17,l=1<<18,u=1<<19,d=1<<22,f=1<<23,p=1<<20,m=1024,h=1<<21,g=1<<22,_={},v=typeof Proxy==`function`,y={},b=Symbol(`refresh`),x=Set;function ee(e){let t=e.pe;for(;t;)t.R|=32,ee(t),t=t.Ge}var te;function ne(e){try{e()}catch(e){te||=[e],k()}}function re(e){let t=te;if(te=void 0,t&&!e)throw t[0]}function ie(e,t=!1,n){let r=e.R;if(r&64)return;t&&(n||e.T===null||e.T.me===null&&e.T.Le===null||ie(e,!1,!0),e.R=r|64,e.X&&(Xt(e),(e.m&1&&e.T?.Re!=null||r&2048||A.length)&&k()));let i=n?e.T.me:e.pe;for(n?e.T.me=null:e.pe=null;i;)i.l&=-33,Mt(i,D),Vt(i),i.Me=i,ie(i,!0),i=i.Ge;if(n||(e.be=0),t&&!n&&!(r&32)&&e._parent!==null&&!(e._parent.R&64)){let t=e.Me,n=e.Ge;t===null?e._parent.pe=n:t.Ge=n,n!==null&&(n.Me=t),e.Me=null}if(ae(e,n),t&&e.ze){let t=e.ze;e.ze=void 0,ne(t)}}function S(e,t){let n=e.pe;t.Me=null,t.Ge=n,n!==null&&(n.Me=t),e.pe=t}function ae(e,t){let n=t?e.T.Le:e.ke;if(n){if(t?e.T.Le=null:e.ke=null,Array.isArray(n))for(let e=n.length-1;e>=0;e--)ne(n[e]);else ne(n)}}function oe(e,t){for(;e.l&4&&e._parent;)e=e._parent;if(e.id!=null)return le(e.id,t?e.be++:e.be);throw Error()}function se(e){return oe(e,!0)}function ce(e,t,n){return e?.id??(t?n?.id:n?.id==null?void 0:se(n))}function le(e,t){let n=t.toString(36),r=n.length-1;return e+(r?String.fromCharCode(64+r):``)+n}function ue(){return N}function de(e,t=N){return t&&(t.ke?Array.isArray(t.ke)?t.ke.push(e):t.ke=[t.ke,e]:t.ke=e),e}function fe(e=!0){ie(this,e),te&&!j.Y&&re()}function pe(e){let t=N,n=e?.transparent??!1,r={id:ce(e,n,t),l:n?4:0,R:0,Qe:!0,Ke:t?.Qe?t.Ke:t,pe:null,Ge:null,Me:null,ke:null,A:t?.A||y,be:0,T:null,_parent:t,dispose:fe};return t&&S(t,r),r}function me(e,t){let n=pe(t);return tr(n,e,fe.bind(n,!0))}var he=null,ge=null,_e=null,ve=null,ye=null,be=null,xe=null,Se=null,Ce=null,we=null,Te=null,Ee=null,De=null,Oe=null,ke=null,Ae=null,je=null,Me=null,Ne=null,Pe=null,Fe=void 0,Ie=[];function Le(e,t=null){let n={ln:[],rn:[[],[]],fn:[],eo:null,_parent:t,P:e,Pe:null,tt:0,nt:!1,nn:null,Ue:!1,un:!1,I:null};return e||Ie.push(n),n}var C=null,w=null,Re=null;function ze(e,t){if(j.Y&&!t||w!==null)return Ve(e);Re===null?Re=E(e):He(E(e),Re),k()}function T(e){return e.T.Re=E(e.T.Re)}function Be(e){return e=E(e),Ie.indexOf(e)===-1?null:e}function E(e){for(;e.eo!==null;)e=e.eo;return e}function Ve(e){let t=e&&Be(e),n=w;n===null?(e===null||t)&&(w=t||Le(!1)):t&&He(t,n),j.Y||k()}function He(e,t){e=E(e),t=E(t),e===t||e.P||t.P||(e.eo=t,t.tt+=e.tt,t.nt||=e.nt,ht(t.ln,e.ln),ht(t.rn[0],e.rn[0]),ht(t.rn[1],e.rn[1]),ht(t.fn,e.fn),e.I!==null&&ht(t.I??=[],e.I),Ie.splice(Ie.indexOf(e),1))}function Ue(e){return e.tt!==0||Ge(e.ln,e)||!!ye?.(e)}var We=null;function Ge(e,t,n){for(let r=0;r<e.length;r++){let i=e[r];if(!(!(i.m&1)||i.R&64||i.l&8192||i.T.Re!==null&&T(i)!==t||n&&!n(i,t))){if(i.i===1){if(Ke(i,We??t))return!0}else for(let e=i.o;e!==null;e=e.t){let n=e.u;if((n.i===1&&n.m&1||n.R&2048||n.l&16384&&n.m===1)&&(e.Ne===n.de||n.T?.U!=null)&&!(n.R&64)&&Ke(n,We??t))return!0}}}return!1}function Ke(e,t){return!we?.(e)&&!(e.R&32&&qe(e,t))}function qe(e,t){for(;e?.R&32;)e=e._parent;return e?.l&256&&e.T?.Re!=null&&T(e)===E(t)}var Je=[];function Ye(e){Je.push(e)}var Xe=[];function Ze(e){Mt(e,D),e.R&=-4,Xe.push(e)}function Qe(e,t){e.l|=256,$e(e,t)}function $e(e,t){let n=F(e);n.Re!==t&&(n.Re=t,t.ln.push(e))}function et(e,t){for(let n=e.pe;n!==null;n=n.Ge)n.T?.Re?.P||(n.X!==void 0&&(n.l&256||Qe(n,t),n.l|=p),et(n,t))}var D={et:Array(2e3).fill(void 0),p:!1,Fe:0,Et:0},O=0,tt=!1,nt=!1,rt=!1,it=0,at=0,ot=0;function k(){nt?ut():tt||(tt=!0,!it&&!j.Y&&queueMicrotask(Et))}var st=Symbol.for(`solid-js/root-error-hook`),ct=`[REACTIVITY_HALTED]`;function lt(e){if(nt)return;nt=!0,re(!0);let t=ct,n=e!==void 0&&globalThis.reportError;n||e===void 0?console.error(t):console.error(t,e),n&&n(e)}function ut(){rt||(rt=!0,console.error(ct))}var dt=class e{rn=[[],[]];Y=!1;flush(){if(!this.Y){this.Y=!0,Un(),C=null,Re=null;try{Kt(),Ft(D,e._e),this.settle(),O++,tt=D.Et>=D.Fe||A.length!==0,this.run(1),this.run(2)}finally{this.Y=!1,Re=null}}}settle(){_e?.()&&Ft(D,e._e);let t=w;w=null,ge?.(t);let n=t!==null&&!t.P?E(t):null;if(n!==null){let e=A.length;for(let t=0;t<e;t++){let e=A[t];if(!(e.l&2304)&&(e.T===null||e.T.Re===null||!e.T.Re.P)){if(e.ue===_&&e.m&4&&e.i!==1)continue;if(e.ue!==_&&!(e.m&5)&&e.T?.me==null&&e.T?.Le==null&&!e.T?.Te&&Qn(e,e.le,e.ue)){e.ue=_,e.l&=-129;continue}Qe(e,n)}e.l&128&&et(e,n)}A.length=0,De?.(n),Xe.splice(0)}else{Tt();for(let e=0;e<Je.length;e++){let t=Je[e];t.T?.U==null&&!t.Ae&&Bt(t)}}Je.length&&=0;let r=this.rn;this.rn=[[],[]];for(let e=Ie.length-1;e>=0;e--){let t=Ie[e];Ue(t)||(w&&E(w)===t&&(w=null),Ie.splice(e,1),ve?.(t),pt(t),e=Ie.length)}Oe?.();let i=n&&Be(n);ke?.(i);let a=i!==null;for(let e=0;e<2;e++)a&&ht(i.rn[e],r[e]),this.rn[e]=a||this.rn[e].length?[].concat(a?[]:r[e],this.rn[e]):r[e];if(Xe.length!==0){let e=Xe.splice(0).sort((e,t)=>e.he-t.he);for(let t=0;t<e.length;t++)e[t].R&64||P(e[t])}Te?.()}run(e){let t=this.rn[e-1];t.length&&(this.rn[e-1]=[],Dt(t,e))}enqueue(e,t,n=C){e&&(n?.P?n:this).rn[e-1].push(t),k()}notify(e,t,n,r){return Se?.(e,n&t,r)?!0:t&1?(n&1&&C===null&&Ve(null),!0):!1}};function ft(e){let t;for(let n=0;n<e.fn.length;n++){let r=e.fn[n],a=r.T?.U?.source;if(!(r.R&64||r.m&2&&(r.i||!(r.l&8388608))&&a!==r&&(a?.m??2)&2)&&r.R&2048){t=1,e.P||(r.R&=~i),r.Ae=!1;for(let e=r.pe;e!==null;e=e.Ge)e.i&&(e.Ae=!1);be?.(r),Ot(r)}}return e.fn.length=0,t}function pt(e){let t=ft(e);for(let t=0;t<e.ln.length;t++){let n=e.ln[t];n.T.Re!==null&&T(n)===e&&(n.T.Re=null,wt(n))}t?j.rn[1].push(()=>mt(e)):mt(e)}function mt(e){for(let t=0;t<2;t++)ht(j.rn[t],e.rn[t]),e.rn[t]=[]}function ht(e,t){for(let n=0;n<t.length;n++)e.push(t[n])}var A=[];function gt(e,t){t.fn.push(e),e.R|=i}function _t(e){A.push(e),j.Y||Rn()}var vt=0;function yt(){vt++}function bt(e){e.we=vt;let t=!!(e.l&512)&&e.T?.De!==void 0;for(let n=e.o;n!==null;n=n.t){let r=n.u;r.R&4&&n.Ne===r.de&&(n!==r._||!e.X)&&(r.R|=a),t&&r.l&8?r.R|=256:(Ot(r),r.R&8388608&&Pt(r._parent,1))}}function xt(e){e.Ae=!0,j.enqueue(e.i,e.W??=dt.q.bind(null,e))}function St(e){return e.ue!==_&&(e.le=e.ue,e.ue=_)}function Ct(e){return!(e.m&4)&&!!e.T?.Ee&&!e.T.Ve&&(e.ue=_,!0)}function wt(e){if(!e.X){e.l&=-385,St(e);return}let t=!!(e.m&1)&&(e.ue===_||Ct(e)),n=e.l&h;if(!t&&e.T&&(e.T.Te=null),e.l=t?e.l&-1048833|m:e.l&-3147137,n){let t=e.ue;e.ue=_,e.ie=O+1,mn(e,2,t)}else St(e)&&(e.m&=-5,e.T!=null&&(e.T.Ve=!1,e.T.je=_),e.i&&e.i!==3&&xt(e));e.Ie=!1,e.R&=~r,e.T?.U??Bt(e),e.m&1||(e.m&=-5),t||e.T==null||e.T.me===null&&e.T.Le===null||dt.Ce(e,!1,!0)}function Tt(){for(let e=0;e<A.length;e++){let t=A[e];t.l&2304||wt(t)}A.length=0}var j=new dt;function Et(e){if(at>0)return e?e():void 0;if(e){it++;try{return e()}finally{try{Et()}finally{it--}}}if(!j.Y&&!nt){for(;tt;)j.flush();re()}}function Dt(e,t){for(let n=0;n<e.length;n++)e[n](t)}function Ot(e){D.Fe>e.he&&(D.Fe=e.he),At(e,D)}function kt(e,t){let n=(e._parent?.Qe?e._parent.Ke?.he:e._parent?.he)??-1;n>=e.he&&(e.he=n+1);let r=e.he,i=t.et[r];if(i===void 0)t.et[r]=e;else{let t=i.We;t.ve=e,e.We=t,i.We=e}r>t.Et&&(t.Et=r)}function At(e,t){let n=e.R;n&12||(n&1?e.R=n&-4|10:(e.R=n|8,t.p&&Pt(e)),n&16||kt(e,t))}function jt(e,t){let n=e.R;n&28||(e.R=n|16,kt(e,t))}function Mt(e,t){let n=e.R;if(!(n&24))return;e.R=n&-25;let r=e.he;if(e.We===e)t.et[r]=void 0;else{let n=e.ve,i=t.et[r],a=n??i;e===i?t.et[r]=n:e.We.ve=n,a.We=e.We}e.We=e,e.ve=void 0}function Nt(e){if(!e.p){e.p=!0;for(let t=0;t<=e.Et;t++)for(let n=e.et[t];n!==void 0;n=n.ve)n.R&8&&Pt(n)}}function Pt(e,t=2){let n=e.R;if(!((n&3)>=t)){e.R=n&-4|t;for(let t=e.o;t!==null;t=t.t)Pt(t.u,1)}}function Ft(e,t){for(e.p=!1,e.Fe=0;e.Fe<=e.Et;e.Fe++){let n=e.et[e.Fe];for(;n!==void 0;)n.R&8?t(n):It(n,e),n=e.et[e.Fe]}e.Et=0}function It(e,t){Mt(e,t);let n=e.he;for(let t=e.C;t;t=t.G){let e=t.S;e.X&&e.he>=n&&(n=e.he+1)}if(e.he!==n){e.he=n,Lt(e,n);for(let n=e.o;n!==null;n=n.t)n.u!==e._parent&&jt(n.u,t)}}function Lt(e,t){for(let n=e.pe;n;n=n.Ge)if(n.Qe)Lt(n,t);else if(n.he<=t){let e=n.R&24;Mt(n,D),n.he=t+1,e&&(e&8?At:jt)(n,D),Lt(n,t+1)}}var Rt;function zt(e){let t=e.S,n=e.G,r=e.t,i=e.en;return r===null?t.Ze=i:r.en=i,i===null?(t.o=r,r===null&&(t.l&4096?Rt(t):t.T?.Ye&&ne(t.T.Ye),t.X&&t.l&32&&!(t.R&32)&&!(t.m&1)&&(Ht?Ht.push(t):Wt(t)))):i.t=r,n}function Bt(e){let t=e._,n=t===null?e.C:t.G;if(n!==null){do n=zt(n);while(n!==null);t===null?e.C=null:t.G=null}}function Vt(e){e.C&&(e._=null,Bt(e))}var Ht=null,Ut=e=>Ht=e;function Wt(e){Mt(e,D),Vt(e),ie(e,!0)}var Gt=new x;function Kt(){if(Gt.size!==0){for(let e of Gt)!e.o&&e.l&32&&!(e.m&1)&&!(e.R&96)&&Wt(e);Gt.clear()}}function qt(e,t){let n=t._;if(n!==null&&n.S===e)return;let r=null,i=t.R&4;if(i&&(r=n===null?t.C:n.G,r!==null&&r.S===e))return r.Ne=t.de,t._=r;let a=e.Ze;if(a!==null&&a.u===t&&(!i||a.Ne===t.de))return;let o=t._=e.Ze={S:e,u:t,G:r,en:a,t:null,Ne:t.de};n===null?t.C=o:n.G=o,a===null?e.o=o:a.t=o,yt()}function Jt(e,t){return!e.T?.se?.has(t)&&((F(e).se??=new x).add(t),!0)}function Yt(e,t){let n=e.T?.se;return n?.delete(t)?(n.size||(e.T.se=void 0),!0):!1}function Xt(e){e.T!==null&&(e.T.Ee=null)}function Zt(e){e.T!==null&&(e.T.se=void 0)}function Qt(e,t){for(let n=e.C;n;n=n.G){let e=n.S;if(!(e.R&64)&&(e===t?e.m&1:e.T?.se?.has(t)))return!0}return!1}function $t(e,t){F(e).fe=!0,t.source&&Jt(e,t.source),e.m&2||en(e,t.source,t)}function en(t,n,r){if(!n){t.T!==null&&(t.T.U=null);return}let i=r instanceof e&&r.source===n?r:t.T?.U;F(t).U=i instanceof e&&i.source===n?i:new e(n)}function tn(e,t){for(let n=e.o;n!==null;n=n.t)t(n.u,n)}function nn(e,t){let n=new x,r=e=>{let i=n.has(e);t(e,i)!==!1&&!i&&(n.add(e),tn(e,r))};tn(e,r)}function rn(e){e.X&&e.l&32&&!e.o&&!(e.R&32)&&!(e.m&1)&&(e.R&8?e.R|=d:Wt(e))}function an(e){let t;if(nn(e,(e,n)=>{!n&&!e.o&&e.l&32&&(t??=[]).push(e)}),t)for(let e of t)rn(e)}function on(e,n,r){return!(e.l&256||r&&e.R&16384&&j.Y&&!e.rr)||C?!1:(Zt(e),e.T&&(e.T.fe=!1),(e.m&=6)&2||en(e),e.ue=n instanceof t?n:new t(e,n),e.l|=128|h,cn(e),k(),!0)}function sn(e,t){let n=!1;nn(e,(e,r)=>{!r&&e.T?.U===t&&(Ot(e),n=!0)}),n&&k()}function cn(e,t=e){Yt(e,t);let n=!1,r;if(nn(e,(i,a)=>{if(a||t!==e&&Qt(i,t)||!Yt(i,t))return!1;i.ie=O;let o=i.T?.se?.values().next().value,s=i.m&2;o?s||en(i,o):(i.m&=-2,s||en(i),i.l&256&&!(t.m&1)&&Ve(T(i)),i.T?.fe&&(Ot(i),n=!0),i.T!==null&&(i.T.fe=!1),!i.o&&i.l&32&&(r??=[]).push(i),Me?.(i,e))}),r)for(let e of r)rn(e);n&&k()}function ln(e){return typeof e==`object`&&!!e&&typeof e.then==`function`}function un(e){let t=e.T?.Se;t!=null&&(e.T.Se=null,t())}function dn(t,n,r,i){let a=!1,o=!1;if(typeof n==`object`&&n&&I(()=>{a=n[Symbol.asyncIterator],o=!a&&ln(n)}),!o&&!a)return t.T!==null&&(t.T.Ee=null),t.Ie=!1,n;F(t).Ee=n,t.T.ce=ot||2147483647,t.T.se=void 0;let s,c=r=>{if(t.T?.Ee!==n)return;let a=r instanceof e;a&&t.Ie?(Xt(t),$t(t,r),t.ie=O):((a||!on(t,r))&&(mn(t,a?1:2,r),a||ie(t,!1,!0)),a&&cn(t),t.ie=O,a||an(t),i?.(r,a))},l=(e,i)=>{if(t.T?.Ee!==n||t.R&2)return;let a=je&&A.some(e=>e.ue!==_),o=t.m&4;if(pn(t),r){if(!r(e,o,c))return}else $n(t,()=>e);t.ue===_&&(t.Ie=!1,Bt(t)),cn(t),k(),(i||!a)&&Et(),i?.()},u=()=>t.l&32&&!t.o&&!(t.m&1)?(Wt(t),!0):!1,d=(e,r)=>{let i=e[Symbol.asyncIterator](),a=!1,o=!1,d=!r,f=()=>{if(!o){o=!0;try{let e=i.return?.();ln(e)&&e.then(void 0,()=>{})}catch{}}};de(f,r),F(t).Se=f;let p=()=>{try{u()||m()}catch(e){c(e)}},m=()=>{let e,r,f=!1,h=!1,g=!0,_=i.next();if((ln(_)?_:{then:e=>void e(_)}).then(r=>{if(g&&d)e=r,f=!0,r.done&&(o=!0);else if(t.T?.Ee!==n)return;else r.done?(o=!0,a?(k(),Et()):l(void 0),u()):(a=!0,l(r.value,p))},e=>{g&&d?(r=e,h=!0):t.T?.Ee===n&&(o=!0,c(e),u())}),g=!1,h){if(o=!0,c(r),d)throw r;return!0}return f&&!e.done?(s=e.value,a=!0,m()):f&&e.done},h=m();return d=!1,a||h},f=null,p=(e,t)=>{let n=!1;if(typeof e==`object`&&e&&I(()=>{n=e[Symbol.asyncIterator]}),!n)return!1;s=void 0;let r=d(e,t);return t||(f=r),!0};if(o){let e=!1,r=!1,i,a=!0;if(n.then(r=>{if(a)s=r,e=!0;else{try{if(t.T?.Ee===n&&!(t.R&64)&&p(r,t))return;l(r)}catch(e){c(e)}u()}},e=>{a?(i=e,r=!0):(c(e),u())}),a=!1,r)throw c(i),i;e?p(s)||(t.Ie=!1):f=!1}if(a&&p(n),f!==null){if(!f){if(t.Ie)return t.le;throw new e(N)}t.Ie=!1}return s}function fn(e,t=!1){e.T?.se&&Zt(e),e.T?.fe&&(e.T.fe=!1),e.m=t?0:e.m&4,e.T?.U&&en(e);let n=Dn(e);n&&n.call(e)}function pn(e,t=!1){let n=e.T?.se;n&&(n.delete(e),n.size)?(e.T.fe=!1,t&&(e.m=1),en(e,n.values().next().value)):fn(e,t)}function mn(n,r,i){r===2&&!(i instanceof t)&&!(i instanceof e)&&(i=new t(n,i));let a=r===1&&i instanceof e&&i.source;a?(n.m&2&&(n.T.Te=n.T.U),Jt(n,a)):Zt(n),n.m=r|(r===2?n.m&12?8:0:r===1&&n.m&8?4:n.m&4),a?en(n,a,i):F(n).U=i;let o=Dn(n);o?o.call(n):hn(n,r,i)}function hn(t,n,r){let i=n===1&&r instanceof e&&r.source;tn(t,(e,a)=>{e.ie=O,e.l&16384||n===1&&a.Ne!==e.de?(n!==1&&Yt(e,t)&&cn(e,t),Ot(e),k()):i&&e.T?.se?.has(i)?C===null&&(e.l&2304)==256&&j.Y&&!Ce?.(e,i.ie===O)&&Ve(T(e)):(i||n!==1&&(e.T?.U!==r||e.T?.se))&&(_t(e),n!==1||(e.l&2304)!=256||e.i||Ve(T(e)),mn(e,n,r),e.rr?.st(n,r))})}dt._e=e=>{e.i===3?(Mt(e,D),e.Ae=!0,j.enqueue(2,e.Z)):e.R&32&&!(e.R&65536)?Ze(e):P(e)},dt.Ce=ie;var M=!1,N=null,gn;function P(t,n=!1){yt();let r=t.i,f,p=C,m=he&&(gn=n&&(p||gn)),g=t.l&h;if(!n){if(Mt(t,D),t.T!==null&&(t.T.Ee=null,un(t)),t.l&256){let e=T(t);e.P||t.l&524288||(t.l&8421376?e!==w&&!(t.m&4||t.l&1048576)&&(t.ue!==_&&bt(t),t.ue=_,t.l&=-257):ze(e,Ce?.(t,t.m&4)))}if(r===3||t.l&128){let e=Ht;Ut(f=[]),ie(t),Ut(e)}else(t.pe!==null||t.ke!==null)&&Cn(t);t.l&2097152&&(t.ue=_,t.l^=h)}let v=t.m&4,y=t.m&2&&t.T?.U,b=!!(t.m&1)&&t.T?.se,x=t.T?.se?.has(t),ee=!1,te=!!(t.R&8192)&&!(t.T!==null&&!t.T.Ve&&(t.m&1||t.ue!==_&&!t.T.Ht&&!(t.R&1024))),ne=N;N=t,t._=null,t.de++;let re=t.R&d;t.R=4|t.R&(32|o),t.ie=O;let S=t.ue===_?t.le:t.ue,ae=t.he,oe=!1,se=!1,ce=M;M=!0;try{if(t.l&64)S=t.X(S),t.T!==null&&(t.T.Ee=null),t.Ie=!1;else{let e=t.T?.Ee,n=t.X(S),r=typeof n==`object`&&!!n,i=t.T?.Ee!==e;S=i||!r?n:dn(t,n),!i&&!r&&(t.T!==null&&(t.T.Ee=null),t.Ie=!1)}t.m===0&&t.T===null||fn(t,n)}catch(n){let r=n instanceof e;if(r&&t.Ie)$t(t,n);else if((r||!(ee=on(t,n,!0)))&&(r&&(F(t).fe=!0),mn(t,r?1:2,n),r&&x&&!t.T?.Ee&&cn(t)),(r||ee)&&b)for(let e of b)e!==t&&(e.R&64||!(t.T?.se?.has(e)&&(e.m&1||Qt(t,e))))&&cn(t,e)}finally{if(M=ce,oe=(t.R&a)!==0,se=!!(t.R&(m?p||r||!(t.m&1)?128|s:0:128)),t.R=t.R&(96|i|s|c|l|u)|(n?t.R&256:0),N=ne,f)for(let e of f)rn(e);t.T!==null&&(t.T.Ve=te&&!!(t.m&1))}if(t.R&64){Vt(t),Xt(t);return}let le=!!t.T?.U||ee;if(!le){let e=t.ue===_,i=e?t.le:t.ue,a=w??Re,o=e&&v&&!r||!!t.T?.Te||!!(y&&a)||!!g||!Qn(t,i,S);if(r&&o&&!(t.R&262144&&!t.Ae&&Object.is(t.ge,S))&&e&&(t.Ae=!t.T?.U,n||j.enqueue(r,t.W??=dt.q.bind(null,t),null)),!le){if(o)(n?!(a!==null&&(se||Sn(ne)?.R&128)):r&&t.ue===_)?t.le=S:(t.ue=S,y&&(t.T.Te=y),n&&(Qe(t,a),t.m|=4,Ce?.(t,!m&&w))),t.o!==null&&bt(t);else if(t.he!=ae)for(let e=t.o;e!==null;e=e.t)jt(e.u,D)}if(!o&&!t.T?.U&&(y&&sn(t,y),b))for(let e of b)e!==t&&cn(t,e);x&&!(t.m&5)&&cn(t)}if(n&&se&&t.m&1){let e=w??Re;e&&!e.P&&(r&&Ce?.(t)===2||Qe(t,e))}t.T?.U||t.ue!==_||r&&t.Ae||(n||r===3?Bt(t):Ye(t)),(t.ue!==_||t.T!==null&&(t.T.me!==null||t.T.Le!==null)||t.m&5&&(!n||t.m&1))&&(t.l|=128,_t(t)),oe&&(Ot(t),k()),re&&rn(t)}function _n(e){if(!(e.R&68)){if(e.R&1)for(let t=e.C;t;t=t.G){let n=t.S;if(n.X&&_n(n),e.R&2)break}(e.R&2||e.m&1&&e.T?.U&&e.ie<O&&!e.T?.Ee)&&P(e),e.R&=376|r|i|s|c|l|u}}function vn(e,t){let n=t?.transparent??!1,r=typeof t==`object`&&!!t&&`loadingValue`in t,i={id:ce(t,n,N),l:(n?4:0)|!!t?.ownedWrite|(!N||t?.lazy?32:0)|(t?.sync?64:0)|(t?.ae?2:0)|(t?.xe??0),ye:t?.equals??jn,ke:null,A:N?.A??y,be:0,X:e,le:r?t.loadingValue:void 0,he:0,ve:void 0,We:null,C:null,_:null,de:0,o:null,Ze:null,_parent:N,Ge:null,Me:null,pe:null,R:t?.lazy?512:0,m:r?0:4,ie:O,ue:_,we:-1,Ie:r,T:null};return t?.unobserved&&(F(i).Ye=t.unobserved),kn(i,t),i}function F(e){return e.T??={Ee:null,Se:null,U:void 0,fe:void 0,se:void 0,Ye:void 0,De:void 0,me:null,Le:null,Re:null,Ve:!1,je:_,Be:-1,ce:0,Ue:!1,I:0,Te:null}}function yn(e,t){e.R|=128,(t.m&4||e.i!==1)&&ze(T(t),!e.i&&e.m&4||Ce?.(e))}function bn(e,t){let n=Ae&&e.l&32768,r=he&&C!==null;if(!(n&&Pe(e,t))&&!((!r||e.m&4&&t.m&1)&&!n&&(!(e.l&1<<23)||t.l&1024))){let i=T(t);if(r&&C.over&&E(C.over)===i&&!n)return!1;if(!(!r&&i===w&&!n||xn(e,i)))return gt(e,i),(r||n)&&xe(e,t),!0}return yn(e,t),!1}function xn(e,t){return(e.m&4||e.l&1048576)&&e.l&256&&T(e)===t}function Sn(e){return e!==null&&e.Qe?e.Ke:e}function Cn(e){ee(e);let t=F(e);t.Le=e.ke,t.me=e.pe,e.ke=null,e.pe=null,e.be=0}function wn(e,t,n,r,i){let a=i?.transparent??!1,o={id:ce(i,a,N),l:r<<23|(a?4:0)|!!i?.ownedWrite|(i?.sync?64:0)|(i?.xe??0),ye:!1,ke:null,A:N?.A??y,be:0,X:e,le:void 0,he:0,ve:void 0,We:null,C:null,_:null,de:0,o:null,Ze:null,_parent:N,Ge:null,Me:null,pe:null,R:512,m:4,ie:O,ue:_,we:-1,Ie:!1,Ae:!1,ge:void 0,qe:t,Je:n,ze:void 0,i:r,T:null};return i?.unobserved&&(F(o).Ye=i.unobserved),kn(o,On),o}var Tn=null;function En(e){Tn=e}function Dn(e){return e.i?Tn:null}var On={lazy:!0};function kn(e,t){e.We=e;let n=N?.Qe?N.Ke:N;N&&S(N,e),n&&(e.he=n.he+1),Fe?.(e),!t?.lazy&&P(e,!0)}function An(e,t){let n={ye:t?.equals??jn,l:+!!t?.ownedWrite|(t?.ae?2:0),le:e,o:null,Ze:null,ie:O,ue:_,we:-1,T:null};return t?.unobserved&&(F(n).Ye=t.unobserved),n}function jn(e,t){return e===t}var Mn=null;function I(e,t){let n=M;M=!1;try{return e()}finally{M=n}}var Nn=0;function Pn(e){let t=Nn;Nn=N;try{I(e)}finally{Nn=t}}function Fn(e,t){if(e.R&512)e.R&=-513,P(e,!0);else if(e.R&64&&e.l&32){let t=e._parent;if(t!==null){if(t.R&64){e.l&=-33;return}e.R&32||S(t,e)}P(e,!0)}}function In(e,t){return!t||e.ue===_||t.l&16}var Ln=!1;function Rn(){Ln=!0}function zn(e){return j.Y||e.ue===_||e.l&4194304?_:e.l&256?e.T.Be===O?e.T.je:_:e.le}function Bn(e){let t=e.T;t.Be!==O&&(t.je=e.ue,t.Be=O,Ln=!0)}var Vn=[];function Hn(e){return e.R|=a,!0}function Un(){if(Ln=!1,Vn.length!==0){for(let e of Vn)e.l&=~g;Vn.length=0}}function Wn(e,t){e.he>=D.Fe||e.R&1?(Pt(t),Nt(D),_n(e)):t.l&65536&&_n(e);let n=e.he;e._parent===t?e.R|=f:n>=t.he&&Lt(t,t.he=n+1)}function Gn(){return N.R&i}function Kn(e){let t=N;if(t?.Qe&&(t=t.Ke),Mn!==null)return Mn(e,t);if(typeof e.X==`function`&&Fn(e),!e.X&&e.T?.De===void 0&&(!Ln||e.ue===_)&&!(e.l&2048))return t&&(M&&qt(e,t),e.l&256&&!(t.l&16)&&bn(t,e))||!t||e.ue===_||t.l&16||e.ue===e.le&&Object.is(e.ue,e.le)?e.le:(Yn(t),e.ue);let n=!1,r;if(t&&(M&&(r=qt(e,t),e.X&&Wn(e,t)),e.l&256&&!(e.l&2048)&&!(t.l&16)&&(e.m&4?yn(t,e):n=bn(t,e))),e.m&1&&!n){if(t){if(!(t.l&16||Nn!==0&&!M)||e.m&4)throw!M&&e!==t&&qt(e,t),e.T?.U}else if(e.m&4)throw e.T?.U}if(e.X&&e.m&2){if(r&&e.ie<O&&!(e.R&32))return P(e),Kn(e);throw!n&&e.l&2097152&&Jn(e,t),e.T?.U}(n||!t)&&qn(e);let i=Jn(e,n?null:t);return!t&&typeof e.X==`function`&&e.l&32&&!(e.m&1)&&!e.o&&(Gt.add(e),k()),i}function qn(e){if(e.T?.Te)throw e.T.Te}function Jn(t,n){if(t.ue!==_&&t.m&4&&(!n||n.l&16)){if(Nn!==0){let e=Sn(N);if(e&&t.l&256&&xn(e,T(t)))return t.ue}throw new e(null)}let r=n&&Ln?zn(t):_;if(r!==_)return Hn(n),r;if(In(t,n))return t.le;if(Yn(n,t),t.l&2097152)throw t.ue;return t.ue}function Yn(e,t){t?.m&4||(e.R|=s)}function Xn(e){j.Y||e.l&4194304||(e.l|=g,Vn.push(e))}var Zn=null;function Qn(t,n,r){if(t.ye===jn)return n===r;try{return t.ye&&t.ye(n,r)}catch(n){if(!(n instanceof e))return mn(t,2,n),!0}}function $n(e,t){Zn!==null&&Zn(e);let n=e.ue===_?e.le:e.ue;if(typeof t==`function`&&(t=t(n)),e.l&256&&Ve(T(e)),!(e.m&4||e.T?.Te||!Qn(e,n,t)))return t;let r=e.ue!==_;return r?e.l&256&&!j.Y&&Bn(e):_t(e),e.ue=t,N!==null&&Xn(e),e.X!==void 0&&(e.ie=O),r&&e.we===vt||(bt(e),k()),t}function er(e,t){let n=e.l&256&&!(e.R&1024)&&T(e)!==w;if(n&&typeof t==`function`){let n=t(e.le);t=()=>n}return e.m&2&&(e.T.Te=e.T.U,mn(e,0)),t=$n(e,t),e.l&=~h,n?(e.R=e.R&-2|2,At(e,D),k()):e.ue!==_&&(e.R|=r),t}function tr(e,t,n){let r=N,i=M;N=e,M=!1;try{return n===void 0?t():t(n)}finally{N=r,M=i}}function nr(e,t=!0){try{return e()}finally{}}var rr=null;function ir(e,t,n,r){let i=wn(e,t,n,r?.user?2:1,r);P(i,!0),r?.defer?St(i):i.ue===_&&(i.T?.Re?.P||i.i===2||r?.schedule?j.enqueue(i.i,sr.bind(null,i),i.T?.Re):sr(i,0))}function ar(){let e=this.m,t=this.T?.U;if(e&2){if(j.notify(this,1,0),this.i===2){this.m&2&&xt(this);return}or(this,n(t))}else this.i===2?e&1&&this.Ae&&!t?.source?.T?.Ve&&(F(this).fe=!(this.Ae=!1)):this.i===1&&j.notify(this,3,e,t)}function or(e,t,n){if(!j.notify(e,2,2))throw lt(t),t}function sr(e,r){if(!e.Ae||e.R&64||r&&Ee?.(e)||r&&Ne?.(e))return;if(e.m&2&&e.i===2){let t=n(e.T?.U);e.ge=e.le,e.Ae=!1;try{e.Je?e.Je(t,()=>{let t=e.ze;e.ze=void 0,t?.()}):console.error(t)}catch(t){or(e,t)}return}let i=e.T?.U==null,a=e.ze;e.ze=void 0;try{a?.();let t=e.qe(e.le,e.ge);e.ze=typeof t==`function`?t:void 0}catch(n){F(e).U=new t(e,n),e.m|=2,or(e,n)}finally{e.ge=e.le,e.Ae=!1,i&&Bt(e)}}dt.q=sr;function cr(e,t){let n=!1,r,i=()=>{if(!a.Ae||a.R&64||Ee?.(a))return;let e=vt;n=!1;try{a.Ae=!1,P(a)}finally{}for(let t=a.C;t!==null;t=t.G){let o=t.S;if(o.ue!==_&&!(o.l&2048)&&(o.ue!==o.le||!Object.is(o.ue,o.le))){if(o.l&256)n||(n=!0,T(o).rn[1].push(r||=()=>{n&&(a.Ae=!0,i())}));else if(o.we<=e||o.X){Ot(a),k();break}}}},a=vn(()=>{let t=a.ze;a.ze=void 0,t?.();let n=nr(e);a.ze=typeof n==`function`?n:void 0},{...t,lazy:!0});a.ze=void 0,a.l=a.l&-33|16,a.Ae=!0,a.i=3,a.Z=i,Ot(a),k()}En(ar);var lr=Symbol(0),ur=Symbol(0),L=Symbol(0),dr=Symbol(0),fr=Symbol(0),pr=null;function mr(e){return Reflect.ownKeys(e).filter(t=>Object.prototype.propertyIsEnumerable.call(e,t))}function hr(e){let t=Kn.bind(null,e);return t[b]=e,t}function gr(e,t){if(typeof e==`function`){let n=vn(e,t);return n.l&=-33,[hr(n),er.bind(null,n)]}let n=An(e,t);return rr!==null&&rr(n),[hr(n),$n.bind(null,n)]}function R(e,t){return hr(vn(e,t))}function _r(e,t,n){ir(e,t,void 0,n)}function vr(e){let t=ue();t&&!(t.l&16)?cr(()=>I(e),void 0):j.enqueue(2,function t(){if(D.Et>=D.Fe)return j.enqueue(2,t);e()})}function yr(e,t,n){let r=typeof n?.keyed==`function`?n.keyed:void 0,i=t.length>1,a=t,o={H:pe(),it:0,st:e,ot:[],ft:a,ht:[],ln:[],Xe:r,ct:r||n?.keyed===!1?[]:void 0,lt:i&&n?.keyed!==!1?[]:void 0,ut:n?.keyed===!1,L:n?.fallback},s=vn(Er.bind(o),void 0);return s.l&=-33,hr(s)}var br={ownedWrite:!0};function xr(e,t,n,r){let i=e.ot,a=e.it-1,o=[],s=[],c=[],l=256,u=r,d=r;for(;u<=a&&d<=n-1;){let e=i[u],r=t[d];if(e===r){let e=u;do d++;while(++u<=a&&d<n&&i[u]===t[d]);c.push(e,d-u+e,u-e);continue}let f=-1,p=Math.min(32-o.length,a-u,l);for(let e=1;e<=p;e++)if(i[u+e]===r){f=e;break}l-=f===-1?p:f;let m=-1;p=Math.min(32-s.length,n-1-d,l);for(let n=1;n<=p;n++)if(t[d+n]===e){m=n;break}if(l-=m===-1?p:m,f!==-1&&(m===-1||f<=m))for(;f-->0;)o.push(u++);else if(m!==-1)for(;m-->0;)s.push(d++);else{if(l<=0||o.length===32||s.length===32)return!1;o.push(u++),s.push(d++)}}for(;u<=a;u++){if(o.length===32)return!1;o.push(u)}for(;d<=n-1;d++){if(s.length===32)return!1;s.push(d)}return Sr(e,t,n,r,o,s,c)}function Sr(e,t,n,r,i,a,o){let s=e.ot,c,l,u;if(a.length!==0)for(u=Array(i.length),l=0;l<a.length;l++){let e=-1;for(c=0;c<i.length;c++)if(!u[c]&&s[i[c]]===t[a[l]]){e=c;break}if(e===-1)return!1;u[e]=!0,a[l]=a[l]<<6|e}for(c=0;c<i.length;c++){let e=s[i[c]];if(e===void 0)return!1;for(l=r-1;(l=s.indexOf(e,l+1))!==-1;)if(!i.includes(l))return!1}let d=e.ht,f=e.ln,p=d.slice(0,n),m=f.slice(0,n);for(let e=0;e<o.length;e+=3){let t=o[e],n=o[e+1];if(t!==n)for(let r=0;r<o[e+2];r++)p[n+r]=d[t+r],m[n+r]=f[t+r]}for(l=0;l<a.length;l++){let e=a[l]>>6,t=i[a[l]&63];p[e]=d[t],m[e]=f[t]}for(e.ht=p,e.ln=m,e.it=n,e.ot=t,c=0;c<i.length;c++)u!==void 0&&u[c]||f[i[c]].dispose();return!0}function Cr(e,t,n,r,i,a,o,s,c){let l=e.Xe,u=e.ot,d=e.ln,f=[],p=n;for(let m=n;m<=i;p++,m++){let i=l?l(t[m]):t[m];for(;p<=r&&(l?l(u[p]):u[p])!==i;)f.push(d[p++]);if(p>r)return o.fill(void 0),null;a[m]=e.ht[p],o[m-n]=d[p],s&&(s[m-n]=e.ct[p]),c&&(c[m-n]=e.lt[p])}for(;p<=r;p++)f.push(d[p]);return f}function wr(e,t,n,r,i,a,o,s,c){let l=e.ln,u=e.ct,d=e.lt,f=e.it,p=n-f,m,h;if(p>0)for(l.length=n,u&&(u.length=n),d&&(d.length=n),m=f-1,h=n-1;m>i;m--,h--)l[h]=l[m],u&&(u[h]=u[m]),d&&(d[h]=d[m]);else if(p<0){for(m=i+1,h=a+1;m<f;m++,h++)l[h]=l[m],u&&(u[h]=u[m]),d&&(d[h]=d[m]);l.length=n,u&&(u.length=n),d&&(d.length=n)}for(h=r;h<=a;h++)l[h]=o[h-r],u&&Tr(u[h]=s[h-r],t[h]),d&&$n(d[h]=c[h-r],h);for(h=a+1;h<n;h++)u&&Tr(u[h],t[h]),d&&p!==0&&$n(d[h],h)}var Tr=(e,t)=>e.le===t&&e.ue===_||$n(e,t);function Er(){this.H.Ke=ue();let e=this.st()||[];e[lr];let t=e.length;return tr(this.H,Dr.bind(this,e,t)),this.ht}function Dr(e,t){let n=e.slice(0),r,i,a,o,s,c=this.ct?this.ut?()=>(o[a]=An(n[i],br),this.ft(hr(o[a]),i)):()=>(o[a]=An(n[i],br),s&&(s[a]=An(i,br)),this.ft(hr(o[a]),s?hr(s[a]):void 0)):this.lt?()=>{let e=n[i];return s[a]=An(i,br),this.ft(e,hr(s[a]))}:()=>{let e=n[i];return this.ft(e)};if(t===0)this.it!==0&&(this.H.dispose(!1),this.ln=[],this.ot=[],this.ht=[],this.it=0,this.ct&&=[],this.lt&&=[]),this.L&&!this.ht.length&&(this.ln[0]?.dispose(),this.ht[0]=tr(this.ln[0]=pe(),this.L));else if(this.it===0){let e=Array(t),l=Array(t);o=this.ct&&Array(t),s=this.lt&&Array(t);try{for(i=0;i<t;i++)a=i,e[i]=tr(l[i]=pe(),c)}catch(e){for(r=0;r<=i;r++)l[r]?.dispose();throw e}this.ln[0]&&this.ln[0].dispose(),this.ht=e,this.ln=l,o&&(this.ct=o),s&&(this.lt=s),this.ot=n,this.it=t}else{let e,l,u,d,f,p,m,h,g;for(e=0,l=Math.min(this.it,t);e<l&&(this.ot[e]===n[e]||this.ct&&Or(this.Xe,this.ot[e],n[e]));e++)this.ct&&Tr(this.ct[e],n[e]);for(l=this.it-1,u=t-1;l>=e&&u>=e&&(this.ot[l]===n[u]||this.ct&&Or(this.Xe,this.ot[l],n[u]));l--,u--);if(e===t&&this.it===t){this.ot=n;return}if(t<=this.it&&l-e>64&&this.ct===void 0&&this.lt===void 0){let r=e+(u-e>>1),i=n[r],a=Math.min(l,r+32),o=Math.max(e,r-32);for(;o<=a&&this.ot[o]!==i;)o++;if(o<=a&&xr(this,n,t,e))return}let _=t-this.it,v=u-e+1,y=Array(t),b=Array(v);o=this.ct?Array(v):void 0,s=this.lt?Array(v):void 0;let x=_<0?Cr(this,n,e,l,u,y,b,o,s):null;if(x!==null)x.length!==0&&(h=x);else{for(p=new Map,m=Array(v),i=u;i>=e;i--)d=n[i],f=this.Xe?this.Xe(d):d,r=p.get(f),m[i-e]=r===void 0?-1:r,p.set(f,i);for(r=e;r<=l;r++)d=this.ot[r],f=this.Xe?this.Xe(d):d,i=p.get(f),i!==void 0&&i!==-1?(y[i]=this.ht[r],b[i-e]=this.ln[r],o&&(o[i-e]=this.ct[r]),s&&(s[i-e]=this.lt[r]),i=m[i-e],p.set(f,i)):(h??=[]).push(this.ln[r]);try{for(i=e;i<=u;i++)b[i-e]===void 0&&((g??=[]).push(b[i-e]=pe()),a=i-e,y[i]=tr(b[i-e],c))}catch(e){if(g)for(r=0;r<g.length;r++)g[r].dispose();throw e}}for(r=0;r<e;r++)y[r]=this.ht[r];for(i=u+1;i<t;i++)y[i]=this.ht[i-_];if(wr(this,n,t,e,l,u,b,o,s),this.ht=y,this.it=t,this.ot=n,h)for(r=0;r<h.length;r++)h[r].dispose()}}function Or(e,t,n){return!e||e(t)===e(n)}function kr(e,t){if(typeof e==`function`&&!e.length){if(t?.doNotUnwrap)return e;do e=e();while(typeof e==`function`&&!e.length)}if(!t?.skipNonRendered||e!=null&&e!==!0&&e!==!1&&e!==``){if(Array.isArray(e)){let n=[];return Ar(e,n,t)?()=>{let e=[];return Ar(n,e,{...t,doNotUnwrap:!1}),e}:n}return e}}function Ar(t,n=[],r){let i=null,a=!1;for(let o=0;o<t.length;o++)try{let e=t[o];if(typeof e==`function`&&!e.length){if(r?.doNotUnwrap){n.push(e),a=!0;continue}do e=e();while(typeof e==`function`&&!e.length)}Array.isArray(e)?a=Ar(e,n,r)||a:r?.skipNonRendered&&(e==null||e===!0||e===!1||e===``)||n.push(e)}catch(t){if(!(t instanceof e))throw t;i=t}if(i)throw i;return a}function jr(){return!0}var Mr=Object.freeze({});function Nr(e,t){return t===3?(e=e())||Mr:e}var Pr=class{source;kind;hidden;table=0;keys=void 0;descs=void 0;constructor(e,t,n){this.source=e,this.kind=t,this.hidden=n}};function z(e,t){let n=e.hidden;return typeof n==`function`?n(t):n.includes(t)}function Fr(e,t){if(typeof e!=`function`&&typeof t!=`function`){let n=e.slice();for(let e=0;e<t.length;e++)n.push(t[e]);return n}return n=>(typeof e==`function`?e(n):e.includes(n))||(typeof t==`function`?t(n):t.includes(n))}function Ir(e){return Nr(e.source,e.kind)}function Lr(e){return e[dr]}function Rr(e,t){if(t===0)return Object.keys(e);if(t===2||e[L]===e){let t=e[fr];return t?.p===e?pr(t):Reflect.ownKeys(e)}return Object.keys(e)}function zr(e,t){if(t===1){if(e.kind===4)return mi(e.source,!1,e);let t=Rr(Ir(e),e.kind),n=[];for(let r=0;r<t.length;r++)z(e,t[r])||n.push(t[r]);return n}return Rr(Nr(e,t),t)}function Br(e,t,n){return t===1?z(e,n)?!1:e.kind===4?fi(e.source,n):n in Ir(e):n in Nr(e,t)}function Vr(e,t,n){return t===1?z(e,n)?void 0:e.kind===4?di(e.source,n):Ir(e)[n]:Nr(e,t)[n]}function Hr(e,t){return t===0?!0:t===1?e.kind===0||e.kind===4&&Ur(e.source):!1}function Ur(e){let t=e.sources,n=e.kinds;for(let e=0;e<t.length;e++)if(!Hr(t[e],n[e]))return!1;return!0}function Wr(e){if(!(L in e))return!0;let t=Lr(e);return t instanceof Jr?Ur(t):t!==void 0&&Hr(t,1)}function Gr(e,t=!0){return{configurable:!0,enumerable:t,get:e,set:jr}}function Kr(e,t,n,r=!1){if(t===1)return z(e,n)?void 0:Kr(e.source,e.kind,n,r);if(t===4)return pi(e,n);if(t===3)return r||n in Nr(e,t)?Gr(()=>Nr(e,t)[n]):void 0;if(t===2)return Lr(e)===void 0?r||n in e?Gr(()=>e[n]):void 0:Reflect.getOwnPropertyDescriptor(e,n);let i=Reflect.getOwnPropertyDescriptor(e,n);if(i!==void 0)return i.get!==void 0||i.set!==void 0?Gr(()=>e[n],i.enumerable):i.configurable?i:{configurable:!0,enumerable:i.enumerable,writable:!0,value:i.value}}function qr(e,t){{if(e.kind===4)return _i(e.source,e);let t=mr(Ir(e)),n=[];for(let r=0;r<t.length;r++)z(e,t[r])||n.push(t[r]);return n}}var Jr=class{sources;kinds;table=0;keys=void 0;descs=void 0;constructor(e,t){this.sources=e,this.kinds=t}};function Yr(e){return e&&L in e?e[dr]:void 0}function Xr(e){if(!e||!(L in e))return;let t=Lr(e);return t instanceof Pr?ti(t):t===void 0?void 0:Zr(t)}function Zr(e){let t=e.table;if(typeof t!=`object`){let n=e.sources,r=e.kinds;for(let t=0;t<n.length;t++)if(!Hr(n[t],r[t])){e.table=null;return}t=new Map,Qr(t,e,void 0),e.table=t}return t===null?void 0:t}function Qr(e,t,n){let r=t.sources,i=t.kinds;for(let t=0;t<r.length;t++){let a=r[t];if(i[t]===1){if(a.kind===4){n===void 0?n=[a]:n.push(a),Qr(e,a.source,n),n.pop();continue}let t=a.source,r=Reflect.ownKeys(t);for(let i=0;i<r.length;i++){let o=r[i];!z(a,o)&&!$r(n,o)&&ei(e,o,t)}}else{let t=Reflect.ownKeys(a);for(let r=0;r<t.length;r++){let i=t[r];$r(n,i)||ei(e,i,a)}}}}function $r(e,t){if(e!==void 0){for(let n=e.length-1;n>=0;n--)if(z(e[n],t))return!0}return!1}function ei(e,t,n){e.has(t)&&e.delete(t),e.set(t,n)}function ti(e){let t=e.table;if(typeof t!=`object`){let n=e.source;if(e.kind===4){if(!Ur(n)){e.table=null;return}t=new Map,Qr(t,n,[e])}else if(e.kind===0){t=new Map;let r=Reflect.ownKeys(n);for(let i=0;i<r.length;i++){let a=r[i];z(e,a)||t.set(a,n)}}else{e.table=null;return}e.table=t}return t===null?void 0:t}var ni=Object.prototype.propertyIsEnumerable;function ri(e,t){let n=e.keys;if(n===void 0){n=e.keys=[];for(let[e,r]of t)ni.call(r,e)&&n.push(e)}return n}function ii(e,t,n){let r=t.get(n);if(r===void 0)return;let i=e.descs;i===void 0&&(i=e.descs=new Map);let a=i.get(n);return a===void 0?(a=Kr(r,0,n),a===void 0?void 0:(i.set(n,a),a)):a.get===void 0?{configurable:!0,enumerable:a.enumerable,writable:a.writable,value:r[n]}:a}var ai=16;function oi(e){let t=e.table;if(typeof t==`object`)return t===null?void 0:t;if(t+1<ai)e.table=t+1;else return Zr(e)}function si(e){let t=e.table;if(typeof t==`object`)return t===null?void 0:t;if(t+1<ai)e.table=t+1;else return ti(e)}function ci(e){let t=e.table;return typeof t==`object`&&t?t:void 0}var li=Symbol();function ui(e,t){let n=ci(e);if(n!==void 0){let e=n.get(t);return e===void 0?li:e[t]}let r=e.sources,i=e.kinds;for(let e=r.length-1;e>=0;e--){let n=i[e];if(n===0){let n=r[e];if(t in n)return n[t]}else if(n===1){let n=r[e];if(z(n,t))continue;if(n.kind===4){let e=ui(n.source,t);if(e!==li)return e;continue}let i=Ir(n);if(t in i)return i[t]}else{let i=Nr(r[e],n);if(t in i)return i[t]}}return li}function di(e,t){let n=ui(e,t);return n===li?void 0:n}function fi(e,t){let n=ci(e);if(n!==void 0)return n.has(t);let r=e.sources,i=e.kinds;for(let e=r.length-1;e>=0;e--)if(Br(r[e],i[e],t))return!0;return!1}function pi(e,t){let n=ci(e);if(n!==void 0)return ii(e,n,t);let r=e.sources,i=e.kinds;for(let n=r.length-1;n>=0;n--)if(Br(r[n],i[n],t))return Kr(r[n],i[n],t,!0)??Gr(()=>di(e,t))}function mi(e,t,n){let r=[];return hi(e,n===void 0?void 0:[n],t,r,null),r}function hi(e,t,n,r,i){let a=e.sources,o=e.kinds;for(let e=0;e<a.length;e++){let s=a[e],c=o[e],l;if(c===1){if(s.kind===4){t===void 0?t=[s]:t.push(s),hi(s.source,t,n,r,i),t.pop();continue}l=s,c=s.kind,s=s.source}s=Nr(s,c);let u=n?mr(s):Rr(s,c);for(let e=0;e<u.length;e++){let n=u[e];l!==void 0&&z(l,n)||$r(t,n)||gi(r,i,n,s)}}}function gi(e,t,n,r){let i=e.indexOf(n);i!==-1&&(e.splice(i,1),t!==null&&t.splice(i,1)),e.push(n),t!==null&&t.push(r)}function _i(e,t){let n=Zr(e);if(n===void 0)return mi(e,!0,t);let r=ri(e,n);if(t===void 0)return r;let i=[];for(let e=0;e<r.length;e++)z(t,r[e])||i.push(r[e]);return i}var vi={get(e,t,n){if(typeof t==`symbol`){if(t===L)return n;if(t===dr)return e;if(t===ur||t===fr)return}let r=e.table,i;if(typeof r!=`object`){if(r+1<ai){e.table=r+1;let n=e.sources,i=e.kinds;for(let r=n.length-1;r>=0;r--){if(i[r]!==0)return di(e,t);let a=n[r][t];if(a!==void 0||t in n[r])return a}return}if(i=Zr(e),i===void 0)return di(e,t)}else if(r===null)return di(e,t);else i=r;let a=i.get(t);return a===void 0?void 0:a[t]},has(e,t){if(t===L)return!0;if(t===ur||t===dr)return!1;let n=oi(e);return n===void 0?fi(e,t):n.has(t)},set:jr,deleteProperty:jr,getOwnPropertyDescriptor(e,t){if(t===L||t===ur||t===dr)return;let n=oi(e);return n===void 0?pi(e,t):ii(e,n,t)},ownKeys(e){return _i(e)}},yi={get(e,t,n){if(t===L)return n;if(t===dr)return e;if(t!==ur&&t!==fr){if(e.kind===4){let n=si(e);if(n!==void 0){let e=n.get(t);return e===void 0?void 0:e[t]}return z(e,t)?void 0:di(e.source,t)}if(!z(e,t))return Ir(e)[t]}},has(e,t){if(t===L)return!0;if(t===ur||t===dr)return!1;if(e.kind===4){let n=si(e);return n===void 0?!z(e,t)&&fi(e.source,t):n.has(t)}return!z(e,t)&&t in Ir(e)},set:jr,deleteProperty:jr,getOwnPropertyDescriptor(e,t){if(t!==L&&t!==ur&&t!==dr){if(e.kind===4){let n=si(e);if(n!==void 0)return ii(e,n,t)}return Kr(e,1,t)}},ownKeys(e){if(e.kind===4){let t=ti(e);return t===void 0?qr(e):ri(e,t)}let t=Reflect.ownKeys(Ir(e)),n=[];for(let r=0;r<t.length;r++)z(e,t[r])||n.push(t[r]);return n}};function bi(...e){if(e.length===1&&typeof e[0]!=`function`)return e[0];let t=Array(e.length),n=Array(e.length),r=0,i,a=0;for(let o=0;o<e.length;o++){let s=e[o];if(s){if(a++,i=s,typeof s==`function`)t[r]=R(s),n[r++]=3;else if(L in s){let e=Lr(s);if(e instanceof Jr)for(let i=0;i<e.sources.length;i++)t[r]=e.sources[i],n[r++]=e.kinds[i];else e===void 0?(t[r]=s,n[r++]=2):(t[r]=e,n[r++]=1)}else t[r]=s,n[r++]=0}}if(r!==t.length&&(t.length=r,n.length=r),v)return a===1&&typeof i!=`function`?i:new Proxy(new Jr(t,n),vi);let o=Object.create(null),s=!1,c=t.length-1;for(let e=c;e>=0;e--){let n=t[e];if(!n){e===c&&c--;continue}let r=Object.getOwnPropertyNames(n);for(let t=r.length-1;t>=0;t--){let i=r[t];if(i!==`__proto__`&&i!==`constructor`&&!o[i]){s||=e!==c;let t=Object.getOwnPropertyDescriptor(n,i);o[i]=t.get?{enumerable:!0,configurable:!0,get:t.get.bind(n)}:t}}}if(!s)return t[c];let l={},u=Object.keys(o);for(let e=u.length-1;e>=0;e--){let t=u[e],n=o[t];n.get?Object.defineProperty(l,t,n):l[t]=n.value}return l}function xi(e,...t){let n=t.length===1&&typeof t[0]==`function`?t[0]:t;if(v){let t=e,r=0;if(typeof e==`function`)r=3;else if(L in e){r=2;let i=Lr(e);i instanceof Pr?(t=i.source,r=i.kind,n=Fr(i.hidden,n)):i!==void 0&&(t=i,r=4)}return new Proxy(new Pr(t,r,n),yi)}let r={},i=Object.getOwnPropertyNames(e),a=typeof n==`function`?n:n.length>4&&i.length>n.length?(e=>t=>e.has(t))(new Set(n)):e=>n.includes(e);for(let t of i)if(!a(t)){let n=Object.getOwnPropertyDescriptor(e,t);!n.get&&!n.set&&n.enumerable&&n.writable&&n.configurable?r[t]=n.value:n.get||n.set?Object.defineProperty(r,t,{enumerable:n.enumerable,configurable:!0,get:n.get&&n.get.bind(e),set:n.set&&n.set.bind(e)}):Object.defineProperty(r,t,n)}return r}var Si=!1;function Ci(e){let t=R(e,{lazy:!0}),n=R(()=>kr(t()),{lazy:!0,sync:!0});return n.toArray=()=>{let e=n();return Array.isArray(e)?e:e==null?[]:[e]},n}var wi={hydrating:!1,registry:void 0,done:!1},Ti=(...e)=>R(...e),B=gr,Ei=me,Di=_r;function V(e,t,n,r){return I(()=>e(t||{}))}var Oi=0;function ki(){return wi.hydrating?wi.getNextContextId():`cl-${Oi++}`}var Ai=e=>{throw`Stale read from <${e}>.`};function ji(e){let t=`fallback`in e?{keyed:e.keyed,fallback:()=>e.fallback}:{keyed:e.keyed},n=ue(),r,i=()=>tr(n,()=>yr(()=>e.each,e.children,t));return wi.hydrating&&(r=i()),()=>(r??=i())()}function H(e){let t=e.keyed,n=R(()=>e.when,void 0),r=t?n:R(n,{equals:(e,t)=>!e==!t,sync:!0});return R(()=>{let i=r();if(i){let a=e.children;return typeof a==`function`&&a.length>0?I(t?()=>a(i):()=>a(()=>(r()||Ai(`Show`),n())),Si):a}return e.fallback},{sync:!0})}function Mi(e){let t=Ci(()=>e.children),n=R(()=>{let e=t.toArray(),n=()=>void 0;for(let t=0;t<e.length;t++){let r=t,i=e[t];if(i==null)continue;let a=n,o=R(()=>a()?void 0:i.when,void 0),s=i.keyed?o:R(o,{equals:(e,t)=>!e==!t,sync:!0});n=()=>{let e=a();if(e)return e;let t=s();return t?[r,t,o,i]:void 0}}return n},{sync:!0});return R(()=>{let t=n()();if(!t)return e.fallback;let[r,i,a,o]=t,s=o.children;return typeof s==`function`&&s.length>0?o.keyed?I(()=>s(i),Si):I(()=>s(()=>(I(n)()?.[0]===r||Ai(`Match`),a())),Si):s},{sync:!0})}function U(e){return e}var Ni=Gn,Pi=wi,Fi={INPUT:{value:1,defaultValue:2,checked:1,defaultChecked:2},SELECT:{value:1},OPTION:{value:1,selected:1,defaultSelected:2},TEXTAREA:{value:1,defaultValue:2},VIDEO:{muted:1,defaultMuted:2},AUDIO:{muted:1,defaultMuted:2}},Ii=new Set([`innerHTML`,`textContent`,`innerText`,`children`]),W=Symbol(`slot`),Li=Symbol(`index`),Ri=new Set([`beforeinput`,`click`,`dblclick`,`contextmenu`,`focusin`,`focusout`,`input`,`keydown`,`keyup`,`mousedown`,`mousemove`,`mouseout`,`mouseover`,`mouseup`,`pointerdown`,`pointermove`,`pointerout`,`pointerover`,`pointerup`,`touchend`,`touchmove`,`touchstart`]),zi={svg:`http://www.w3.org/2000/svg`,mathml:`http://www.w3.org/1998/Math/MathML`,xlink:`http://www.w3.org/1999/xlink`,xml:`http://www.w3.org/XML/1998/namespace`},Bi={transparent:!0,sync:!0},Vi={sync:!0};function G(e,t,n){Di(e,t,n?{sync:!0,...n,transparent:!n.scope}:Bi)}function K(e){return Ti(()=>e(),Vi)}function Hi(e,t,n,r){let i=n.length,a=t.length,o=i,s=0,c=0,l,u,d,f;for(;s<a&&t[s]===n[c];)s++,c++;if(s===a&&c===o)return;let p=e.moveBefore&&e.isConnected,m=r||e,h=(t,n)=>{p&&t.isConnected?e.moveBefore(t,n):e.insertBefore(t,n),(r||t[W])&&(t[W]=m)};if(!a){for(let e of n)h(e,r);return}let g=t=>t&&t.parentNode===e&&(!(t=t[W])||t===m),_=t=>{for(;t<i&&!g(n[t]);)t++;return n[t]||(u&&u.parentNode!==e?r||null:u)};for(u=g(f=t[a-1])?f.nextSibling:r||null;s<a||c<o;)if(t[s]===n[c])s++,c++;else{for(;a>s&&o>c&&t[a-1]===n[o-1];)a--,o--;if(a===s)for(f=_(o);c<o;)h(n[c++],f);else if(!g(f=t[s]))s++;else if(n[c]===t[a-1]&&(f===n[o-1]||!l&&f===n[c+1]&&t[s+1]===n[c+2]))do h(t[--a],f),c++;while(s<a-1&&c<o&&f===n[o-1]&&n[c]===t[a-1]);else if(c<o&&f===n[o-1]&&t[s+1]!==n[o-2]&&g(n[c])&&g(t[a-1]))h(f,_(o)),s++,o--;else{if(!l)for(l=1,d=c;d<o;)n[d][Li]=d++;if((d=f[Li])>=0&&n[d]===f){if(c<d&&d<o){let i=s,l=1;for(;++i<a&&i<o&&t[i]===n[d+l];)l++;if(l>d-c)for(;c<d;)h(n[c++],f);else{let t=n[c++];s++,p?h(t,f):e.replaceChild(t,f),(r||t[W])&&(t[W]=m)}}else s++}else f.remove(),s++}}}var Ui=`_$$`,Wi=`_$SOLID_EVENT_OWNER`,Gi=Symbol(),Ki=Object.prototype.hasOwnProperty,qi={},Ji=new Set,Yi=new Map;function Xi(e,t,n,r={}){let i;$i(t);try{Ei(a=>{i=a,r.onError&&(ue()[st]=r.onError);let o=e();t===document?G(()=>kr(o),()=>{}):X(t,()=>o,t.firstChild?null:void 0,n,{...r.insertOptions,schedule:!0})},{id:r.renderId}),Et()}catch(e){throw i&&i(),ea(t),e}return()=>{i(),ea(t),t.textContent=``}}function Zi(e,t,n){let r=document.createElement(`template`);r.innerHTML=e;let i=r.content.firstChild;return n===2?i.firstChild:i}function q(e,t){let n;return r=>(n||=Zi(e,r,t),t===1?document.importNode(n,!0):n.cloneNode(!0))}function Qi(e){for(let t of e)Ji.has(t)||(Ji.add(t),Yi.forEach((e,n)=>ia(t,n,e)))}function $i(e){ta(e,e)}function ea(e){na(e,e)}function ta(e,t=e){if(!e||!t)return;let n=Yi.get(e);n||Yi.set(e,n={owners:new Map,handlers:new Map}),n.owners.set(t,(n.owners.get(t)||0)+1),Ji.forEach(t=>ia(t,e,n))}function na(e,t=e){let n=Yi.get(e);if(!n)return;let r=n.owners.get(t);r>1?n.owners.set(t,r-1):n.owners.delete(t),n.owners.size||(n.handlers.forEach((t,n)=>{e.removeEventListener(n,ra,!0),e.removeEventListener(n,t)}),Yi.delete(e))}function ra(e){delete e[Wi]}function ia(e,t,n){if(n.handlers.has(e))return;let r=e=>Ra(e,t,n);n.handlers.set(e,r),t.addEventListener(e,ra,!0),t.addEventListener(e,r)}var aa=e=>e._$host||e.parentNode||e.host;function oa(e,t){let n=0;for(;e;){if(t.owners.has(e))return{owner:e,distance:n};n++,e=aa(e)}}function sa(e,t,n){if(Ma(e))return;let r=e.nodeName;t===`value`&&r===`SELECT`?Va(e,n):(t===`value`||t===`defaultValue`)&&(r===`INPUT`||r===`TEXTAREA`)?n==null&&/^(checkbox|radio)$/.test(e.type)?e.removeAttribute(`value`):e[t]=n??``:e[t]=n,da(e,t)}var ca=null,la=[];function ua(e,t){for(let n=0;n<e.length;n++)e[n](t)}function da(e,t){ca!==null&&e._$claimed&&la.some(e=>e.includes(t.slice(t.indexOf(`:`)+1)))&&ua(ca,e)}function fa(e,t){return ca!==null&&!e._$claimed&&(e._$claimed=!0,t===void 0?ua(ca,e):tr(t,()=>ua(ca,e))),e}function J(e,t,n){if(Ma(e))return;let r=t===`multiple`&&e.localName===`select`;if(n==null||n===!1)e.removeAttribute(t);else if(e.setAttribute(t,n===!0?``:n),r&&!e._$multiple){let t=e.options;for(let e=0;e<t.length;e++)t[e].defaultSelected&&(t[e].selected=!0)}r&&(e._$multiple=!0),da(e,t)}function pa(e,t,n,r){Ma(e)||(r==null||r===!1?e.removeAttributeNS(t,n.indexOf(`:`)>-1?n.split(`:`).pop():n):e.setAttributeNS(t,n,r===!0?``:r),da(e,n))}function ma(e,t,n){if(typeof t==`number`&&(t=``+t),typeof n==`number`&&(n=``+n),Ma(e)){e._$classes=t&&typeof t==`object`?Pa(t):void 0;return}if(t==null||t===!1){(n||e._$classes)&&(e.removeAttribute(`class`),e._$classes=void 0);return}if(typeof t==`string`){e._$classes&&=void 0,t!==n&&e.setAttribute(`class`,t);return}let r;typeof n==`string`?(r={},e.removeAttribute(`class`)):r=e._$classes||Pa(n||{}),t=Pa(t);let i=Object.keys(t),a=Object.keys(r),o,s;for(o=0,s=a.length;o<s;o++){let n=a[o];n&&n!==`undefined`&&!t[n]&&e.classList.remove(n)}for(o=0,s=i.length;o<s;o++){let n=i[o],a=!!t[n];n&&n!==`undefined`&&r[n]!==a&&a&&e.classList.add(n)}e._$classes=t}function ha(e,t,n,r){if(r){let r=Ui+t,i;Array.isArray(n)?(i=n[1],e[r]=n[0]):e[r]=n,e[`${r}Data`]=i}else{if(Array.isArray(n)){let r=n[0],i=t=>r.call(e,n[1],t);return i[Gi]=n,e.addEventListener(t,i),i}return e.addEventListener(t,n,typeof n!=`function`&&n),n}}function ga(e,t,n){if(Ma(e))return;if(!t){(n||e._$styles)&&(J(e,`style`),e._$styles=void 0);return}let r=e.style;if(typeof t==`string`)return e._$styles=void 0,r.cssText=t;typeof n==`string`&&(r.cssText=``,n=void 0);let i=e._$styles;i||=e._$styles=n?{...n}:{};let a,o;for(o in i)Ki.call(t,o)&&t[o]!=null||(r.removeProperty(o),delete i[o]);for(o in t)Ki.call(t,o)&&(a=t[o],a!=null&&a!==i[o]&&(r.setProperty(o,a),i[o]=a))}function _a(e){if(typeof e!=`object`||!e)return e;if(Array.isArray(e))return e.map(_a);if(e[L]!==e)return e;let t=Reflect.ownKeys(e),n={};for(let r=0;r<t.length;r++){let i=t[r];typeof i==`string`&&(n[i]=e[i])}return n}function va(e,t,n,r,i,a){let o={},s=ca!==null&&(e.localName===`a`||e.localName===`form`)?ue():void 0,c=0,l=t=>{let n=t.ref;n!==o.ref&&(typeof n==`function`||Array.isArray(n))&&Da(()=>n,e),Ia=c,ja(e,t,!0,o,!0),Ia=0,s!==void 0&&fa(e,s)},u=e=>()=>{let t=e();return c=Ni(),t};if(Array.isArray(t))return G(u(()=>Ca({},t,void 0,r)),l),!n&&!(r!==void 0&&r(`children`))&&X(e,()=>{for(let e=t.length-1;e>=0;e--){let n=ba(t[e]);if(n&&xa(n,`children`))return Sa(n,`children`)}}),o;if(G(u(()=>{let e=ba(t),n={},i=Xr(e);if(i!==void 0)return ya(n,i,r);if(e){let t=Yr(e);t instanceof Pr?Ta(n,t,1,r):t===void 0?Ta(n,e,L in e?2:0,r):Ca(n,t.sources,t.kinds,r)}return n}),l),!n&&!(r!==void 0&&r(`children`))){if(typeof t!=`function`&&t!=null&&Wr(t)){let n=Object.getOwnPropertyDescriptor(t,`children`);n!==void 0&&(n.get===void 0?X(e,n.value):X(e,()=>t.children))}else X(e,()=>{let e=ba(t);return e&&xa(e,`children`)?Sa(e,`children`):void 0})}return o}function ya(e,t,n){for(let[r,i]of t){if(typeof r!=`string`||r===`children`||n!==void 0&&n(r))continue;let t=i[r];e[r]=r===`style`||r===`class`?_a(t):t}return e}function ba(e){return typeof e==`function`?e():e}function xa(e,t){let n=Yr(e);return n instanceof Pr?Br(n,1,t):t in e}function Sa(e,t){let n=Yr(e);return n instanceof Pr?Vr(n,1,t):e[t]}function Ca(e,t,n,r){let i=[],a=[];for(let e=0;e<t.length;e++)wa(i,a,t[e],n===void 0?3:n[e]);for(let t=0;t<i.length;t++)Ta(e,i[t],a[t],r,i,a,t+1);return e}function wa(e,t,n,r){if(r!==3){e.push(n),t.push(r);return}if(n=ba(n),!n)return;let i=Yr(n);if(i instanceof Pr)e.push(i),t.push(1);else if(i!==void 0){let n=i.sources,r=i.kinds;for(let i=0;i<n.length;i++)wa(e,t,n[i],r[i])}else e.push(n),t.push(L in n?2:0)}function Ta(e,t,n,r,i,a,o){let s=zr(t,n);outer:for(let c=0;c<s.length;c++){let l=s[c];if(typeof l!=`string`||l===`children`||r!==void 0&&r(l))continue;if(i!==void 0){for(let e=o;e<i.length;e++)if(Br(i[e],a[e],l))continue outer}let u=Vr(t,n,l);e[l]=l===`style`||l===`class`?_a(u):u}}function Ea(e,t){Array.isArray(e)?e.flat(1/0).forEach(e=>e&&e(t)):e(t)}function Da(e,t){let n=I(e);Pn(()=>Ea(n,t))}var Oa={scope:!0},Y=null,ka=null,Aa=null;function X(e,t,n,r,i){let a=n!==void 0;if(a&&!r&&(r=[]),Y!==null&&(r=Y.claimInitial(e,a,r)),typeof t!=`function`&&(t=Ua(t,r,a,!0),typeof t!=`function`)){za(e,t,r,n),Aa!==null&&i&&i.host&&Aa(t,i.host);return}if(a&&r.length===0){let t=document.createTextNode(``);e.insertBefore(t,n),r=[t]}let o=!1;G(()=>{Y!==null&&(r=Y.reclaimRegion(r,e,n));let s=Ua(t(),r,a,!0),c=o;return o=!0,typeof s==`function`?(G(()=>(Y!==null&&(r=Y.reclaimRegion(r,e,n)),Ua(s,r,a)),t=>{r=za(e,t,r,n),Aa!==null&&i&&i.host&&Aa(r,i.host)},c&&!(i&&i.schedule)?{...i,schedule:!0}:i),qi):s},t=>{t!==qi&&(r=za(e,t,r,n),Aa!==null&&i&&i.host&&Aa(r,i.host))},t.$s?i?{...i,scope:!0}:Oa:i)}function ja(e,t,n,r={},i=!1){let a=e.nodeName;t||={};for(let n in r)if(!(n in t)){if(n===`children`)continue;r[n]=La(e,n,null,r[n],i,a)}for(let o in t)o===`children`?n||za(e,Ua(t.children,void 0,!1)):r[o]=La(e,o,t[o],r[o],i,a)}function Ma(e){return!Pi.hydrating||Pi.isClaiming&&!Pi.isClaiming()?!1:!e||e.isConnected?!0:Na!==null&&Na.claimed(e)}var Na=null;function Pa(e){if(Array.isArray(e)){let t={};Fa(e,t),e=t}if(e&&typeof e==`object`){let t={},n=Object.keys(e);for(let r=0,i=n.length;r<i;r++){let i=n[r];if(!e[i])continue;let a=i.trim().split(/\\s+/);for(let e=0,n=a.length;e<n;e++)a[e]&&(t[a[e]]=!0)}return t}return e}function Fa(e,t){for(let n=0,r=e.length;n<r;n++){let r=e[n];Array.isArray(r)?Fa(r,t):typeof r==`object`&&r?Object.assign(t,r):typeof r!=`boolean`&&(r||r===0)&&(t[r]=!0)}}var Ia=0;function La(e,t,n,r,i,a){if(t===`style`)return ga(e,n,r),n;if(t===`class`)return ma(e,n,r),n;if(n===r&&(Ia||Fi[a]?.[t]!==1))return r;if(t===`ref`)return!i&&n&&Da(()=>n,e),n;let o,s=t.indexOf(`:`)>-1;if(!s&&t.startsWith(`on`)&&(o=t.charCodeAt(2))>64&&o<91){let i=t.slice(2).toLowerCase(),a=Ri.has(i);if(!a&&r){if(Array.isArray(n)&&typeof r==`function`&&r[Gi]===n)return r;e.removeEventListener(i,r,typeof r!=`function`&&r)}if(a||n){let t=ha(e,i,n,a);if(a&&Qi([i]),!a)return t}}else if(s&&t.slice(0,5)===`prop:`||Ii.has(t)||Fi[a]?.[t]){if(s)t=t.slice(5);else if(Ma(e))return n;t===`value`&&a===`SELECT`?Va(e,n):(t===`value`||t===`defaultValue`)&&(a===`INPUT`||a===`TEXTAREA`)?n==null&&/^(checkbox|radio)$/.test(e.type)?e.removeAttribute(`value`):e[t]=n??``:e[t]=n,da(e,t)}else{let r=s&&zi[t.split(`:`)[0]];r?pa(e,r,t,n):J(e,t,n)}return n}function Ra(e,t,n){if(Y!==null&&Y.dedupEvent(e))return;let r=e[Wi],i;if(r){if(r===!0||r===t||!t.contains(r))return;i=r}let a=n.owners.size===1&&n.owners.has(t)?t:oa(e.target,n)?.owner;if(!a||a===i)return;e[Wi]=a;let o=i||e.target,s=Ui+e.type,c=(t,n)=>Object.defineProperty(e,t,{configurable:!0,value:n}),l=()=>{let t=o[s];if(t&&!o.disabled){c(`currentTarget`,o);let n=o[`${s}Data`];if(n===void 0?typeof t==`function`?t.call(o,e):t.handleEvent(e):t.call(o,n,e),e.cancelBubble)return}return o.host&&typeof o.host!=`string`&&!o.host._$host&&o.contains(e.target)&&c(`target`,o.host),!0},u=()=>o===a||o.parentNode===a,d=()=>{for(;o&&l()&&!u();)o=aa(o)};if(i)i===e.target&&(o=aa(i)),o&&o!==a&&d();else if(e.composedPath){let t=e.composedPath();if(t.length){c(`target`,t[0]);for(let e=0;e<t.length&&(o=t[e],l());e++){if(o._$host){o=o._$host,d();break}if(u())break}}else d()}else d();delete e.target,delete e.currentTarget}function za(e,t,n,r){if(Y!==null&&Ma(e)){if(t&&t!==n){let e=Array.isArray(t);for(let r of e?t:[t])if(r&&r.nodeType){if(!Ma(r))return n}else if(e&&(typeof r==`string`||typeof r==`number`))return n}return t}if(t===n)return t;if(Y!==null&&Pi.hydrating&&t&&t.length!==0){let r=[].concat(n??[]);if([].concat(t).every(t=>(t===r[0]&&r.shift(),t?.parentNode===e))&&!r.length)return t}let i=typeof t;if(i===`string`||i===`number`){let r=typeof n;r===`string`||r===`number`?e.firstChild.data=t:Wa(e,n)?e.textContent=t:(Ga(e,n),e.insertBefore(document.createTextNode(t),e.firstChild))}else if(t===void 0)Ka(e,n,r);else if(t.nodeType)Array.isArray(n)?Ka(e,n,r??null,t):n!=null&&n.nodeType?n.parentNode===e?e.replaceChild(t,n):e.appendChild(t):n!=null&&e.firstChild?e.replaceChild(t,e.firstChild):e.appendChild(t),(r||t[W])&&(t[W]=r||e);else if(Array.isArray(t)){let i=Array.isArray(n);for(let e=0,r=t.length;e<r;e++){let r=t[e],a=typeof r;if(a===`string`||a===`number`){let a=i?n[e]:void 0;if(a&&a.nodeType===3){let n=a._$d;n!==r&&(n!==void 0||a.data!==``+r)&&(a.data=a._$d=r),t[e]=a}else t[e]=document.createTextNode(r)}}t.length===0?Ka(e,n,r):i?Hi(e,n,t,r):(n!=null&&Ka(e,n),Hi(e,[],t))}return ka&&ka(e),t}function Ba(e){(e=e.currentTarget||e)._$v=null,e.removeEventListener(`change`,Ba,!0)}function Va(e,t){let n=e._$v&&e._$v.map;if(t!=null&&t.map?n||e.addEventListener(`change`,Ba,!0):n&&e.removeEventListener(`change`,Ba,!0),t==null)return e._$v=null,queueMicrotask(()=>e.value=t)||(e.value=t);e._$v=t,(ka||=Ha)(e),queueMicrotask(()=>ka(e))}function Ha(e){e&&e._$v==null&&(e=e.parentNode);let t=e&&e._$v;if(t!=null){if(t.map){let n=[...e.options];for(let e=0;e<n.length;e++)n[e].selected=t.some(t=>t==n[e].value);t.every(e=>n.some(t=>t.value==e))&&Ba(e)}else e.value=t,e.selectedIndex>-1&&e.value==t&&(e._$v=null)}}function Ua(e,t,n,r){if(e=kr(e,{skipNonRendered:!0,doNotUnwrap:r}),r&&typeof e==`function`)return e;if(n&&!Array.isArray(e)&&(e=[e??``]),Y!==null&&Pi.hydrating&&Array.isArray(e))for(let n=0,r=e.length;n<r;n++){let r=e[n],i=t&&t[n],a=typeof r;(a===`string`||a===`number`)&&i&&i.nodeType===3&&Ma(i)&&(e[n]=i)}return e}function Wa(e,t){if(t==null)return!0;if(Array.isArray(t))return t.length?e.firstChild===t[0]&&e.lastChild===t[t.length-1]:e.firstChild===null;if(t===``)return e.firstChild===null;if(t.nodeType)return e.firstChild===t&&e.lastChild===t;let n=e.firstChild;return n!==null&&n.nodeType===3&&e.lastChild===n}function Ga(e,t){if(Array.isArray(t))for(let n=0;n<t.length;n++){let r=t[n];r.parentNode===e&&r.remove()}else if(t.nodeType)t.parentNode===e&&t.remove();else{let t=e.firstChild;t&&t.nodeType===3&&t.remove()}}function Ka(e,t,n,r){if(n===void 0)return Wa(e,t)?e.textContent=``:Ga(e,t);if(t.length){let i=!1;for(let a=t.length-1;a>=0;a--){let o=t[a];if(r!==o){let t=o[W],s=o.parentNode===e&&(!t||t===(n||e));r&&!i&&!a?s?e.replaceChild(r,o):e.insertBefore(r,n):s&&o.remove()}else i=!0}}else r&&e.insertBefore(r,n);r&&(n||r[W])&&(r[W]=n||e)}var qa=q(`<div>`);function Ja(e){var t=qa();return X(t,()=>e.children),G(()=>({e:`plz-theme ${e.class??``}`,t:e.accent??`green`,a:e.mode??`dark`,o:e.shape??`square`}),({e,t:n,a:r,o:i},a)=>{ma(t,e,a?.e),n!==a?.t&&J(t,`data-plz-accent`,n),r!==a?.a&&J(t,`data-plz-mode`,r),i!==a?.o&&J(t,`data-plz-shape`,i)}),t}var Ya=q(`<button>`);function Z(e){let t=e,n=xi(e,`variant`,`accent`,`size`,`class`,`children`);var r=Ya();return va(r,[n,{get class(){return`plz-button plz-button--${t.variant??`solid`} plz-button--${t.size??`md`} ${t.class??``}`},get"data-plz-accent"(){return t.accent}}],!0),X(r,()=>t.children),r}var Xa=q(`<a>`);function Za(e){let t=e,n=xi(e,`variant`,`accent`,`size`,`class`,`children`);var r=Xa();return va(r,[n,{get class(){return`plz-button plz-button--${t.variant??`solid`} plz-button--${t.size??`md`} ${t.class??``}`},get"data-plz-accent"(){return t.accent}}],!0),X(r,()=>t.children),r}var Qa=q(`<div><label class=plz-field__label></label><input><!><!>`),$a=q(`<p class=plz-field__hint>`),eo=q(`<p class=plz-field__error>`);function to(e){let t=ki(),n=e,r=xi(e,`label`,`hint`,`error`,`id`,`class`,`aria-describedby`,`aria-invalid`),i=()=>typeof n.id==`string`?n.id:t,a=()=>`${i()}-hint`,o=()=>`${i()}-error`,s=()=>[n[`aria-describedby`],n.hint?a():``,n.error?o():``].filter(Boolean).join(` `)||void 0;var c=Qa(),l=c.firstChild,u=l.nextSibling,d=u.nextSibling,f=d.nextSibling;return X(l,()=>n.label),va(u,[r,{get id(){return i()},class:`plz-field__input`,get"aria-describedby"(){return s()},get"aria-invalid"(){return n.error?`true`:n[`aria-invalid`]}}],!1),X(c,(()=>{var e=K(()=>!!n.hint);return()=>e()?(()=>{var e=$a();return X(e,()=>n.hint),G(()=>a(),t=>{J(e,`id`,t)}),e})():n.hint})(),d),X(c,(()=>{var e=K(()=>!!n.error);return()=>e()?(()=>{var e=eo();return X(e,()=>n.error),G(()=>o(),t=>{J(e,`id`,t)}),e})():n.error})(),f),G(()=>({e:`plz-field ${n.class??``}`,t:i()}),({e,t},n)=>{ma(c,e,n?.e),t!==n?.t&&J(l,`for`,t)}),c}var no=q(`<section>`);function ro(e){let t=e,n=xi(e,`surface`,`padding`,`class`,`children`);var r=no();return va(r,[n,{get class(){return`plz-card plz-card--${t.surface??`base`} plz-card--${t.padding??`md`} ${t.class??``}`}}],!0),X(r,()=>t.children),r}var io=/^[a-z][a-z0-9]{0,30}$/,ao=/^[a-z][a-z0-9_]{0,62}$/,oo=`/panel/auth/login`,so=`/panel/auth/logout`,co=`/panel/api/session`,lo=`/panel/api/state`,uo=`/panel/api/changes`,fo=`/panel/api/deploys`,po=`X-Switch-Panel`,mo={"app.title":`Switch`,"app.loading":`Loading\u2026`,"nav.language":`Language`,"nav.signOut":`Sign out`,"nav.signedInAs":`Signed in as {login}`,"auth.title":`Feature flags`,"auth.lead":`Sign in with GitHub to change the flags of {repository}.`,"auth.signIn":`Sign in with GitHub`,"auth.failed":`Sign-in failed. Try again.`,"auth.expired":`Your session ended. Sign in again.`,"auth.notConfigured":`The panel is not configured on this server yet.`,"state.loadFailed":`Could not load the flags. {detail}`,"state.retry":`Try again`,"state.reload":`Reload`,"state.empty":`No flags yet.`,"state.noProjects":`No projects yet. Create the first one.`,"state.readOnly":`You can view the flags but not change them: your GitHub account has no write access to this repository.`,"state.invalidFile":`{file} is invalid and cannot be shown: {problems}`,"project.new":`New project`,"project.flags":`{count} flags`,"flag.new":`New flag`,"flag.edit":`Edit description`,"flag.delete":`Delete`,"flag.on":`On`,"flag.off":`Off`,"flag.rollout":`{percent}% of users`,"flag.allow":`{count} always on (edit in YAML)`,"flag.deny":`{count} always off (edit in YAML)`,"flag.change":`Change`,"env.direct":`Direct commit`,"env.pullRequest":`Pull request`,"change.title":`Change {flag} in {environment}`,"change.enabled":`Enabled`,"change.rollout":`Rollout (0 to 100)`,"change.summary":`{project}/{environment}/{flag}: {from} to {to}`,"change.route":`How to apply this change`,"change.routeDirect":`Commit directly to main`,"change.routePullRequest":`Open a pull request`,"change.routeEmergency":`Emergency off: commit the turn-off directly to main`,"change.confirm":`Confirm`,"change.cancel":`Cancel`,"change.noChange":`Nothing to change.`,"change.invalidRollout":`Enter a whole number from 0 to 100.`,"create.flagTitle":`New flag in {project}`,"create.name":`Name`,"create.nameHint":`Lowercase letters, digits and underscores, starting with a letter.`,"create.nameInvalid":`Use lowercase letters, digits and underscores, starting with a letter (up to 63 characters).`,"create.description":`Description`,"create.descriptionInvalid":`Write a description of 1 to 300 characters.`,"create.initial":`Initial state`,"create.submit":`Create flag`,"create.projectTitle":`New project`,"create.projectName":`Project name`,"create.projectHint":`Lowercase letters and digits. Created through a pull request.`,"create.projectInvalid":`Use lowercase letters and digits, starting with a letter (up to 31 characters).`,"create.projectSubmit":`Open pull request`,"describe.title":`Description of {flag}`,"describe.submit":`Save description`,"delete.title":`Delete {flag}`,"delete.blocked":`This flag is on in {environments}. Turn it off everywhere before deleting it.`,"delete.warn":`This removes the flag and its configuration from {project}. Type its name to confirm.`,"delete.typeName":`Type {flag} to confirm`,"delete.submit":`Delete flag`,"fallback.title":`The main branch is protected`,"fallback.body":`GitHub does not allow a direct commit to main. Open a pull request with this change instead?`,"fallback.submit":`Open pull request`,"conflict.message":`The flags changed since you opened the page. They were reloaded; review and try again.`,"error.forbidden":`You are not allowed to do this.`,"error.invalid":`The change is not valid: {problems}`,"error.upstream":`GitHub did not answer. Try again in a moment.`,"error.generic":`Something went wrong. Try again.`,"error.notFound":`Not found. The flags may have changed; reload and try again.`,"status.committing":`Committing\u2026`,"status.committed":`Committed {sha}.`,"status.waitingDeploy":`Waiting for the deploy to start\u2026`,"status.deploying":`Deploying\u2026`,"status.propagating":`Deployed. Waiting for the new version to go live\u2026`,"status.live":`Live.`,"status.failed":`The deploy failed.`,"status.timeout":`The deploy is taking longer than expected.`,"status.pullRequest":`Pull request #{number} opened.`,"status.viewRun":`View deploy`,"status.viewPullRequest":`View pull request`,"status.dismiss":`Dismiss`,"pr.title":`Open pull requests`,"pr.none":`No open pull requests.`,"pr.by":`by {author}`},ho={"app.title":`Switch`,"app.loading":`Cargando\u2026`,"nav.language":`Idioma`,"nav.signOut":`Salir`,"nav.signedInAs":`Sesi\xF3n de {login}`,"auth.title":`Feature flags`,"auth.lead":`Inicia sesi\xF3n con GitHub para cambiar las flags de {repository}.`,"auth.signIn":`Iniciar sesi\xF3n con GitHub`,"auth.failed":`No se pudo iniciar sesi\xF3n. Int\xE9ntalo de nuevo.`,"auth.expired":`Tu sesi\xF3n termin\xF3. Inicia sesi\xF3n de nuevo.`,"auth.notConfigured":`El panel a\xFAn no est\xE1 configurado en este servidor.`,"state.loadFailed":`No se pudieron cargar las flags. {detail}`,"state.retry":`Reintentar`,"state.reload":`Recargar`,"state.empty":`A\xFAn no hay flags.`,"state.noProjects":`A\xFAn no hay proyectos. Crea el primero.`,"state.readOnly":`Puedes ver las flags pero no cambiarlas: tu cuenta de GitHub no tiene acceso de escritura a este repositorio.`,"state.invalidFile":`{file} no es v\xE1lido y no se puede mostrar: {problems}`,"project.new":`Nuevo proyecto`,"project.flags":`{count} flags`,"flag.new":`Nueva flag`,"flag.edit":`Editar descripci\xF3n`,"flag.delete":`Eliminar`,"flag.on":`Activada`,"flag.off":`Desactivada`,"flag.rollout":`{percent}% de los usuarios`,"flag.allow":`{count} siempre activos (editar en YAML)`,"flag.deny":`{count} siempre inactivos (editar en YAML)`,"flag.change":`Cambiar`,"env.direct":`Commit directo`,"env.pullRequest":`Pull request`,"change.title":`Cambiar {flag} en {environment}`,"change.enabled":`Activada`,"change.rollout":`Rollout (0 a 100)`,"change.summary":`{project}/{environment}/{flag}: {from} a {to}`,"change.route":`C\xF3mo aplicar este cambio`,"change.routeDirect":`Hacer commit directo en main`,"change.routePullRequest":`Abrir un pull request`,"change.routeEmergency":`Apagado de emergencia: commit directo en main`,"change.confirm":`Confirmar`,"change.cancel":`Cancelar`,"change.noChange":`No hay nada que cambiar.`,"change.invalidRollout":`Escribe un n\xFAmero entero de 0 a 100.`,"create.flagTitle":`Nueva flag en {project}`,"create.name":`Nombre`,"create.nameHint":`Letras min\xFAsculas, n\xFAmeros y guiones bajos, empezando por una letra.`,"create.nameInvalid":`Usa letras min\xFAsculas, n\xFAmeros y guiones bajos, empezando por una letra (hasta 63 caracteres).`,"create.description":`Descripci\xF3n`,"create.descriptionInvalid":`Escribe una descripci\xF3n de 1 a 300 caracteres.`,"create.initial":`Estado inicial`,"create.submit":`Crear flag`,"create.projectTitle":`Nuevo proyecto`,"create.projectName":`Nombre del proyecto`,"create.projectHint":`Letras min\xFAsculas y n\xFAmeros. Se crea mediante un pull request.`,"create.projectInvalid":`Usa letras min\xFAsculas y n\xFAmeros, empezando por una letra (hasta 31 caracteres).`,"create.projectSubmit":`Abrir pull request`,"describe.title":`Descripci\xF3n de {flag}`,"describe.submit":`Guardar descripci\xF3n`,"delete.title":`Eliminar {flag}`,"delete.blocked":`Esta flag est\xE1 activada en {environments}. Desact\xEDvala en todos los entornos antes de eliminarla.`,"delete.warn":`Esto elimina la flag y su configuraci\xF3n de {project}. Escribe su nombre para confirmar.`,"delete.typeName":`Escribe {flag} para confirmar`,"delete.submit":`Eliminar flag`,"fallback.title":`La rama main est\xE1 protegida`,"fallback.body":`GitHub no permite un commit directo en main. \xBFAbrir un pull request con este cambio?`,"fallback.submit":`Abrir pull request`,"conflict.message":`Las flags cambiaron desde que abriste la p\xE1gina. Se recargaron; revisa e int\xE9ntalo de nuevo.`,"error.forbidden":`No tienes permiso para hacer esto.`,"error.invalid":`El cambio no es v\xE1lido: {problems}`,"error.upstream":`GitHub no respondi\xF3. Int\xE9ntalo en un momento.`,"error.generic":`Algo sali\xF3 mal. Int\xE9ntalo de nuevo.`,"error.notFound":`No encontrado. Puede que las flags hayan cambiado; recarga e int\xE9ntalo de nuevo.`,"status.committing":`Haciendo commit\u2026`,"status.committed":`Commit {sha} hecho.`,"status.waitingDeploy":`Esperando que empiece el deploy\u2026`,"status.deploying":`Desplegando\u2026`,"status.propagating":`Deploy terminado. Esperando que la nueva versi\xF3n est\xE9 activa\u2026`,"status.live":`En vivo.`,"status.failed":`El deploy fall\xF3.`,"status.timeout":`El deploy tarda m\xE1s de lo esperado.`,"status.pullRequest":`Pull request #{number} abierto.`,"status.viewRun":`Ver deploy`,"status.viewPullRequest":`Ver pull request`,"status.dismiss":`Descartar`,"pr.title":`Pull requests abiertos`,"pr.none":`No hay pull requests abiertos.`,"pr.by":`por {author}`},go={"app.title":`Switch`,"app.loading":`Carregando\u2026`,"nav.language":`Idioma`,"nav.signOut":`Sair`,"nav.signedInAs":`Conectado como {login}`,"auth.title":`Feature flags`,"auth.lead":`Entre com o GitHub para alterar as flags de {repository}.`,"auth.signIn":`Entrar com o GitHub`,"auth.failed":`N\xE3o foi poss\xEDvel entrar. Tente de novo.`,"auth.expired":`Sua sess\xE3o terminou. Entre de novo.`,"auth.notConfigured":`O painel ainda n\xE3o est\xE1 configurado neste servidor.`,"state.loadFailed":`N\xE3o foi poss\xEDvel carregar as flags. {detail}`,"state.retry":`Tentar de novo`,"state.reload":`Recarregar`,"state.empty":`Nenhuma flag ainda.`,"state.noProjects":`Nenhum projeto ainda. Crie o primeiro.`,"state.readOnly":`Voc\xEA pode ver as flags, mas n\xE3o alter\xE1-las: sua conta do GitHub n\xE3o tem permiss\xE3o de escrita neste reposit\xF3rio.`,"state.invalidFile":`{file} \xE9 inv\xE1lido e n\xE3o pode ser exibido: {problems}`,"project.new":`Novo projeto`,"project.flags":`{count} flags`,"flag.new":`Nova flag`,"flag.edit":`Editar descri\xE7\xE3o`,"flag.delete":`Excluir`,"flag.on":`Ligada`,"flag.off":`Desligada`,"flag.rollout":`{percent}% dos usu\xE1rios`,"flag.allow":`{count} sempre ligados (editar no YAML)`,"flag.deny":`{count} sempre desligados (editar no YAML)`,"flag.change":`Alterar`,"env.direct":`Commit direto`,"env.pullRequest":`Pull request`,"change.title":`Alterar {flag} em {environment}`,"change.enabled":`Ligada`,"change.rollout":`Rollout (0 a 100)`,"change.summary":`{project}/{environment}/{flag}: {from} para {to}`,"change.route":`Como aplicar esta altera\xE7\xE3o`,"change.routeDirect":`Fazer commit direto na main`,"change.routePullRequest":`Abrir um pull request`,"change.routeEmergency":`Desligamento de emerg\xEAncia: commit direto na main`,"change.confirm":`Confirmar`,"change.cancel":`Cancelar`,"change.noChange":`Nada para alterar.`,"change.invalidRollout":`Informe um n\xFAmero inteiro de 0 a 100.`,"create.flagTitle":`Nova flag em {project}`,"create.name":`Nome`,"create.nameHint":`Letras min\xFAsculas, n\xFAmeros e sublinhados, come\xE7ando por uma letra.`,"create.nameInvalid":`Use letras min\xFAsculas, n\xFAmeros e sublinhados, come\xE7ando por uma letra (at\xE9 63 caracteres).`,"create.description":`Descri\xE7\xE3o`,"create.descriptionInvalid":`Escreva uma descri\xE7\xE3o de 1 a 300 caracteres.`,"create.initial":`Estado inicial`,"create.submit":`Criar flag`,"create.projectTitle":`Novo projeto`,"create.projectName":`Nome do projeto`,"create.projectHint":`Letras min\xFAsculas e n\xFAmeros. Criado por pull request.`,"create.projectInvalid":`Use letras min\xFAsculas e n\xFAmeros, come\xE7ando por uma letra (at\xE9 31 caracteres).`,"create.projectSubmit":`Abrir pull request`,"describe.title":`Descri\xE7\xE3o de {flag}`,"describe.submit":`Salvar descri\xE7\xE3o`,"delete.title":`Excluir {flag}`,"delete.blocked":`Esta flag est\xE1 ligada em {environments}. Desligue-a em todos os ambientes antes de excluir.`,"delete.warn":`Isso remove a flag e a configura\xE7\xE3o dela de {project}. Digite o nome para confirmar.`,"delete.typeName":`Digite {flag} para confirmar`,"delete.submit":`Excluir flag`,"fallback.title":`A branch main \xE9 protegida`,"fallback.body":`O GitHub n\xE3o permite commit direto na main. Abrir um pull request com esta altera\xE7\xE3o?`,"fallback.submit":`Abrir pull request`,"conflict.message":`As flags mudaram desde que voc\xEA abriu a p\xE1gina. Elas foram recarregadas; revise e tente de novo.`,"error.forbidden":`Voc\xEA n\xE3o tem permiss\xE3o para fazer isso.`,"error.invalid":`A altera\xE7\xE3o n\xE3o \xE9 v\xE1lida: {problems}`,"error.upstream":`O GitHub n\xE3o respondeu. Tente de novo em instantes.`,"error.generic":`Algo deu errado. Tente de novo.`,"error.notFound":`N\xE3o encontrado. As flags podem ter mudado; recarregue e tente de novo.`,"status.committing":`Fazendo commit\u2026`,"status.committed":`Commit {sha} feito.`,"status.waitingDeploy":`Aguardando o in\xEDcio do deploy\u2026`,"status.deploying":`Fazendo deploy\u2026`,"status.propagating":`Deploy conclu\xEDdo. Aguardando a nova vers\xE3o entrar no ar\u2026`,"status.live":`No ar.`,"status.failed":`O deploy falhou.`,"status.timeout":`O deploy est\xE1 demorando mais que o esperado.`,"status.pullRequest":`Pull request #{number} aberto.`,"status.viewRun":`Ver deploy`,"status.viewPullRequest":`Ver pull request`,"status.dismiss":`Dispensar`,"pr.title":`Pull requests abertos`,"pr.none":`Nenhum pull request aberto.`,"pr.by":`por {author}`},_o=[`en`,`pt`,`es`],vo={en:`English`,pt:`Portugu\xEAs`,es:`Espa\xF1ol`},yo={en:mo,pt:go,es:ho},bo=`plunz_locale`,xo=`plunz_switch_locale`;function So(e){let t=e?.trim().toLowerCase().split(/[-_]/)[0];return _o.find(e=>e===t)}function Co(e){return So(e.stored)??So(e.cookie)??e.device?.map(So).find(Boolean)??`en`}function wo(e,t){for(let n of e.split(`;`)){let e=n.indexOf(`=`);if(e!==-1&&n.slice(0,e).trim()===t)return decodeURIComponent(n.slice(e+1).trim())}}function To(e,t){try{return e?.getItem(t)??null}catch{return null}}function Eo(){return Co({stored:To(typeof localStorage>`u`?void 0:localStorage,xo),cookie:typeof document>`u`?void 0:wo(document.cookie,bo),device:typeof navigator>`u`?void 0:navigator.languages?.length?navigator.languages:[navigator.language]})}var[Do,Oo]=B(Eo());function ko(e){Oo(e);try{localStorage.setItem(xo,e)}catch{}typeof document<`u`&&(document.documentElement.lang=e)}function Ao(e,t){return t?e.replace(/\\{(\\w+)\\}/g,(e,n)=>n in t?String(t[n]):e):e}function Q(e,t){return Ao(yo[Do()][e],t)}var jo=q(`<dialog class=sw-dialog><div class=sw-dialog__body><h2 class=sw-dialog__title>`),Mo=q(`<div class=sw-actions><!><!>`),No=q(`<button type=button role=switch class=sw-switch><span class=sw-switch__thumb aria-hidden=true>`);function Po(e){let t=ki(),n;vr(()=>{typeof n.showModal==`function`?n.showModal():n.setAttribute(`open`,``),n.querySelector(`[data-autofocus], input:not([type=radio]):not([disabled]), textarea`)?.focus()});var r=jo(),i=r.firstChild,a=i.firstChild;r._$$click=t=>{t.target===n&&e.onClose()},r.addEventListener(`close`,()=>e.onClose()),J(r,`aria-labelledby`,t);var o=n;return typeof o==`function`||Array.isArray(o)?Da(()=>o,r):n=r,J(a,`id`,t),X(a,()=>e.title),X(i,()=>e.children,null),r}function Fo(e){var t=Mo(),n=t.firstChild,r=n.nextSibling;return X(t,V(Z,{type:`button`,variant:`ghost`,onClick:()=>e.onCancel(),get children(){return Q(`change.cancel`)}}),n),X(t,V(Z,{type:`submit`,variant:`solid`,get accent(){return e.danger?`red`:void 0},get disabled(){return e.disabled},get children(){return e.confirm}}),r),t}function Io(e){var t=No();return t._$$click=()=>e.onToggle(),G(()=>({e:e.on?`true`:`false`,t:e.label,a:e.disabled}),({e,t:n,a:r},i)=>{e!==i?.e&&J(t,`aria-checked`,e),n!==i?.t&&J(t,`aria-label`,n),r!==i?.a&&J(t,`disabled`,r)}),t}Qi([`click`]);var Lo=q(`<form class=sw-form><p class=sw-summary></p><div class=sw-row><span id=sw-enabled-label></span></div><fieldset class=sw-radios><legend></legend><!><!></fieldset><!><!>`),Ro=q(`<label><input type=radio>`),zo=q(`<p class=sw-hint>`),Bo=q(`<form class=sw-form><!><fieldset class=sw-radios><legend></legend></fieldset><!>`),Vo=q(`<div class=sw-row><span>`),Ho=q(`<form class=sw-form><!><!>`),Uo=q(`<p>`),Wo=q(`<p class=sw-error role=alert>`),Go=q(`<form class=sw-form><p>`),Ko=e=>Q(e?`flag.on`:`flag.off`);function qo(e){let t=()=>e.data.flags[e.flag].states[e.environment],[n,r]=B(e.enabled),[i,a]=B(String(t().rollout)),[o,s]=B(`policy`),c=Ti(()=>/^\\d{1,3}$/.test(i().trim())?Number(i()):NaN),l=()=>Number.isInteger(c())&&c()>=0&&c()<=100,u=()=>n()!==t().enabled,d=()=>l()&&c()!==t().rollout,f=()=>u()||d(),p=()=>e.policy.change===`pull_request`&&e.policy.emergency_off&&t().enabled&&!n()&&!d(),m=()=>o()===`emergency_off`&&!p()?`policy`:o(),h=async t=>{if(t.preventDefault(),!f()||!l()||e.busy)return;let r={type:`set`,project:e.project,sha:e.data.sha,environment:e.environment,flag:e.flag,...u()?{enabled:n()}:{},...d()?{rollout:c()}:{},...m()===`policy`?{}:{route:m()}};await e.onSubmit(r)&&e.onClose()},g=`route-${e.flag}`;return V(Po,{get title(){return Q(`change.title`,{flag:e.flag,environment:e.environment})},get onClose(){return e.onClose},get children(){var o=Lo(),u=o.firstChild,d=u.nextSibling,_=d.firstChild,v=d.nextSibling,y=v.firstChild,b=y.nextSibling,x=b.nextSibling,ee=v.nextSibling,te=ee.nextSibling;return o.addEventListener(`submit`,h),X(u,()=>Q(`change.summary`,{project:e.project,environment:e.environment,flag:e.flag,from:`${Ko(t().enabled)} ${t().rollout}%`,to:`${Ko(n())} ${l()?c():`?`}%`})),X(_,()=>Q(`change.enabled`)),X(d,V(Io,{get on(){return n()},get label(){return Q(`change.enabled`)},onToggle:()=>r(!n())}),null),X(o,V(to,{get label(){return Q(`change.rollout`)},inputmode:`numeric`,get value(){return i()},onInput:e=>a(e.currentTarget.value),get error(){return K(()=>!!l())()?void 0:Q(`change.invalidRollout`)}}),v),X(y,()=>Q(`change.route`)),X(v,(()=>{var t=K(()=>e.policy.change===`direct`);return()=>t()?[(()=>{var e=Ro(),t=e.firstChild;return t.addEventListener(`change`,()=>s(`policy`)),J(t,`name`,g),X(e,()=>Q(`change.routeDirect`),null),G(()=>m()===`policy`,e=>{t.checked=e}),e})(),(()=>{var e=Ro(),t=e.firstChild;return t.addEventListener(`change`,()=>s(`pull_request`)),J(t,`name`,g),X(e,()=>Q(`change.routePullRequest`),null),G(()=>m()===`pull_request`,e=>{t.checked=e}),e})()]:(()=>{var e=Ro(),t=e.firstChild;return t.addEventListener(`change`,()=>s(`policy`)),J(t,`name`,g),X(e,()=>Q(`change.routePullRequest`),null),G(()=>m()===`policy`,e=>{t.checked=e}),e})()})(),b),X(v,(()=>{var e=K(()=>!!p());return()=>e()?(()=>{var e=Ro(),t=e.firstChild;return t.addEventListener(`change`,()=>s(`emergency_off`)),J(t,`name`,g),X(e,()=>Q(`change.routeEmergency`),null),G(()=>m()===`emergency_off`,e=>{t.checked=e}),e})():void 0})(),x),X(o,(()=>{var e=K(()=>!f());return()=>e()?(()=>{var e=zo();return X(e,()=>Q(`change.noChange`)),e})():void 0})(),ee),X(o,V(Fo,{get confirm(){return Q(`change.confirm`)},get onCancel(){return e.onClose},get disabled(){return!f()||!l()||e.busy}}),te),o}})}function Jo(e){let[t,n]=B(``),[r,i]=B(``),[a,o]=B(!1),[s,c]=B({}),l=()=>ao.test(t())&&!(t()in e.data.flags),u=()=>r().trim().length>=1&&r().length<=300,d=async n=>{if(n.preventDefault(),o(!0),!l()||!u()||e.busy)return;let i=Object.fromEntries(e.data.environments.filter(e=>s()[e]).map(e=>[e,{enabled:!0}]));await e.onSubmit({type:`create_flag`,project:e.project,sha:e.data.sha,flag:t(),description:r().trim(),...Object.keys(i).length?{states:i}:{}})&&e.onClose()};return V(Po,{get title(){return Q(`create.flagTitle`,{project:e.project})},get onClose(){return e.onClose},get children(){var o=Bo(),f=o.firstChild,p=f.nextSibling,m=p.firstChild,h=p.nextSibling;return o.addEventListener(`submit`,d),X(o,V(to,{get label(){return Q(`create.name`)},get hint(){return Q(`create.nameHint`)},get value(){return t()},autocapitalize:`none`,autocomplete:`off`,spellcheck:!1,onInput:e=>n(e.currentTarget.value),get error(){return K(()=>!(!a()||l()))()?Q(`create.nameInvalid`):void 0}}),f),X(o,V(to,{get label(){return Q(`create.description`)},get value(){return r()},maxlength:300,onInput:e=>i(e.currentTarget.value),get error(){return K(()=>!(!a()||u()))()?Q(`create.descriptionInvalid`):void 0}}),p),X(m,()=>Q(`create.initial`)),X(p,V(ji,{get each(){return e.data.environments},children:e=>(()=>{var t=Vo(),n=t.firstChild;return X(n,e),X(t,V(Io,{get on(){return!!s()[e]},get label(){return`${e}: ${Ko(!!s()[e])}`},onToggle:()=>c({...s(),[e]:!s()[e]})}),null),t})()}),null),X(o,V(Fo,{get confirm(){return Q(`create.submit`)},get onCancel(){return e.onClose},get disabled(){return e.busy}}),h),o}})}function Yo(e){let[t,n]=B(e.data.flags[e.flag].description),r=()=>t().trim().length>=1&&t().length<=300,i=()=>t().trim()===e.data.flags[e.flag].description,a=async n=>{n.preventDefault(),!r()||i()||e.busy||await e.onSubmit({type:`describe_flag`,project:e.project,sha:e.data.sha,flag:e.flag,description:t().trim()})&&e.onClose()};return V(Po,{get title(){return Q(`describe.title`,{flag:e.flag})},get onClose(){return e.onClose},get children(){var o=Ho(),s=o.firstChild,c=s.nextSibling;return o.addEventListener(`submit`,a),X(o,V(to,{get label(){return Q(`create.description`)},get value(){return t()},maxlength:300,onInput:e=>n(e.currentTarget.value),get error(){return K(()=>!!r())()?void 0:Q(`create.descriptionInvalid`)}}),s),X(o,V(Fo,{get confirm(){return Q(`describe.submit`)},get onCancel(){return e.onClose},get disabled(){return!r()||i()||e.busy}}),c),o}})}function Xo(e){let[t,n]=B(``),r=()=>e.data.environments.filter(t=>e.data.flags[e.flag].states[t].enabled),i=async n=>{n.preventDefault(),r().length>0||t()!==e.flag||e.busy||await e.onSubmit({type:`delete_flag`,project:e.project,sha:e.data.sha,flag:e.flag})&&e.onClose()};return V(Po,{get title(){return Q(`delete.title`,{flag:e.flag})},get onClose(){return e.onClose},get children(){var a=Ho(),o=a.firstChild,s=o.nextSibling;return a.addEventListener(`submit`,i),X(a,(()=>{var i=K(()=>r().length===0);return()=>i()?[(()=>{var t=Uo();return X(t,()=>Q(`delete.warn`,{project:e.project})),t})(),V(to,{get label(){return Q(`delete.typeName`,{flag:e.flag})},get value(){return t()},autocomplete:`off`,autocapitalize:`none`,spellcheck:!1,onInput:e=>n(e.currentTarget.value)})]:(()=>{var e=Wo();return X(e,()=>Q(`delete.blocked`,{environments:r().join(`, `)})),e})()})(),o),X(a,V(Fo,{get confirm(){return Q(`delete.submit`)},get onCancel(){return e.onClose},danger:!0,get disabled(){return r().length>0||t()!==e.flag||e.busy}}),s),a}})}function Zo(e){let[t,n]=B(``),[r,i]=B(!1),a=()=>io.test(t())&&!e.existing.includes(t()),o=async n=>{n.preventDefault(),i(!0),a()&&!e.busy&&await e.onSubmit({type:`create_project`,project:t()})&&e.onClose()};return V(Po,{get title(){return Q(`create.projectTitle`)},get onClose(){return e.onClose},get children(){var i=Ho(),s=i.firstChild,c=s.nextSibling;return i.addEventListener(`submit`,o),X(i,V(to,{get label(){return Q(`create.projectName`)},get hint(){return Q(`create.projectHint`)},get value(){return t()},autocomplete:`off`,autocapitalize:`none`,spellcheck:!1,onInput:e=>n(e.currentTarget.value),get error(){return K(()=>!(!r()||a()))()?Q(`create.projectInvalid`):void 0}}),s),X(i,V(Fo,{get confirm(){return Q(`create.projectSubmit`)},get onCancel(){return e.onClose},get disabled(){return e.busy}}),c),i}})}function Qo(e){return V(Po,{get title(){return Q(`fallback.title`)},get onClose(){return e.onClose},get children(){var t=Go(),n=t.firstChild;return t.addEventListener(`submit`,t=>{t.preventDefault(),e.onAccept()}),X(n,()=>Q(`fallback.body`)),X(t,V(Fo,{get confirm(){return Q(`fallback.submit`)},get onCancel(){return e.onClose}}),null),t}})}var $o=q(`<div class=sw-status role=status aria-live=polite><span class=sw-status__text></span><!><!><!>`),es=q(`<a target=_blank rel="noopener noreferrer">`),ts=q(`<header class=sw-header><h1 class=sw-header__title></h1><div class=sw-header__tools><label class=sw-lang><span class=sw-sr></span><select>`),ns=q(`<option>`),rs=q(`<span class=sw-login>`),is=q(`<img class=sw-avatar alt width=32 height=32>`),as=q(`<h2>`),os=q(`<p class=sw-error role=alert>`),ss=q(`<main class=sw-center>`),cs=q(`<div class=sw-flag__head><h4 class=sw-flag__name>`),ls=q(`<p class=sw-flag__desc>`),us=q(`<ul class=sw-envs>`),ds=q(`<div class=sw-flag__tools><!><!>`),fs=q(`<li class=sw-env><div class=sw-env__info><div class=sw-env__who><span class=sw-env__name></span><span class=sw-badge></span></div><span class=sw-env__state><!><!><!><!>`),ps=q(`<small>`),ms=q(`<div class=sw-env__controls><!><!>`),hs=q(`<section class=sw-prs aria-labelledby=sw-prs-title><h3 id=sw-prs-title>`),gs=q(`<p class=sw-banner role=note>`),_s=q(`<p class=sw-hint>`),vs=q(`<section class=sw-project><div class=sw-project__head><h3></h3><span class=sw-hint></span></div><div class=sw-flags>`),ys=q(`<div class=sw-project__new>`),bs=q(`<ul>`),xs=q(`<li><a target=_blank rel="noopener noreferrer">#<!> <!></a> <span class=sw-hint>`),Ss=q(`<main class=sw-main><div class=sw-repo><span class=sw-hint></span></div><!><!><!><!>`),Cs=q(`<p class=sw-error role=alert> <!>`),ws=q(`<p class="sw-center sw-hint"role=status>`),Ts=q(`<main class=sw-center><!><!>`),Es={committing:`status.committing`,waitingDeploy:`status.waitingDeploy`,deploying:`status.deploying`,propagating:`status.propagating`,live:`status.live`,failed:`status.failed`,timeout:`status.timeout`,opened:`status.pullRequest`};function Ds(e){let t=()=>[`live`,`failed`,`timeout`,`opened`].includes(e.status.step),n=()=>Q(Es[e.status.step],{number:e.status.pullRequest?.number??0})+(e.status.sha?` ${Q(`status.committed`,{sha:e.status.sha.slice(0,7)})}`:``);var r=$o(),i=r.firstChild,a=i.nextSibling,o=a.nextSibling,s=o.nextSibling;return X(i,n),X(r,V(H,{get when(){return e.status.pullRequest},children:e=>(()=>{var t=es(),n=ue();return X(t,()=>Q(`status.viewPullRequest`)),G(()=>e().url,e=>{J(t,`href`,e),fa(t,n)}),t})()}),a),X(r,V(H,{get when(){return e.status.runUrl},children:e=>(()=>{var t=es(),n=ue();return X(t,()=>Q(`status.viewRun`)),G(()=>e(),e=>{J(t,`href`,e),fa(t,n)}),t})()}),o),X(r,(()=>{var n=K(()=>!!t());return()=>n()?V(Z,{variant:`ghost`,size:`sm`,get onClick(){return e.onDismiss},get children(){return Q(`status.dismiss`)}}):void 0})(),s),G(()=>e.status.step,e=>{J(r,`data-step`,e)}),r}function Os(e){let t=e.store;var n=ts(),r=n.firstChild,i=r.nextSibling,a=i.firstChild.firstChild,o=a.nextSibling;return X(r,()=>Q(`app.title`)),X(a,()=>Q(`nav.language`)),o.addEventListener(`change`,e=>ko(e.currentTarget.value)),X(o,V(ji,{each:_o,children:e=>(()=>{var t=ns();return t.value=e,X(t,()=>vo[e]),G(()=>e===Do(),e=>{t.selected=e}),t})()})),X(i,V(H,{get when(){return t.session()},children:e=>[K(()=>K(()=>!!e().avatarUrl)()?(()=>{var t=is();return G(()=>e().avatarUrl,e=>{J(t,`src`,e)}),t})():void 0),(()=>{var t=rs();return X(t,()=>e().login),G(()=>Q(`nav.signedInAs`,{login:e().login}),e=>{J(t,`title`,e)}),t})(),V(Z,{variant:`outline`,size:`sm`,onClick:()=>void t.signOut(),get children(){return Q(`nav.signOut`)}})]}),null),G(()=>({e:Do(),t:Q(`nav.language`),a:Ni()}),({e,t,a:n},r)=>{e===r?.e&&n||sa(o,`value`,e),t!==r?.t&&J(o,`aria-label`,t)}),n}function ks(e){var t=ss();return X(t,V(ro,{surface:`raised`,class:`sw-signin`,get children(){return[(()=>{var e=as();return X(e,()=>Q(`auth.title`)),e})(),V(H,{get when(){return e.store.signInFailed()},get children(){var e=os();return X(e,()=>Q(`auth.failed`)),e}}),V(H,{get when(){return e.store.notice()},children:e=>(()=>{var t=os();return X(t,()=>e().text),t})()}),V(Za,{href:oo,variant:`solid`,get children(){return Q(`auth.signIn`)}})]}})),t}function As(e){let t=()=>e.state.projects[e.project],n=()=>t().flags[e.flag],r=()=>e.state.canPush&&!e.store.busy();return V(ro,{class:`sw-flag`,padding:`sm`,get children(){return[(()=>{var t=cs(),n=t.firstChild;return X(n,()=>e.flag),X(t,(()=>{var t=K(()=>!!e.state.canPush);return()=>t()?(()=>{var t=ds(),n=t.firstChild,r=n.nextSibling;return X(t,V(Z,{variant:`ghost`,size:`sm`,onClick:()=>e.open({kind:`describe`,project:e.project,flag:e.flag}),get children(){return Q(`flag.edit`)}}),n),X(t,V(Z,{variant:`ghost`,size:`sm`,accent:`red`,onClick:()=>e.open({kind:`delete`,project:e.project,flag:e.flag}),get children(){return Q(`flag.delete`)}}),r),t})():void 0})(),null),t})(),(()=>{var e=ls();return X(e,()=>n().description),e})(),(()=>{var i=us();return X(i,V(ji,{get each(){return t().environments},children:t=>{let i=()=>n().states[t],a=()=>e.state.environments[t]?.change??`pull_request`;var o=fs(),s=o.firstChild.firstChild,c=s.firstChild,l=c.nextSibling,u=s.nextSibling,d=u.firstChild,f=d.nextSibling,p=f.nextSibling,m=p.nextSibling;return X(c,t),X(l,(()=>{var e=K(()=>a()===`direct`);return()=>e()?Q(`env.direct`):Q(`env.pullRequest`)})()),X(u,(()=>{var e=K(()=>!!i().enabled);return()=>e()?Q(`flag.on`):Q(`flag.off`)})(),d),X(u,(()=>{var e=K(()=>i().rollout<100);return()=>e()?(()=>{var e=ps();return X(e,()=>Q(`flag.rollout`,{percent:i().rollout})),e})():void 0})(),f),X(u,(()=>{var e=K(()=>!!i().allow);return()=>e()?(()=>{var e=ps();return X(e,()=>Q(`flag.allow`,{count:i().allow})),e})():void 0})(),p),X(u,(()=>{var e=K(()=>!!i().deny);return()=>e()?(()=>{var e=ps();return X(e,()=>Q(`flag.deny`,{count:i().deny})),e})():void 0})(),m),X(o,(()=>{var n=K(()=>!!e.state.canPush);return()=>n()?(()=>{var n=ms(),a=n.firstChild,o=a.nextSibling;return X(n,V(Io,{get on(){return i().enabled},get label(){return`${e.flag} / ${t}: ${i().enabled?Q(`flag.on`):Q(`flag.off`)}`},get disabled(){return!r()},onToggle:()=>e.open({kind:`change`,project:e.project,flag:e.flag,environment:t,enabled:!i().enabled})}),a),X(n,V(Z,{variant:`ghost`,size:`sm`,get disabled(){return!r()},get"aria-label"(){return`${Q(`flag.change`)} ${e.flag} / ${t}`},onClick:()=>e.open({kind:`change`,project:e.project,flag:e.flag,environment:t,enabled:i().enabled}),get children(){return Q(`flag.change`)}}),o),n})():void 0})(),null),G(()=>({e:a(),t:i().enabled?`true`:`false`}),({e,t},n)=>{e!==n?.e&&J(l,`data-policy`,e),t!==n?.t&&J(u,`data-on`,t)}),o}})),i})()]}})}function js(e){let t=Ti(()=>Object.keys(e.state.projects).sort());return[K(()=>K(()=>!e.state.canPush)()?(()=>{var e=gs();return X(e,()=>Q(`state.readOnly`)),e})():void 0),V(ji,{get each(){return e.state.invalid},children:e=>(()=>{var t=os();return X(t,()=>Q(`state.invalidFile`,{file:e.file,problems:e.problems.join(`; `)})),t})()}),K(()=>K(()=>t().length===0)()?(()=>{var e=_s();return X(e,()=>Q(`state.noProjects`)),e})():void 0),V(ji,{get each(){return t()},children:t=>{let n=()=>Object.keys(e.state.projects[t].flags).sort();var r=vs(),i=r.firstChild,a=i.firstChild,o=a.nextSibling,s=i.nextSibling;return J(r,`aria-labelledby`,`p-${t}`),J(a,`id`,`p-${t}`),X(a,t),X(o,()=>Q(`project.flags`,{count:n().length})),X(i,(()=>{var n=K(()=>!!e.state.canPush);return()=>n()?V(Z,{variant:`outline`,size:`sm`,get disabled(){return e.store.busy()},onClick:()=>e.open({kind:`createFlag`,project:t}),get children(){return Q(`flag.new`)}}):void 0})(),null),X(r,(()=>{var e=K(()=>n().length===0);return()=>e()?(()=>{var e=_s();return X(e,()=>Q(`state.empty`)),e})():void 0})(),s),X(s,V(ji,{get each(){return n()},children:n=>V(As,{get store(){return e.store},get state(){return e.state},project:t,flag:n,get open(){return e.open}})})),r}}),K(()=>K(()=>!!e.state.canPush)()?(()=>{var t=ys();return X(t,V(Z,{variant:`outline`,get disabled(){return e.store.busy()},onClick:()=>e.open({kind:`createProject`}),get children(){return Q(`project.new`)}})),t})():void 0),(()=>{var t=hs(),n=t.firstChild;return X(n,()=>Q(`pr.title`)),X(t,(()=>{var t=K(()=>e.state.pullRequests.length>0);return()=>t()?(()=>{var t=bs();return X(t,V(ji,{get each(){return e.state.pullRequests},children:e=>(()=>{var t=xs(),n=t.firstChild,r=n.firstChild.nextSibling,i=r.nextSibling.nextSibling,a=n.nextSibling.nextSibling,o=ue();return X(n,()=>e.number,r),X(n,()=>e.title,i),X(a,()=>Q(`pr.by`,{author:e.author})),G(()=>e.url,e=>{J(n,`href`,e),fa(n,o)}),t})()})),t})():(()=>{var e=_s();return X(e,()=>Q(`pr.none`)),e})()})(),null),t})()]}function Ms(e){let t=async t=>{let n=await e.store.apply(t);return n||e.close(),n},n=()=>({onClose:e.close,onSubmit:t,busy:e.store.busy()}),r=t=>e.state.projects[t];return[V(H,{get when(){return e.dialog},children:t=>V(Mi,{get children(){return[V(U,{get when(){return K(()=>t().kind===`change`)()&&t()},children:t=>V(qo,bi(()=>n(),{get project(){return t().project},get data(){return r(t().project)},get flag(){return t().flag},get environment(){return t().environment},get enabled(){return t().enabled},get policy(){return e.state.environments[t().environment]??{change:`pull_request`,emergency_off:!1}}}))}),V(U,{get when(){return K(()=>t().kind===`createFlag`)()&&t()},children:e=>V(Jo,bi(()=>n(),{get project(){return e().project},get data(){return r(e().project)}}))}),V(U,{get when(){return K(()=>t().kind===`describe`)()&&t()},children:e=>V(Yo,bi(()=>n(),{get project(){return e().project},get data(){return r(e().project)},get flag(){return e().flag}}))}),V(U,{get when(){return K(()=>t().kind===`delete`)()&&t()},children:e=>V(Xo,bi(()=>n(),{get project(){return e().project},get data(){return r(e().project)},get flag(){return e().flag}}))}),V(U,{get when(){return t().kind===`createProject`},get children(){return V(Zo,bi(()=>n(),{get existing(){return Object.keys(e.state.projects)}}))}})]}})}),K(()=>K(()=>!!e.store.fallback())()?V(Qo,{onClose:()=>e.store.dismissFallback(),onAccept:()=>void e.store.acceptFallback()}):void 0)]}function Ns(e){let[t,n]=B(void 0);var r=Ss(),i=r.firstChild,a=i.firstChild,o=i.nextSibling,s=o.nextSibling,c=s.nextSibling,l=c.nextSibling;return X(a,()=>e.state.repository),X(i,V(Z,{variant:`ghost`,size:`sm`,onClick:()=>void e.store.reload(),get children(){return Q(`state.reload`)}}),null),X(r,V(H,{get when(){return e.store.notice()},children:t=>(()=>{var n=Cs(),r=n.firstChild,i=r.nextSibling;return X(n,()=>t().text,r),X(n,V(Z,{variant:`ghost`,size:`sm`,onClick:()=>e.store.dismissNotice(),get children(){return Q(`status.dismiss`)}}),i),n})()}),o),X(r,V(H,{get when(){return e.store.status()},children:t=>V(Ds,{get status(){return t()},onDismiss:()=>e.store.dismissStatus()})}),s),X(r,V(js,{get store(){return e.store},get state(){return e.state},open:n}),c),X(r,V(Ms,{get store(){return e.store},get state(){return e.state},get dialog(){return t()},close:()=>n(void 0)}),l),r}function Ps(e){let t=e.store;return V(Ja,{mode:`system`,accent:`green`,shape:`rounded`,class:`sw-app`,get children(){return[V(Os,{store:t}),V(Mi,{get children(){return[V(U,{get when(){return t.phase()===`loading`},get children(){var e=ws();return X(e,()=>Q(`app.loading`)),e}}),V(U,{get when(){return t.phase()===`signedOut`},get children(){return V(ks,{store:t})}}),V(U,{get when(){return t.phase()===`failed`},get children(){var e=Ts(),n=e.firstChild,r=n.nextSibling;return X(e,V(H,{get when(){return t.notice()},children:e=>(()=>{var t=os();return X(t,()=>e().text),t})()}),n),X(e,V(Z,{variant:`outline`,onClick:()=>void t.init(),get children(){return Q(`state.retry`)}}),r),e}}),V(U,{get when(){return K(()=>t.phase()===`ready`)()&&t.state()},children:e=>V(Ns,{store:t,get state(){return e()}})})]}})]}})}var $=class extends Error{status;code;problems;fallback;constructor(e,t,n=[],r){super(t),this.status=e,this.code=t,this.problems=n,this.fallback=r}};function Fs(e=(e,t)=>fetch(e,t)){let t=Promise.resolve();function n(n,r,i){let a=async()=>{let t={Accept:`application/json`},a={method:n,headers:t,credentials:`same-origin`,cache:`no-store`};n===`POST`&&(t[`Content-Type`]=`application/json`,t[po]=`1`,a.body=JSON.stringify(i??{}));let o;try{o=await e(r,a)}catch{throw new $(0,`network`)}let s=await o.text(),c;try{c=s===``?void 0:JSON.parse(s)}catch{c=void 0}if(!o.ok){let e=c??{};throw new $(o.status,e.error??`internal`,e.problems??[],e.fallback)}return c},o=t.then(a,a);return t=o.catch(()=>void 0),o}return{session:()=>n(`GET`,co),state:()=>n(`GET`,lo),change:e=>n(`POST`,uo,e),deploys:e=>n(`GET`,`${fo}?sha=${encodeURIComponent(e)}`),logout:async()=>{await n(`POST`,so,{})}}}function Is(e){if(!(e instanceof $))return Q(`error.generic`);switch(e.code){case`forbidden`:return Q(`error.forbidden`);case`invalid`:case`bad_request`:return Q(`error.invalid`,{problems:e.problems.join(`; `)||e.code});case`not_found`:return Q(`error.notFound`);case`upstream`:case`network`:return Q(`error.upstream`);case`not_configured`:return Q(`auth.notConfigured`);default:return Q(`error.generic`)}}function Ls(e){let{api:t}=e,[n,r]=B(`loading`),[i,a]=B(void 0),[o,s]=B(void 0),[c,l]=B(void 0),[u,d]=B(void 0),[f,p]=B(!1),[m,h]=B(void 0),[g,_]=B(e.authFailed===!0),v=0,y=!1,b=e=>{v++,a(void 0),s(void 0),d(void 0),r(`signedOut`),e&&l({kind:`error`,text:Q(`auth.expired`)})};async function x(){try{return s(await t.state()),r(`ready`),!0}catch(e){return e instanceof $&&e.status===401?b(!0):e instanceof $&&e.code===`not_configured`?(_(!1),r(`failed`),l({kind:`error`,text:Q(`auth.notConfigured`)})):(r(o()?`ready`:`failed`),l({kind:`error`,text:Q(`state.loadFailed`,{detail:Is(e)})})),!1}}async function ee(n,r){let i=e.pollMs??4e3,a=Date.now()+(e.deployTimeoutMs??6e5),o=e=>{r===v&&d(t=>t&&{...t,...e})};for(o({step:`waitingDeploy`});r===v&&!y;){if(Date.now()>a)return o({step:`timeout`});if(await new Promise(e=>setTimeout(e,i)),r!==v||y)return;try{let e=await t.deploys(n);if(e.live)return o({step:`live`,...e.run?{runUrl:e.run.url}:{}});if(!e.run)o({step:`waitingDeploy`});else if(e.run.status!==`completed`)o({step:`deploying`,runUrl:e.run.url});else if(e.run.conclusion===`success`)o({step:`propagating`,runUrl:e.run.url});else return o({step:`failed`,runUrl:e.run.url})}catch(e){if(e instanceof $&&e.status===401)return b(!0)}}}async function te(e){if(f())return!1;p(!0),l(void 0),h(void 0);let n=++v;d({route:`direct`,step:`committing`});try{let r=await t.change(e);return d(r.route===`pull_request`&&r.pullRequest?{route:`pull_request`,step:`opened`,pullRequest:{number:r.pullRequest.number,url:r.pullRequest.url}}:{route:`direct`,step:`waitingDeploy`,sha:r.commit.sha}),await x(),r.route===`direct`&&ee(r.commit.sha,n),!0}catch(t){return d(void 0),t instanceof $&&t.status===401?b(!0):t instanceof $&&t.code===`conflict`?(l({kind:`error`,text:Q(`conflict.message`)}),await x()):t instanceof $&&t.code===`branch_protected`?h(e):l({kind:`error`,text:Is(t)}),!1}finally{p(!1)}}return{phase:n,session:i,state:o,notice:c,status:u,busy:f,fallback:m,signInFailed:g,async init(){try{a(await t.session())}catch(e){e instanceof $&&e.status===401?r(`signedOut`):e instanceof $&&e.code===`not_configured`?(r(`failed`),l({kind:`error`,text:Q(`auth.notConfigured`)})):(r(`failed`),l({kind:`error`,text:Q(`state.loadFailed`,{detail:Is(e)})}));return}await x()},reload:async()=>void await x(),apply:te,async acceptFallback(){let e=m();return e?(h(void 0),te(e.type===`create_project`?e:{...e,route:`pull_request`})):!1},dismissFallback:()=>h(void 0),dismissNotice:()=>l(void 0),dismissStatus:()=>{v++,d(void 0)},async signOut(){try{await t.logout()}catch{}b(!1)},stop(){y=!0,v++}}}var Rs=Ls({api:Fs(),authFailed:new URLSearchParams(location.search).get(`auth`)===`failed`});document.documentElement.lang=Do(),location.search&&history.replaceState(null,``,location.pathname),Xi(()=>V(Ps,{store:Rs}),document.getElementById(`root`)),Rs.init();' },
+  "/panel/assets/manifest-1a37e453.webmanifest": { contentType: "application/manifest+json; charset=utf-8", body: '{"name":"Switch","short_name":"Switch","description":"Feature flags","start_url":"/","scope":"/","display":"standalone","background_color":"#0f0f0f","theme_color":"#0f0f0f","icons":[{"src":"/panel/assets/icon-192-8d580653.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"/panel/assets/icon-512-0842431f.png","sizes":"512x512","type":"image/png","purpose":"any"}]}' },
+  "/panel/assets/style-BvDaNuts.css": { contentType: "text/css; charset=utf-8", body: '.plz-theme{--plz-bg:#0f0f0f;--plz-surface:#1c1c1c;--plz-raised:#333;--plz-line:#333;--plz-text:#d7d7d7;--plz-muted:#c3c3c3;--plz-subtle:#717171;--plz-on-accent:#0f0f0f;--plz-rosewater:#f5e0dc;--plz-flamingo:#f2cdcd;--plz-pink:#f5c2e7;--plz-mauve:#cba6f7;--plz-red:#f38ba8;--plz-maroon:#eba0ac;--plz-orange:#fab387;--plz-yellow:#f9e2af;--plz-green:#a6e3a1;--plz-teal:#94e2d5;--plz-sky:#89dceb;--plz-sapphire:#74c7ec;--plz-blue:#89b4fa;--plz-lavender:#b4befe;--plz-focus:var(--plz-blue);--plz-accent:var(--plz-green);--plz-radius:0;--plz-space-1:4px;--plz-space-2:8px;--plz-space-3:12px;--plz-space-4:16px;--plz-space-6:24px;color:var(--plz-text);background:var(--plz-bg);--lightningcss-light: ;--lightningcss-dark:initial;--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark;font-family:system-ui,sans-serif}.plz-theme[data-plz-mode=light]{--plz-bg:#f7f7f9;--plz-surface:#fff;--plz-raised:#f7f7f9;--plz-line:#d0d0d0;--plz-text:#515151;--plz-muted:#606060;--plz-subtle:#909090;--plz-on-accent:#0f0f0f;--lightningcss-light:initial;--lightningcss-dark: ;--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light}@media (prefers-color-scheme:light){.plz-theme[data-plz-mode=system]{--plz-bg:#f7f7f9;--plz-surface:#fff;--plz-raised:#f7f7f9;--plz-line:#d0d0d0;--plz-text:#515151;--plz-muted:#606060;--plz-subtle:#909090;--plz-on-accent:#0f0f0f;--lightningcss-light:initial;--lightningcss-dark: ;--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light}}.plz-theme[data-plz-accent=rosewater],.plz-theme [data-plz-accent=rosewater]{--plz-accent:var(--plz-rosewater)}.plz-theme[data-plz-accent=flamingo],.plz-theme [data-plz-accent=flamingo]{--plz-accent:var(--plz-flamingo)}.plz-theme[data-plz-accent=pink],.plz-theme [data-plz-accent=pink]{--plz-accent:var(--plz-pink)}.plz-theme[data-plz-accent=mauve],.plz-theme [data-plz-accent=mauve]{--plz-accent:var(--plz-mauve)}.plz-theme[data-plz-accent=red],.plz-theme [data-plz-accent=red]{--plz-accent:var(--plz-red)}.plz-theme[data-plz-accent=maroon],.plz-theme [data-plz-accent=maroon]{--plz-accent:var(--plz-maroon)}.plz-theme[data-plz-accent=orange],.plz-theme [data-plz-accent=orange]{--plz-accent:var(--plz-orange)}.plz-theme[data-plz-accent=yellow],.plz-theme [data-plz-accent=yellow]{--plz-accent:var(--plz-yellow)}.plz-theme[data-plz-accent=green],.plz-theme [data-plz-accent=green]{--plz-accent:var(--plz-green)}.plz-theme[data-plz-accent=teal],.plz-theme [data-plz-accent=teal]{--plz-accent:var(--plz-teal)}.plz-theme[data-plz-accent=sky],.plz-theme [data-plz-accent=sky]{--plz-accent:var(--plz-sky)}.plz-theme[data-plz-accent=sapphire],.plz-theme [data-plz-accent=sapphire]{--plz-accent:var(--plz-sapphire)}.plz-theme[data-plz-accent=blue],.plz-theme [data-plz-accent=blue]{--plz-accent:var(--plz-blue)}.plz-theme[data-plz-accent=lavender],.plz-theme [data-plz-accent=lavender]{--plz-accent:var(--plz-lavender)}.plz-theme[data-plz-shape=rounded]{--plz-radius:12px}.plz-theme *{box-sizing:border-box}.plz-button{justify-content:center;align-items:center;gap:var(--plz-space-2);border-radius:var(--plz-radius);cursor:pointer;border:1px solid #0000;min-height:44px;padding:10px 16px;font:700 .875rem/1.35 system-ui,sans-serif;transition:background-color .15s,border-color .15s,color .15s;display:inline-flex}.plz-button[href]{text-decoration:none}.plz-button--sm{min-height:40px;padding:8px 12px;font-size:.8125rem}.plz-button--solid{background:var(--plz-accent);border-color:var(--plz-accent);color:var(--plz-on-accent)}.plz-button--outline{border-color:var(--plz-accent);color:var(--plz-accent);background:0 0}.plz-button--ghost{color:var(--plz-text);background:0 0}.plz-button:hover:not(:disabled){filter:brightness(1.1)}.plz-button--ghost:hover:not(:disabled){background:var(--plz-line)}.plz-button:disabled{opacity:.5;cursor:not-allowed}.plz-button:focus-visible,.plz-field__input:focus-visible{outline:2px solid var(--plz-focus);outline-offset:3px}.plz-field{gap:var(--plz-space-2);flex-direction:column;min-width:0;display:flex}.plz-field__label{color:var(--plz-text);font-size:.8125rem;font-weight:700}.plz-field__input{border:1px solid var(--plz-subtle);border-radius:var(--plz-radius);background:var(--plz-bg);width:100%;min-height:44px;color:var(--plz-text);font:inherit;padding:10px 12px}.plz-field__input::placeholder{color:var(--plz-muted)}.plz-field__input[aria-invalid=true]{border-color:var(--plz-red)}.plz-field__input:disabled{opacity:.55;cursor:not-allowed}.plz-field__hint,.plz-field__error{margin:0;font-size:.75rem;line-height:1.5}.plz-field__hint{color:var(--plz-muted)}.plz-field__error{color:var(--plz-red)}.plz-card{border:1px solid var(--plz-line);border-radius:var(--plz-radius);min-width:0;color:var(--plz-text)}.plz-card--base{background:var(--plz-surface)}.plz-card--raised{background:var(--plz-raised)}.plz-card--sm{padding:var(--plz-space-4)}.plz-card--md{padding:var(--plz-space-6)}@media (prefers-reduced-motion:reduce){.plz-button{transition:none}}html,body{margin:0;padding:0}body{background:#0f0f0f}@media (prefers-color-scheme:light){body{background:#f7f7f9}}.sw-app{min-height:100dvh;font-family:system-ui,sans-serif;line-height:1.5}.sw-sr{clip-path:inset(50%);white-space:nowrap;width:1px;height:1px;position:absolute;overflow:hidden}.sw-header{justify-content:space-between;align-items:center;gap:var(--plz-space-3);padding:var(--plz-space-3) var(--plz-space-4);border-bottom:1px solid var(--plz-line);background:var(--plz-surface);flex-wrap:wrap;display:flex}.sw-header__title{margin:0;font-size:1.25rem}.sw-header__tools{align-items:center;gap:var(--plz-space-3);flex-wrap:wrap;display:flex}.sw-header select,.sw-dialog select{border:1px solid var(--plz-subtle);border-radius:var(--plz-radius);background:var(--plz-bg);min-height:40px;color:var(--plz-text);font:inherit;padding:6px 10px}.sw-header select:focus-visible,.sw-switch:focus-visible,.sw-radios input:focus-visible,.sw-dialog a:focus-visible,.sw-main a:focus-visible{outline:2px solid var(--plz-focus);outline-offset:3px}.sw-avatar{border-radius:50%;display:block}.sw-login{font-weight:700}.sw-main{max-width:56rem;padding:var(--plz-space-4);gap:var(--plz-space-4);flex-direction:column;margin:0 auto;display:flex}.sw-center{align-items:center;gap:var(--plz-space-4);padding:var(--plz-space-6) var(--plz-space-4);flex-direction:column;display:flex}.sw-signin{gap:var(--plz-space-4);flex-direction:column;align-items:flex-start;width:min(100%,24rem);display:flex}.sw-signin h2{margin:0}.sw-repo{justify-content:space-between;align-items:center;gap:var(--plz-space-3);display:flex}.sw-hint{color:var(--plz-muted);margin:0;font-size:.875rem}.sw-error{padding:var(--plz-space-3);border:1px solid var(--plz-red);border-radius:var(--plz-radius);color:var(--plz-text);margin:0}.sw-banner{padding:var(--plz-space-3);border:1px solid var(--plz-yellow);border-radius:var(--plz-radius);margin:0}.sw-project{gap:var(--plz-space-3);flex-direction:column;display:flex}.sw-project__head{align-items:center;gap:var(--plz-space-3);flex-wrap:wrap;display:flex}.sw-project__head h3{margin:0;font-size:1.125rem}.sw-project__head .sw-hint{flex:1}.sw-flags{gap:var(--plz-space-3);grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));display:grid}.sw-flag__head{justify-content:space-between;align-items:center;gap:var(--plz-space-2);flex-wrap:wrap;display:flex}.sw-flag__name{overflow-wrap:anywhere;margin:0;font:700 1rem ui-monospace,monospace}.sw-flag__tools{gap:var(--plz-space-1);display:flex}.sw-flag__desc{margin:var(--plz-space-2) 0 var(--plz-space-3);color:var(--plz-muted)}.sw-envs{gap:var(--plz-space-2);flex-direction:column;margin:0;padding:0;list-style:none;display:flex}.sw-env{align-items:center;gap:var(--plz-space-2) var(--plz-space-3);padding-top:var(--plz-space-2);border-top:1px solid var(--plz-line);grid-template-columns:1fr auto;display:grid}.sw-env__who{align-items:center;gap:var(--plz-space-2);flex-wrap:wrap;display:flex}.sw-env__name{font-weight:700}.sw-env__state{color:var(--plz-subtle);flex-direction:column;grid-column:1;font-weight:700;display:flex}.sw-env__state[data-on=true]{color:var(--plz-accent)}.sw-env__state small{color:var(--plz-muted);font-weight:400}.sw-env .sw-switch{grid-area:1/2/span 2;justify-self:end}.sw-env .plz-button{grid-column:2;justify-self:end}.sw-badge{border:1px solid var(--plz-subtle);color:var(--plz-muted);border-radius:999px;padding:2px 8px;font-size:.75rem}.sw-badge[data-policy=pull_request]{border-color:var(--plz-mauve)}.sw-project__new{display:flex}.sw-prs h3{margin:0 0 var(--plz-space-2)}.sw-prs ul{padding-left:var(--plz-space-4);margin:0}.sw-prs a,.sw-status a{color:var(--plz-accent)}.sw-switch{cursor:pointer;background:0 0;border:0;flex:none;width:52px;min-height:44px;padding:0;position:relative}.sw-switch:before{content:"";background:var(--plz-subtle);border-radius:999px;width:52px;height:24px;transition:background-color .15s;position:absolute;top:10px;left:0}.sw-switch[aria-checked=true]:before{background:var(--plz-accent)}.sw-switch__thumb{background:var(--plz-bg);border-radius:50%;width:18px;height:18px;transition:transform .15s;position:absolute;top:13px;left:3px}.sw-switch[aria-checked=true] .sw-switch__thumb{transform:translate(28px)}.sw-switch:disabled{opacity:.5;cursor:not-allowed}.sw-status{align-items:center;gap:var(--plz-space-3);padding:var(--plz-space-3);border:1px solid var(--plz-line);border-left:4px solid var(--plz-blue);border-radius:var(--plz-radius);background:var(--plz-surface);flex-wrap:wrap;display:flex}.sw-status[data-step=live],.sw-status[data-step=opened]{border-left-color:var(--plz-green)}.sw-status[data-step=failed],.sw-status[data-step=timeout]{border-left-color:var(--plz-red)}.sw-status__text{flex:1;min-width:12rem}.sw-dialog{border:1px solid var(--plz-line);border-radius:var(--plz-radius,0);background:var(--plz-surface);width:min(100% - 24px,30rem);max-height:calc(100dvh - 24px);color:var(--plz-text);padding:0}.sw-dialog::backdrop{background:#0009}.sw-dialog__body{padding:var(--plz-space-4)}.sw-dialog__title{margin:0 0 var(--plz-space-3);overflow-wrap:anywhere;font-size:1.125rem}.sw-form{gap:var(--plz-space-4);flex-direction:column;display:flex}.sw-form p{margin:0}.sw-summary{overflow-wrap:anywhere;font-weight:700}.sw-row{justify-content:space-between;align-items:center;gap:var(--plz-space-3);display:flex}.sw-radios{gap:var(--plz-space-2);padding:var(--plz-space-3);border:1px solid var(--plz-line);border-radius:var(--plz-radius);flex-direction:column;margin:0;display:flex}.sw-radios legend{padding:0 var(--plz-space-2);font-size:.8125rem;font-weight:700}.sw-radios label{align-items:flex-start;gap:var(--plz-space-2);min-height:32px;display:flex}.sw-radios input[type=radio]{accent-color:var(--plz-accent);margin-top:4px}.sw-actions{justify-content:flex-end;gap:var(--plz-space-2);flex-wrap:wrap;display:flex}@media (prefers-reduced-motion:reduce){.sw-switch:before,.sw-switch__thumb{transition:none}}@media (min-width:40rem){.sw-env{grid-template-columns:1fr auto auto auto}.sw-env__state{grid-column:auto}.sw-env .sw-switch,.sw-env .plz-button{grid-area:auto}}.sw-app{--sw-on-text:var(--plz-green);--sw-link:var(--plz-blue);--sw-danger:var(--plz-red);--sw-purple:var(--plz-mauve);--sw-track-on:var(--plz-green);--sw-track-off:#717171;--sw-thumb-on:#0f0f0f;--sw-thumb-off:#fff;--sw-border:#717171;--sw-disabled-bg:var(--plz-line);--sw-disabled-text:var(--plz-muted)}@media (prefers-color-scheme:light){.sw-app.plz-theme[data-plz-mode=system]{--sw-on-text:#17692a;--sw-link:#1b55b5;--sw-danger:#a3182f;--sw-purple:#7845c2;--sw-track-on:#2a7a3b;--sw-track-off:#8a8a8a;--sw-thumb-on:#fff;--sw-thumb-off:#fff;--sw-border:#8a8a8a;--plz-focus:#1b55b5}}.sw-app .plz-button--outline{color:var(--plz-text);border-color:var(--sw-border)}.sw-app .plz-button--ghost{color:var(--plz-text)}.sw-app .plz-button--ghost[data-plz-accent=red]{color:var(--sw-danger)}.sw-app .plz-button:disabled{opacity:1;background:var(--sw-disabled-bg);border-color:var(--sw-disabled-bg);color:var(--sw-disabled-text)}.sw-app .plz-button--ghost:disabled{background:0 0;border-color:#0000}.sw-app .sw-error{border-color:var(--sw-danger);color:var(--plz-text)}.sw-app .sw-banner{border-color:var(--sw-border)}.sw-app .sw-badge{border-color:var(--sw-border);color:var(--plz-muted)}.sw-app .sw-badge[data-policy=pull_request]{border-color:var(--sw-purple)}.sw-app .sw-prs a,.sw-app .sw-status a{color:var(--sw-link)}.sw-app .sw-env__state{color:var(--plz-muted)}.sw-app .sw-env__state[data-on=true]{color:var(--sw-on-text)}.sw-app .sw-switch:before{background:var(--sw-track-off)}.sw-app .sw-switch[aria-checked=true]:before{background:var(--sw-track-on)}.sw-app .sw-switch__thumb{background:var(--sw-thumb-off)}.sw-app .sw-switch[aria-checked=true] .sw-switch__thumb{background:var(--sw-thumb-on)}.sw-app .sw-switch:disabled{opacity:1}.sw-app .sw-switch:disabled:before{opacity:.55}.sw-app .sw-status[data-step=live],.sw-app .sw-status[data-step=opened]{border-left-color:var(--sw-on-text)}.sw-app .sw-status[data-step=failed],.sw-app .sw-status[data-step=timeout]{border-left-color:var(--sw-danger)}.sw-app .sw-radios input[type=radio]{accent-color:var(--sw-track-on)}.sw-flag__head{justify-content:flex-start;align-items:flex-start;gap:var(--plz-space-1);flex-direction:column}.sw-flag__tools{margin-left:calc(var(--plz-space-2) * -1);flex-wrap:wrap}.sw-env{justify-content:space-between;align-items:center;gap:var(--plz-space-3);display:flex}.sw-env__info{gap:var(--plz-space-1);flex-direction:column;min-width:0;display:flex}.sw-env__state{align-items:baseline;gap:var(--plz-space-2);flex-direction:row}.sw-env__controls{align-items:center;gap:var(--plz-space-2);flex-shrink:0;display:flex}.sw-env .sw-switch,.sw-env .plz-button{grid-area:auto;justify-self:auto}\n/*$vite$:1*/' }
+};
+
+// src/server/panel/assets.ts
+var PANEL_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://avatars.githubusercontent.com data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+function panelHeaders(cacheControl) {
+  return new Headers({
+    "Cache-Control": cacheControl,
+    "Content-Security-Policy": PANEL_CSP,
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer"
+  });
+}
+function assetCacheControl(path) {
+  return path.startsWith(PANEL_ASSETS_PREFIX) ? "public, max-age=31536000, immutable" : "no-store";
+}
+
+// src/flags/validator.generated.ts
+var validate = validate20;
+var pattern4 = new RegExp("^[a-z][a-z0-9]{0,30}$", "u");
+var pattern6 = new RegExp("^[a-z][a-z0-9_]{0,62}$", "u");
+var pattern7 = new RegExp("^(?!description$)[a-z][a-z0-9]{0,30}$", "u");
+function func1(str2) {
+  const len = str2.length;
+  let length = 0;
+  let pos = 0;
+  let value;
+  while (pos < len) {
+    length++;
+    value = str2.charCodeAt(pos++);
+    if (value >= 55296 && value <= 56319 && pos < len) {
+      value = str2.charCodeAt(pos);
+      if ((value & 64512) === 56320) pos++;
+    }
+  }
+  return length;
+}
+var pattern9 = new RegExp("^[\\x21-\\x3F\\x41-\\x7E]{1,128}$", "u");
+function validate22(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate22.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = void 0;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = void 0;
+  }
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.enabled === void 0) {
+      const err0 = { instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: "enabled" }, message: "must have required property 'enabled'" };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(key0 === "enabled" || key0 === "rollout" || key0 === "allow" || key0 === "deny")) {
+        const err1 = { instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" };
+        if (vErrors === null) {
+          vErrors = [err1];
+        } else {
+          vErrors.push(err1);
+        }
+        errors++;
+      }
+    }
+    if (data.enabled !== void 0) {
+      if (typeof data.enabled !== "boolean") {
+        const err2 = { instancePath: instancePath + "/enabled", schemaPath: "#/properties/enabled/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" };
+        if (vErrors === null) {
+          vErrors = [err2];
+        } else {
+          vErrors.push(err2);
+        }
+        errors++;
+      }
+    }
+    if (data.rollout !== void 0) {
+      let data1 = data.rollout;
+      if (!(typeof data1 == "number" && (!(data1 % 1) && !isNaN(data1)) && isFinite(data1))) {
+        const err3 = { instancePath: instancePath + "/rollout", schemaPath: "#/properties/rollout/type", keyword: "type", params: { type: "integer" }, message: "must be integer" };
+        if (vErrors === null) {
+          vErrors = [err3];
+        } else {
+          vErrors.push(err3);
+        }
+        errors++;
+      }
+      if (typeof data1 == "number" && isFinite(data1)) {
+        if (data1 > 100 || isNaN(data1)) {
+          const err4 = { instancePath: instancePath + "/rollout", schemaPath: "#/properties/rollout/maximum", keyword: "maximum", params: { comparison: "<=", limit: 100 }, message: "must be <= 100" };
+          if (vErrors === null) {
+            vErrors = [err4];
+          } else {
+            vErrors.push(err4);
+          }
+          errors++;
+        }
+        if (data1 < 0 || isNaN(data1)) {
+          const err5 = { instancePath: instancePath + "/rollout", schemaPath: "#/properties/rollout/minimum", keyword: "minimum", params: { comparison: ">=", limit: 0 }, message: "must be >= 0" };
+          if (vErrors === null) {
+            vErrors = [err5];
+          } else {
+            vErrors.push(err5);
+          }
+          errors++;
+        }
+      }
+    }
+    if (data.allow !== void 0) {
+      let data2 = data.allow;
+      if (Array.isArray(data2)) {
+        if (data2.length > 500) {
+          const err6 = { instancePath: instancePath + "/allow", schemaPath: "#/$defs/keys/maxItems", keyword: "maxItems", params: { limit: 500 }, message: "must NOT have more than 500 items" };
+          if (vErrors === null) {
+            vErrors = [err6];
+          } else {
+            vErrors.push(err6);
+          }
+          errors++;
+        }
+        const len0 = data2.length;
+        for (let i0 = 0; i0 < len0; i0++) {
+          let data3 = data2[i0];
+          if (typeof data3 === "string") {
+            if (!pattern9.test(data3)) {
+              const err7 = { instancePath: instancePath + "/allow/" + i0, schemaPath: "#/$defs/keys/items/pattern", keyword: "pattern", params: { pattern: "^[\\x21-\\x3F\\x41-\\x7E]{1,128}$" }, message: 'must match pattern "^[\\x21-\\x3F\\x41-\\x7E]{1,128}$"' };
+              if (vErrors === null) {
+                vErrors = [err7];
+              } else {
+                vErrors.push(err7);
+              }
+              errors++;
+            }
+          } else {
+            const err8 = { instancePath: instancePath + "/allow/" + i0, schemaPath: "#/$defs/keys/items/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+            if (vErrors === null) {
+              vErrors = [err8];
+            } else {
+              vErrors.push(err8);
+            }
+            errors++;
+          }
+        }
+        let i1 = data2.length;
+        let j0;
+        if (i1 > 1) {
+          const indices0 = {};
+          for (; i1--; ) {
+            let item0 = data2[i1];
+            if (typeof item0 !== "string") {
+              continue;
+            }
+            if (typeof indices0[item0] == "number") {
+              j0 = indices0[item0];
+              const err9 = { instancePath: instancePath + "/allow", schemaPath: "#/$defs/keys/uniqueItems", keyword: "uniqueItems", params: { i: i1, j: j0 }, message: "must NOT have duplicate items (items ## " + j0 + " and " + i1 + " are identical)" };
+              if (vErrors === null) {
+                vErrors = [err9];
+              } else {
+                vErrors.push(err9);
+              }
+              errors++;
+              break;
+            }
+            indices0[item0] = i1;
+          }
+        }
+      } else {
+        const err10 = { instancePath: instancePath + "/allow", schemaPath: "#/$defs/keys/type", keyword: "type", params: { type: "array" }, message: "must be array" };
+        if (vErrors === null) {
+          vErrors = [err10];
+        } else {
+          vErrors.push(err10);
+        }
+        errors++;
+      }
+    }
+    if (data.deny !== void 0) {
+      let data4 = data.deny;
+      if (Array.isArray(data4)) {
+        if (data4.length > 500) {
+          const err11 = { instancePath: instancePath + "/deny", schemaPath: "#/$defs/keys/maxItems", keyword: "maxItems", params: { limit: 500 }, message: "must NOT have more than 500 items" };
+          if (vErrors === null) {
+            vErrors = [err11];
+          } else {
+            vErrors.push(err11);
+          }
+          errors++;
+        }
+        const len1 = data4.length;
+        for (let i2 = 0; i2 < len1; i2++) {
+          let data5 = data4[i2];
+          if (typeof data5 === "string") {
+            if (!pattern9.test(data5)) {
+              const err12 = { instancePath: instancePath + "/deny/" + i2, schemaPath: "#/$defs/keys/items/pattern", keyword: "pattern", params: { pattern: "^[\\x21-\\x3F\\x41-\\x7E]{1,128}$" }, message: 'must match pattern "^[\\x21-\\x3F\\x41-\\x7E]{1,128}$"' };
+              if (vErrors === null) {
+                vErrors = [err12];
+              } else {
+                vErrors.push(err12);
+              }
+              errors++;
+            }
+          } else {
+            const err13 = { instancePath: instancePath + "/deny/" + i2, schemaPath: "#/$defs/keys/items/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+            if (vErrors === null) {
+              vErrors = [err13];
+            } else {
+              vErrors.push(err13);
+            }
+            errors++;
+          }
+        }
+        let i3 = data4.length;
+        let j1;
+        if (i3 > 1) {
+          const indices1 = {};
+          for (; i3--; ) {
+            let item1 = data4[i3];
+            if (typeof item1 !== "string") {
+              continue;
+            }
+            if (typeof indices1[item1] == "number") {
+              j1 = indices1[item1];
+              const err14 = { instancePath: instancePath + "/deny", schemaPath: "#/$defs/keys/uniqueItems", keyword: "uniqueItems", params: { i: i3, j: j1 }, message: "must NOT have duplicate items (items ## " + j1 + " and " + i3 + " are identical)" };
+              if (vErrors === null) {
+                vErrors = [err14];
+              } else {
+                vErrors.push(err14);
+              }
+              errors++;
+              break;
+            }
+            indices1[item1] = i3;
+          }
+        }
+      } else {
+        const err15 = { instancePath: instancePath + "/deny", schemaPath: "#/$defs/keys/type", keyword: "type", params: { type: "array" }, message: "must be array" };
+        if (vErrors === null) {
+          vErrors = [err15];
+        } else {
+          vErrors.push(err15);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err16 = { instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+    if (vErrors === null) {
+      vErrors = [err16];
+    } else {
+      vErrors.push(err16);
+    }
+    errors++;
+  }
+  validate22.errors = vErrors;
+  return errors === 0;
+}
+validate22.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+function validate21(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate21.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = void 0;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = void 0;
+  }
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.description === void 0) {
+      const err0 = { instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: "description" }, message: "must have required property 'description'" };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(key0 === "description" || pattern7.test(key0))) {
+        const err1 = { instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" };
+        if (vErrors === null) {
+          vErrors = [err1];
+        } else {
+          vErrors.push(err1);
+        }
+        errors++;
+      }
+    }
+    if (data.description !== void 0) {
+      let data0 = data.description;
+      if (typeof data0 === "string") {
+        if (func1(data0) > 300) {
+          const err2 = { instancePath: instancePath + "/description", schemaPath: "#/properties/description/maxLength", keyword: "maxLength", params: { limit: 300 }, message: "must NOT have more than 300 characters" };
+          if (vErrors === null) {
+            vErrors = [err2];
+          } else {
+            vErrors.push(err2);
+          }
+          errors++;
+        }
+        if (func1(data0) < 1) {
+          const err3 = { instancePath: instancePath + "/description", schemaPath: "#/properties/description/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" };
+          if (vErrors === null) {
+            vErrors = [err3];
+          } else {
+            vErrors.push(err3);
+          }
+          errors++;
+        }
+      } else {
+        const err4 = { instancePath: instancePath + "/description", schemaPath: "#/properties/description/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+        if (vErrors === null) {
+          vErrors = [err4];
+        } else {
+          vErrors.push(err4);
+        }
+        errors++;
+      }
+    }
+    for (const key1 in data) {
+      if (pattern7.test(key1)) {
+        if (!validate22(data[key1], { instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data, parentDataProperty: key1, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate22.errors : vErrors.concat(validate22.errors);
+          errors = vErrors.length;
+        }
+      }
+    }
+  } else {
+    const err5 = { instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+    if (vErrors === null) {
+      vErrors = [err5];
+    } else {
+      vErrors.push(err5);
+    }
+    errors++;
+  }
+  validate21.errors = vErrors;
+  return errors === 0;
+}
+validate21.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+function validate20(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+  ;
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate20.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = void 0;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = void 0;
+  }
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.project === void 0) {
+      const err0 = { instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: "project" }, message: "must have required property 'project'" };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    if (data.environments === void 0) {
+      const err1 = { instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: "environments" }, message: "must have required property 'environments'" };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
+    if (data.flags === void 0) {
+      const err2 = { instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: "flags" }, message: "must have required property 'flags'" };
+      if (vErrors === null) {
+        vErrors = [err2];
+      } else {
+        vErrors.push(err2);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(key0 === "project" || key0 === "environments" || key0 === "flags")) {
+        const err3 = { instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" };
+        if (vErrors === null) {
+          vErrors = [err3];
+        } else {
+          vErrors.push(err3);
+        }
+        errors++;
+      }
+    }
+    if (data.project !== void 0) {
+      let data0 = data.project;
+      if (typeof data0 === "string") {
+        if (!pattern4.test(data0)) {
+          const err4 = { instancePath: instancePath + "/project", schemaPath: "#/properties/project/pattern", keyword: "pattern", params: { pattern: "^[a-z][a-z0-9]{0,30}$" }, message: 'must match pattern "^[a-z][a-z0-9]{0,30}$"' };
+          if (vErrors === null) {
+            vErrors = [err4];
+          } else {
+            vErrors.push(err4);
+          }
+          errors++;
+        }
+      } else {
+        const err5 = { instancePath: instancePath + "/project", schemaPath: "#/properties/project/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+        if (vErrors === null) {
+          vErrors = [err5];
+        } else {
+          vErrors.push(err5);
+        }
+        errors++;
+      }
+    }
+    if (data.environments !== void 0) {
+      let data1 = data.environments;
+      if (Array.isArray(data1)) {
+        if (data1.length < 1) {
+          const err6 = { instancePath: instancePath + "/environments", schemaPath: "#/properties/environments/minItems", keyword: "minItems", params: { limit: 1 }, message: "must NOT have fewer than 1 items" };
+          if (vErrors === null) {
+            vErrors = [err6];
+          } else {
+            vErrors.push(err6);
+          }
+          errors++;
+        }
+        const len0 = data1.length;
+        for (let i0 = 0; i0 < len0; i0++) {
+          let data2 = data1[i0];
+          const _errs8 = errors;
+          const _errs9 = errors;
+          if ("description" !== data2) {
+            const err7 = {};
+            if (vErrors === null) {
+              vErrors = [err7];
+            } else {
+              vErrors.push(err7);
+            }
+            errors++;
+          }
+          var valid3 = _errs9 === errors;
+          if (valid3) {
+            const err8 = { instancePath: instancePath + "/environments/" + i0, schemaPath: "#/properties/environments/items/not", keyword: "not", params: {}, message: "must NOT be valid" };
+            if (vErrors === null) {
+              vErrors = [err8];
+            } else {
+              vErrors.push(err8);
+            }
+            errors++;
+          } else {
+            errors = _errs8;
+            if (vErrors !== null) {
+              if (_errs8) {
+                vErrors.length = _errs8;
+              } else {
+                vErrors = null;
+              }
+            }
+          }
+          if (typeof data2 === "string") {
+            if (!pattern4.test(data2)) {
+              const err9 = { instancePath: instancePath + "/environments/" + i0, schemaPath: "#/properties/environments/items/pattern", keyword: "pattern", params: { pattern: "^[a-z][a-z0-9]{0,30}$" }, message: 'must match pattern "^[a-z][a-z0-9]{0,30}$"' };
+              if (vErrors === null) {
+                vErrors = [err9];
+              } else {
+                vErrors.push(err9);
+              }
+              errors++;
+            }
+          } else {
+            const err10 = { instancePath: instancePath + "/environments/" + i0, schemaPath: "#/properties/environments/items/type", keyword: "type", params: { type: "string" }, message: "must be string" };
+            if (vErrors === null) {
+              vErrors = [err10];
+            } else {
+              vErrors.push(err10);
+            }
+            errors++;
+          }
+        }
+        let i1 = data1.length;
+        let j0;
+        if (i1 > 1) {
+          const indices0 = {};
+          for (; i1--; ) {
+            let item0 = data1[i1];
+            if (typeof item0 !== "string") {
+              continue;
+            }
+            if (typeof indices0[item0] == "number") {
+              j0 = indices0[item0];
+              const err11 = { instancePath: instancePath + "/environments", schemaPath: "#/properties/environments/uniqueItems", keyword: "uniqueItems", params: { i: i1, j: j0 }, message: "must NOT have duplicate items (items ## " + j0 + " and " + i1 + " are identical)" };
+              if (vErrors === null) {
+                vErrors = [err11];
+              } else {
+                vErrors.push(err11);
+              }
+              errors++;
+              break;
+            }
+            indices0[item0] = i1;
+          }
+        }
+      } else {
+        const err12 = { instancePath: instancePath + "/environments", schemaPath: "#/properties/environments/type", keyword: "type", params: { type: "array" }, message: "must be array" };
+        if (vErrors === null) {
+          vErrors = [err12];
+        } else {
+          vErrors.push(err12);
+        }
+        errors++;
+      }
+    }
+    if (data.flags !== void 0) {
+      let data3 = data.flags;
+      if (data3 && typeof data3 == "object" && !Array.isArray(data3)) {
+        if (Object.keys(data3).length > 200) {
+          const err13 = { instancePath: instancePath + "/flags", schemaPath: "#/properties/flags/maxProperties", keyword: "maxProperties", params: { limit: 200 }, message: "must NOT have more than 200 properties" };
+          if (vErrors === null) {
+            vErrors = [err13];
+          } else {
+            vErrors.push(err13);
+          }
+          errors++;
+        }
+        for (const key1 in data3) {
+          const _errs12 = errors;
+          if (typeof key1 === "string") {
+            if (!pattern6.test(key1)) {
+              const err14 = { instancePath: instancePath + "/flags", schemaPath: "#/properties/flags/propertyNames/pattern", keyword: "pattern", params: { pattern: "^[a-z][a-z0-9_]{0,62}$" }, message: 'must match pattern "^[a-z][a-z0-9_]{0,62}$"', propertyName: key1 };
+              if (vErrors === null) {
+                vErrors = [err14];
+              } else {
+                vErrors.push(err14);
+              }
+              errors++;
+            }
+          }
+          var valid5 = _errs12 === errors;
+          if (!valid5) {
+            const err15 = { instancePath: instancePath + "/flags", schemaPath: "#/properties/flags/propertyNames", keyword: "propertyNames", params: { propertyName: key1 }, message: "property name must be valid" };
+            if (vErrors === null) {
+              vErrors = [err15];
+            } else {
+              vErrors.push(err15);
+            }
+            errors++;
+          }
+        }
+        for (const key2 in data3) {
+          if (!validate21(data3[key2], { instancePath: instancePath + "/flags/" + key2.replace(/~/g, "~0").replace(/\//g, "~1"), parentData: data3, parentDataProperty: key2, rootData, dynamicAnchors })) {
+            vErrors = vErrors === null ? validate21.errors : vErrors.concat(validate21.errors);
+            errors = vErrors.length;
+          }
+        }
+      } else {
+        const err16 = { instancePath: instancePath + "/flags", schemaPath: "#/properties/flags/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+        if (vErrors === null) {
+          vErrors = [err16];
+        } else {
+          vErrors.push(err16);
+        }
+        errors++;
+      }
+    }
+  } else {
+    const err17 = { instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" };
+    if (vErrors === null) {
+      vErrors = [err17];
+    } else {
+      vErrors.push(err17);
+    }
+    errors++;
+  }
+  validate20.errors = vErrors;
+  return errors === 0;
+}
+validate20.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+
+// src/flags/standalone.ts
+var validator = validate;
+function parseFlagsText2(text) {
+  return parseFlagsTextWith(validator, text);
+}
+var checkFile2 = (file) => checkFileWith(parseFlagsText2, file);
+var setFlag2 = (text, opts) => setFlagWith(checkFile2, text, opts);
+var createFlag = (text, opts) => createFlagWith(checkFile2, text, opts);
+var describeFlag = (text, opts) => describeFlagWith(checkFile2, text, opts);
+var deleteFlag = (text, opts) => deleteFlagWith(checkFile2, text, opts);
+var newProjectFile = (project, environments) => renderProjectFile(checkFile2, project, environments);
+
+// src/server/panel/github.ts
+var GITHUB_API = "https://api.github.com";
+var GITHUB_WEB = "https://github.com";
+var GithubError = class extends Error {
+  constructor(status, detail) {
+    super(`GitHub ${status}`);
+    this.status = status;
+    this.detail = detail;
+  }
+  status;
+  detail;
+};
+function failureOf(error) {
+  switch (error.status) {
+    case 401:
+      return "unauthorized";
+    case 403:
+      return "forbidden";
+    case 404:
+      return "not_found";
+    case 409:
+      return "conflict";
+    case 422:
+      return "invalid";
+    default:
+      return "upstream";
+  }
+}
+function isProtectionRejection(error) {
+  if (![403, 409, 422].includes(error.status)) return false;
+  if (/does not match/i.test(error.detail)) return false;
+  return /protected branch|repository rule|must be made through a pull request|required status check|required review|signed commits/i.test(
+    error.detail
+  );
+}
+function createGithub(fetchImpl, token, api = GITHUB_API) {
+  return {
+    async json(method, path, body) {
+      const headers = {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${token}`,
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "plunz-switch"
+      };
+      const init = { method, headers };
+      if (body !== void 0) {
+        headers["Content-Type"] = "application/json";
+        init.body = JSON.stringify(body);
+      }
+      let res;
+      try {
+        res = await fetchImpl(api + path, init);
+      } catch {
+        throw new GithubError(502, "network");
+      }
+      if (res.status === 204) return void 0;
+      const text = await res.text();
+      let parsed;
+      try {
+        parsed = text === "" ? void 0 : JSON.parse(text);
+      } catch {
+        parsed = void 0;
+      }
+      if (!res.ok) {
+        const message = typeof parsed === "object" && parsed !== null && "message" in parsed ? String(parsed.message) : "";
+        throw new GithubError(res.status, message);
+      }
+      return parsed;
+    }
+  };
+}
+function encodePath(path) {
+  return path.split("/").map(encodeURIComponent).join("/");
+}
+function decodeBase64Utf8(content) {
+  const binary = atob(content.replace(/\s/g, ""));
+  const bytes2 = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes2[i] = binary.charCodeAt(i);
+  return new TextDecoder().decode(bytes2);
+}
+function encodeBase64Utf8(text) {
+  let binary = "";
+  for (const b of new TextEncoder().encode(text)) binary += String.fromCharCode(b);
+  return btoa(binary);
+}
+function repoApi(gh, repository) {
+  const base = `/repos/${repository}`;
+  return {
+    async repo() {
+      const r = await gh.json("GET", base);
+      return { permissions: { push: r.permissions?.push === true } };
+    },
+    async head(branch) {
+      const r = await gh.json("GET", `${base}/git/ref/heads/${encodePath(branch)}`);
+      return r.object.sha;
+    },
+    async list(dir, ref) {
+      try {
+        const r = await gh.json(
+          "GET",
+          `${base}/contents/${encodePath(dir)}?ref=${encodeURIComponent(ref)}`
+        );
+        return Array.isArray(r) ? r.filter((e) => e.type === "file").map((e) => ({ name: e.name, sha: e.sha })) : [];
+      } catch (error) {
+        if (error instanceof GithubError && error.status === 404) return [];
+        throw error;
+      }
+    },
+    async read(path, ref) {
+      try {
+        const r = await gh.json(
+          "GET",
+          `${base}/contents/${encodePath(path)}?ref=${encodeURIComponent(ref)}`
+        );
+        if (r.encoding !== "base64" || typeof r.content !== "string") throw new GithubError(502, "unreadable file");
+        return { sha: r.sha, text: decodeBase64Utf8(r.content) };
+      } catch (error) {
+        if (error instanceof GithubError && error.status === 404) return void 0;
+        throw error;
+      }
+    },
+    async put({ path, branch, message, text, sha }) {
+      const r = await gh.json(
+        "PUT",
+        `${base}/contents/${encodePath(path)}`,
+        { message, content: encodeBase64Utf8(text), branch, ...sha === void 0 ? {} : { sha } }
+      );
+      return { sha: r.content.sha, commit: { sha: r.commit.sha, url: r.commit.html_url } };
+    },
+    async createBranch(branch, fromSha) {
+      await gh.json("POST", `${base}/git/refs`, { ref: `refs/heads/${branch}`, sha: fromSha });
+    },
+    async openPullRequest(args) {
+      const r = await gh.json("POST", `${base}/pulls`, args);
+      return { number: r.number, url: r.html_url };
+    },
+    async label(number, label) {
+      try {
+        await gh.json("POST", `${base}/labels`, { name: label, color: "1d76db", description: "Opened by the Switch panel" });
+      } catch (error) {
+        if (!(error instanceof GithubError)) throw error;
+      }
+      await gh.json("POST", `${base}/issues/${number}/labels`, { labels: [label] });
+    },
+    async openPullRequestsWithLabel(label) {
+      const r = await gh.json("GET", `${base}/pulls?state=open&per_page=100`);
+      return r.filter((i) => (i.labels ?? []).some((l) => l.name === label)).slice(0, 50).map((i) => ({
+        number: i.number,
+        title: i.title,
+        url: i.html_url,
+        author: i.user?.login ?? "",
+        createdAt: i.created_at
+      }));
+    },
+    async deployRuns(workflow, sha) {
+      const r = await gh.json("GET", `${base}/actions/workflows/${encodeURIComponent(workflow)}/runs?head_sha=${encodeURIComponent(sha)}&per_page=5`);
+      return r.workflow_runs.map((x) => ({
+        id: x.id,
+        status: x.status,
+        conclusion: x.conclusion,
+        url: x.html_url,
+        createdAt: x.created_at
+      }));
+    }
+  };
+}
+
+// src/server/panel/failure.ts
+var PanelFailure = class extends Error {
+  constructor(code, problems, fallback) {
+    super(code);
+    this.code = code;
+    this.problems = problems;
+    this.fallback = fallback;
+  }
+  code;
+  problems;
+  fallback;
+};
+
+// src/server/panel/changes.ts
+var BLOB_SHA_RE = /^[0-9a-f]{40}$/;
+function isRecord2(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function bad(problem) {
+  throw new PanelFailure("bad_request", [problem]);
+}
+function onlyKeys(body, allowed) {
+  for (const key of Object.keys(body)) if (!allowed.includes(key)) bad(`unknown field "${key}"`);
+}
+function str(body, key, re) {
+  const value = body[key];
+  if (typeof value !== "string" || re && !re.test(value)) return bad(`invalid ${key}`);
+  return value;
+}
+function rolloutOf(value) {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 100) {
+    return bad("rollout must be an integer from 0 to 100");
+  }
+  return value;
+}
+function parseChange(body) {
+  if (!isRecord2(body)) return bad("body must be a JSON object");
+  const project = str(body, "project", PROJECT_RE);
+  const route = body["route"];
+  const pullRequestOnly = () => {
+    if (route === void 0) return void 0;
+    if (route !== "pull_request") return bad("invalid route");
+    return route;
+  };
+  switch (body["type"]) {
+    case "create_project":
+      onlyKeys(body, ["type", "project"]);
+      return { type: "create_project", project };
+    case "set": {
+      onlyKeys(body, ["type", "project", "sha", "environment", "flag", "enabled", "rollout", "route"]);
+      const change = {
+        type: "set",
+        project,
+        sha: str(body, "sha", BLOB_SHA_RE),
+        environment: str(body, "environment", ENVIRONMENT_RE),
+        flag: str(body, "flag", FLAG_RE)
+      };
+      if (body["enabled"] !== void 0) {
+        if (typeof body["enabled"] !== "boolean") bad("enabled must be a boolean");
+        change.enabled = body["enabled"];
+      }
+      if (body["rollout"] !== void 0) change.rollout = rolloutOf(body["rollout"]);
+      if (change.enabled === void 0 && change.rollout === void 0) bad("set needs enabled or rollout");
+      if (route !== void 0) {
+        if (route !== "pull_request" && route !== "emergency_off") bad("invalid route");
+        change.route = route;
+      }
+      return change;
+    }
+    case "create_flag": {
+      onlyKeys(body, ["type", "project", "sha", "flag", "description", "states", "route"]);
+      const change = {
+        type: "create_flag",
+        project,
+        sha: str(body, "sha", BLOB_SHA_RE),
+        flag: str(body, "flag", FLAG_RE),
+        description: str(body, "description")
+      };
+      const route2 = pullRequestOnly();
+      if (route2) change.route = route2;
+      const states = body["states"];
+      if (states !== void 0) {
+        if (!isRecord2(states)) return bad("states must be an object");
+        change.states = {};
+        for (const [env, s] of Object.entries(states)) {
+          if (!ENVIRONMENT_RE.test(env) || !isRecord2(s)) return bad(`invalid state for "${env}"`);
+          onlyKeys(s, ["enabled", "rollout"]);
+          if (typeof s["enabled"] !== "boolean") return bad(`invalid state for "${env}"`);
+          change.states[env] = s["rollout"] === void 0 ? { enabled: s["enabled"] } : { enabled: s["enabled"], rollout: rolloutOf(s["rollout"]) };
+        }
+      }
+      return change;
+    }
+    case "describe_flag": {
+      onlyKeys(body, ["type", "project", "sha", "flag", "description", "route"]);
+      const change = {
+        type: "describe_flag",
+        project,
+        sha: str(body, "sha", BLOB_SHA_RE),
+        flag: str(body, "flag", FLAG_RE),
+        description: str(body, "description")
+      };
+      const route2 = pullRequestOnly();
+      if (route2) change.route = route2;
+      return change;
+    }
+    case "delete_flag": {
+      onlyKeys(body, ["type", "project", "sha", "flag", "route"]);
+      const change = {
+        type: "delete_flag",
+        project,
+        sha: str(body, "sha", BLOB_SHA_RE),
+        flag: str(body, "flag", FLAG_RE)
+      };
+      const route2 = pullRequestOnly();
+      if (route2) change.route = route2;
+      return change;
+    }
+    default:
+      return bad("unknown change type");
+  }
+}
+function githubFailure(error) {
+  if (error instanceof PanelFailure) return error;
+  if (error instanceof GithubError) {
+    if (isProtectionRejection(error)) return new PanelFailure("branch_protected", void 0, "pull_request");
+    const code = failureOf(error);
+    return new PanelFailure(code === "invalid" ? "invalid" : code, code === "invalid" && error.detail ? [error.detail] : void 0);
+  }
+  return new PanelFailure("internal");
+}
+function stamp(ms) {
+  return new Date(ms).toISOString().replace(/[-:]/g, "").replace(".", "");
+}
+var toProblems = (error) => {
+  if (error instanceof CompileError) throw new PanelFailure("invalid", error.problems);
+  throw error;
+};
+async function applyChange(ctx, change) {
+  const { api, instance } = ctx;
+  const path = `${FLAGS_DIR}/${change.project}.yaml`;
+  const name = `${change.project}.yaml`;
+  try {
+    if (!(await api.repo()).permissions.push) throw new PanelFailure("forbidden");
+    const mainSha = await api.head(MAIN_BRANCH);
+    const policy = (env) => instance.environments[env]?.change ?? "pull_request";
+    let text;
+    let message;
+    let route;
+    let fileSha;
+    if (change.type === "create_project") {
+      if (await api.read(path, mainSha)) throw new PanelFailure("conflict");
+      try {
+        text = newProjectFile(change.project, Object.keys(instance.environments));
+      } catch (error) {
+        return toProblems(error);
+      }
+      message = `flags: create project ${change.project}`;
+      route = "pull_request";
+    } else {
+      const file = await api.read(path, mainSha);
+      if (!file) throw new PanelFailure("not_found");
+      if (file.sha !== change.sha) throw new PanelFailure("conflict");
+      fileSha = file.sha;
+      const checked = checkFile2({ name, text: file.text });
+      if (!checked.data) throw new PanelFailure("invalid", checked.problems);
+      const data = checked.data;
+      const anyPullRequest = data.environments.some((e) => policy(e) === "pull_request");
+      const forced = change.route === "pull_request";
+      try {
+        switch (change.type) {
+          case "set": {
+            if (!data.environments.includes(change.environment)) {
+              throw new PanelFailure("invalid", [`unknown environment "${change.environment}"`]);
+            }
+            text = setFlag2(file.text, {
+              name,
+              project: change.project,
+              env: change.environment,
+              flag: change.flag,
+              enabled: change.enabled,
+              rollout: change.rollout
+            });
+            const summary = (change.enabled === void 0 ? "" : ` enabled=${change.enabled}`) + (change.rollout === void 0 ? "" : ` rollout=${change.rollout}`);
+            message = `flags: set ${change.project}/${change.environment}/${change.flag}${summary}`;
+            if (change.route === "emergency_off") {
+              const onlyOff = change.enabled === false && change.rollout === void 0;
+              if (!instance.environments[change.environment]?.emergency_off || !onlyOff) {
+                throw new PanelFailure("invalid", [
+                  "emergency_off is not enabled for this environment, or the change is not a plain turn-off"
+                ]);
+              }
+              route = "direct";
+            } else {
+              route = forced ? "pull_request" : policy(change.environment);
+            }
+            break;
+          }
+          case "create_flag":
+            text = createFlag(file.text, {
+              name,
+              project: change.project,
+              flag: change.flag,
+              description: change.description,
+              states: change.states
+            });
+            message = `flags: create ${change.project}/${change.flag}`;
+            route = forced || anyPullRequest ? "pull_request" : "direct";
+            break;
+          case "describe_flag":
+            text = describeFlag(file.text, {
+              name,
+              project: change.project,
+              flag: change.flag,
+              description: change.description
+            });
+            message = `flags: describe ${change.project}/${change.flag}`;
+            route = forced || anyPullRequest ? "pull_request" : "direct";
+            break;
+          case "delete_flag": {
+            const flag = data.flags[change.flag];
+            if (!flag) throw new PanelFailure("invalid", [`unknown flag "${change.flag}"`]);
+            const on = data.environments.filter((e) => flag[e]?.enabled === true);
+            if (on.length > 0) {
+              throw new PanelFailure("invalid", [`flag "${change.flag}" is on in ${on.join(", ")}; turn it off everywhere first`]);
+            }
+            text = deleteFlag(file.text, { name, project: change.project, flag: change.flag });
+            message = `flags: delete ${change.project}/${change.flag}`;
+            route = forced || anyPullRequest ? "pull_request" : "direct";
+            break;
+          }
+        }
+      } catch (error) {
+        return toProblems(error);
+      }
+      if (text === file.text) throw new PanelFailure("invalid", ["no change: the file already has this content"]);
+    }
+    if (route === "direct") {
+      try {
+        const put2 = await api.put({ path, branch: MAIN_BRANCH, message, text, sha: fileSha });
+        return { route, file: path, sha: put2.sha, commit: put2.commit };
+      } catch (error) {
+        throw githubFailure(error);
+      }
+    }
+    const branch = `switch/${ctx.login}/${stamp(ctx.now())}`;
+    await api.createBranch(branch, mainSha);
+    const put = await api.put({ path, branch, message, text, sha: fileSha });
+    const pr = await api.openPullRequest({
+      title: message,
+      body: `Opened from the Switch panel by @${ctx.login.replace(/[^A-Za-z0-9-]/g, "")}.`,
+      head: branch,
+      base: MAIN_BRANCH
+    });
+    try {
+      await api.label(pr.number, PR_LABEL);
+    } catch {
+    }
+    return { route, file: path, sha: put.sha, commit: put.commit, pullRequest: { ...pr, branch } };
+  } catch (error) {
+    throw githubFailure(error);
+  }
+}
+
+// src/server/panel/cookies.ts
+function readCookie(header, name) {
+  if (!header) return void 0;
+  for (const part of header.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq === -1) continue;
+    if (part.slice(0, eq).trim() === name) return part.slice(eq + 1).trim();
+  }
+  return void 0;
+}
+function serializeCookie(name, value, o) {
+  const parts = [`${name}=${value}`, `Path=${o.path}`, "Secure", "HttpOnly", `SameSite=${o.sameSite}`];
+  if (o.maxAge !== void 0) parts.push(`Max-Age=${o.maxAge}`);
+  return parts.join("; ");
+}
+function clearCookie(name, o) {
+  return serializeCookie(name, "", { ...o, maxAge: 0 });
+}
+
+// src/server/panel/crypto.ts
+var encoder2 = new TextEncoder();
+var decoder = new TextDecoder();
+function toBase64Url(bytes2) {
+  let binary = "";
+  for (const b of bytes2) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function fromBase64Url(text) {
+  if (!/^[A-Za-z0-9_-]*$/.test(text) || text.length % 4 === 1) return void 0;
+  const padded = text.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - text.length % 4) % 4);
+  try {
+    const binary = atob(padded);
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+    return out;
+  } catch {
+    return void 0;
+  }
+}
+function randomToken(bytes2) {
+  return toBase64Url(crypto.getRandomValues(new Uint8Array(bytes2)));
+}
+async function pkceChallenge(verifier) {
+  return toBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder2.encode(verifier))));
+}
+async function importSessionKey(secret) {
+  const raw2 = secret === void 0 ? void 0 : fromBase64Url(secret.trim());
+  if (raw2?.length !== 32) return void 0;
+  return crypto.subtle.importKey("raw", raw2, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+async function seal(key, purpose, value) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = encoder2.encode(JSON.stringify(value));
+  const encrypted = new Uint8Array(
+    await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: encoder2.encode(purpose) }, key, data)
+  );
+  const out = new Uint8Array(iv.length + encrypted.length);
+  out.set(iv);
+  out.set(encrypted, iv.length);
+  return toBase64Url(out);
+}
+async function open(key, purpose, sealed) {
+  const bytes2 = fromBase64Url(sealed);
+  if (!bytes2 || bytes2.length < 12 + 16) return void 0;
+  try {
+    const plain = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: bytes2.slice(0, 12), additionalData: encoder2.encode(purpose) },
+      key,
+      bytes2.slice(12)
+    );
+    return JSON.parse(decoder.decode(plain));
+  } catch {
+    return void 0;
+  }
+}
+
+// src/server/panel/instance.ts
+function isRecord3(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function parseInstance(value) {
+  const fail2 = (what) => {
+    throw new Error(`invalid instance data: ${what}`);
+  };
+  if (!isRecord3(value)) return fail2("not an object");
+  if (value["schemaVersion"] !== INSTANCE_SCHEMA_VERSION) {
+    return fail2(`unsupported schemaVersion; expected ${INSTANCE_SCHEMA_VERSION}`);
+  }
+  const repository = value["repository"];
+  if (typeof repository !== "string" || !REPOSITORY_RE.test(repository)) return fail2("repository");
+  const address = value["address"];
+  let origin;
+  try {
+    origin = typeof address === "string" ? new URL(address).origin : void 0;
+  } catch {
+    origin = void 0;
+  }
+  if (typeof address !== "string" || origin !== address || !address.startsWith("https://")) return fail2("address");
+  const environments = value["environments"];
+  if (!isRecord3(environments)) return fail2("environments");
+  const out = {};
+  for (const [name, env] of Object.entries(environments)) {
+    if (!ENVIRONMENT_RE.test(name) || !isRecord3(env)) return fail2(`environment "${name}"`);
+    const change = env["change"];
+    if (typeof change !== "string" || !CONFIG_CHANGE_MODES.includes(change) || typeof env["emergency_off"] !== "boolean") {
+      return fail2(`environment "${name}"`);
+    }
+    out[name] = { change, emergency_off: env["emergency_off"] };
+  }
+  return { schemaVersion: INSTANCE_SCHEMA_VERSION, repository, address, environments: out };
+}
+
+// src/server/panel/session.ts
+var REFRESH_MARGIN_MS = 6e4;
+var DEFAULT_ACCESS_SECONDS = 8 * 3600;
+var SESSION_COOKIE_OPTIONS = { path: PANEL_PREFIX, sameSite: "Strict" };
+var OAUTH_COOKIE_OPTIONS = { path: PANEL_AUTH_PREFIX, sameSite: "Lax" };
+var clearSessionCookie = () => clearCookie(SESSION_COOKIE, SESSION_COOKIE_OPTIONS);
+var clearOAuthCookie = () => clearCookie(OAUTH_COOKIE, OAUTH_COOKIE_OPTIONS);
+function isRecord4(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+async function sealSession(key, session) {
+  const value = await seal(key, SESSION_COOKIE, session);
+  return serializeCookie(SESSION_COOKIE, value, SESSION_COOKIE_OPTIONS);
+}
+async function openSession(key, cookie) {
+  const v = await open(key, SESSION_COOKIE, cookie);
+  if (!isRecord4(v) || typeof v["login"] !== "string" || typeof v["avatarUrl"] !== "string" || typeof v["accessToken"] !== "string" || typeof v["accessExpires"] !== "number" || typeof v["refreshToken"] !== "string" || typeof v["refreshExpires"] !== "number") {
+    return void 0;
+  }
+  return v;
+}
+async function sealOAuth(key, pending) {
+  const value = await seal(key, OAUTH_COOKIE, pending);
+  return serializeCookie(OAUTH_COOKIE, value, { ...OAUTH_COOKIE_OPTIONS, maxAge: OAUTH_COOKIE_MAX_AGE_SECONDS });
+}
+async function openOAuth(key, cookie, now) {
+  const v = await open(key, OAUTH_COOKIE, cookie);
+  if (!isRecord4(v) || typeof v["state"] !== "string" || typeof v["verifier"] !== "string" || typeof v["expires"] !== "number") {
+    return void 0;
+  }
+  return v["expires"] > now ? v : void 0;
+}
+async function tokenRequest(fetchImpl, web, body, now) {
+  let res;
+  try {
+    res = await fetchImpl(`${web}/login/oauth/access_token`, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": "plunz-switch" },
+      body: JSON.stringify(body)
+    });
+  } catch {
+    return void 0;
+  }
+  if (!res.ok) return void 0;
+  let v;
+  try {
+    v = await res.json();
+  } catch {
+    return void 0;
+  }
+  if (!isRecord4(v) || typeof v["access_token"] !== "string" || v["error"] !== void 0) return void 0;
+  const seconds = (x, fallback) => typeof x === "number" && x > 0 ? x : fallback;
+  return {
+    accessToken: v["access_token"],
+    accessExpires: now + seconds(v["expires_in"], DEFAULT_ACCESS_SECONDS) * 1e3,
+    refreshToken: typeof v["refresh_token"] === "string" ? v["refresh_token"] : "",
+    refreshExpires: typeof v["refresh_token"] === "string" ? now + seconds(v["refresh_token_expires_in"], 180 * 86400) * 1e3 : 0
+  };
+}
+async function exchangeCode(fetchImpl, app, args, now, endpoints = {}) {
+  const web = endpoints.web ?? GITHUB_WEB;
+  const api = endpoints.api ?? GITHUB_API;
+  const tokens = await tokenRequest(
+    fetchImpl,
+    web,
+    {
+      client_id: app.clientId,
+      client_secret: app.clientSecret,
+      code: args.code,
+      redirect_uri: args.redirectUri,
+      code_verifier: args.verifier
+    },
+    now
+  );
+  if (!tokens) return void 0;
+  let res;
+  try {
+    res = await fetchImpl(`${api}/user`, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${tokens.accessToken}`,
+        "User-Agent": "plunz-switch"
+      }
+    });
+  } catch {
+    return void 0;
+  }
+  if (!res.ok) return void 0;
+  const user = await res.json().catch(() => void 0);
+  if (!isRecord4(user) || typeof user["login"] !== "string" || !/^[A-Za-z0-9-]{1,39}$/.test(user["login"])) return void 0;
+  return { ...tokens, login: user["login"], avatarUrl: typeof user["avatar_url"] === "string" ? user["avatar_url"] : "" };
+}
+async function ensureFresh(fetchImpl, app, session, now, web = GITHUB_WEB) {
+  if (now < session.accessExpires - REFRESH_MARGIN_MS) return { session, changed: false };
+  if (session.refreshToken === "" || now >= session.refreshExpires) return void 0;
+  const tokens = await tokenRequest(
+    fetchImpl,
+    web,
+    {
+      client_id: app.clientId,
+      client_secret: app.clientSecret,
+      grant_type: "refresh_token",
+      refresh_token: session.refreshToken
+    },
+    now
+  );
+  return tokens ? { session: { ...session, ...tokens }, changed: true } : void 0;
+}
+async function revokeToken(fetchImpl, app, token, api = GITHUB_API) {
+  try {
+    await fetchImpl(`${api}/applications/${encodeURIComponent(app.clientId)}/token`, {
+      method: "DELETE",
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Basic ${btoa(`${app.clientId}:${app.clientSecret}`)}`,
+        "Content-Type": "application/json",
+        "User-Agent": "plunz-switch"
+      },
+      body: JSON.stringify({ access_token: token })
+    });
+  } catch {
+  }
+}
+
+// src/server/panel/state.ts
+async function loadState(api, instance) {
+  const [repo, head, pullRequests] = await Promise.all([
+    api.repo(),
+    api.head(MAIN_BRANCH),
+    api.openPullRequestsWithLabel(PR_LABEL)
+  ]);
+  const entries = (await api.list(FLAGS_DIR, head)).filter((e) => e.name.endsWith(".yaml"));
+  const files = await Promise.all(entries.map(async (e) => ({ name: e.name, file: await api.read(`${FLAGS_DIR}/${e.name}`, head) })));
+  const projects = {};
+  const invalid = [];
+  for (const { name, file } of files) {
+    if (!file) continue;
+    const checked = checkFile2({ name, text: file.text });
+    if (!checked.data) {
+      invalid.push({ file: `${FLAGS_DIR}/${name}`, problems: checked.problems });
+      continue;
+    }
+    const data = checked.data;
+    const flags = {};
+    for (const [flag, body] of Object.entries(data.flags)) {
+      const states = {};
+      for (const env of data.environments) {
+        const s = body[env];
+        states[env] = { enabled: s.enabled, rollout: s.rollout ?? 100 };
+        if (s.allow && s.allow.length > 0) states[env].allow = s.allow.length;
+        if (s.deny && s.deny.length > 0) states[env].deny = s.deny.length;
+      }
+      flags[flag] = { description: String(body["description"]), states };
+    }
+    projects[data.project] = { sha: file.sha, environments: data.environments, flags };
+  }
+  return {
+    repository: instance.repository,
+    revision: head,
+    canPush: repo.permissions.push,
+    environments: instance.environments,
+    projects,
+    invalid,
+    pullRequests
+  };
+}
+var SHA_RE = /^[0-9a-f]{40}$/;
+async function loadDeploys(api, liveRevision, sha) {
+  if (sha === null || !SHA_RE.test(sha)) throw new PanelFailure("bad_request", ["sha must be a 40-character lowercase hex commit"]);
+  const runs = await api.deployRuns(DEPLOY_WORKFLOW, sha);
+  return { sha, live: liveRevision === sha, run: runs[0] ?? null };
+}
+
+// src/server/panel/index.ts
+function jsonResponse(status, body, cookies = []) {
+  const headers = panelHeaders("no-store");
+  headers.set("Content-Type", CONTENT_TYPE_JSON);
+  for (const cookie of cookies) headers.append("Set-Cookie", cookie);
+  return new Response(JSON.stringify(body), { status, headers });
+}
+function errorResponse2(failure, cookies = [], extra = {}) {
+  const body = { error: failure.code };
+  if (failure.problems) body.problems = failure.problems;
+  if (failure.fallback) body.fallback = failure.fallback;
+  const res = jsonResponse(PANEL_ERROR_STATUS[failure.code], body, cookies);
+  for (const [k, v] of Object.entries(extra)) res.headers.set(k, v);
+  return res;
+}
+var fail = (code, extra) => errorResponse2(new PanelFailure(code), [], extra);
+function createPanel(snapshot, options) {
+  const instance = parseInstance(options.instance);
+  const assets = options.assets ?? UI_ASSETS;
+  const fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
+  const now = options.now ?? Date.now;
+  const api = options.githubApi ?? GITHUB_API;
+  const web = options.githubWeb ?? GITHUB_WEB;
+  const origin = new URL(instance.address).origin;
+  const redirectUri = `${origin}${PANEL_CALLBACK_PATH}`;
+  function csrfOk(request) {
+    return request.method === "POST" && (request.headers.get("Content-Type") ?? "").toLowerCase().startsWith("application/json") && request.headers.get("Origin") === origin && request.headers.get(PANEL_HEADER) === "1";
+  }
+  function asset(request, path) {
+    const file = assets[path];
+    if (!file) return fail("not_found");
+    if (request.method !== "GET" && request.method !== "HEAD") return fail("method_not_allowed", { Allow: "GET, HEAD" });
+    const headers = panelHeaders(assetCacheControl(path));
+    headers.set("Content-Type", file.contentType);
+    return new Response(request.method === "HEAD" ? null : file.body, { status: 200, headers });
+  }
+  function githubApp(secret) {
+    const clientId = secret(SECRET_GITHUB_CLIENT_ID)?.trim();
+    const clientSecret = secret(SECRET_GITHUB_CLIENT_SECRET)?.trim();
+    return clientId && clientSecret ? { clientId, clientSecret } : void 0;
+  }
+  async function login(request, secret) {
+    if (request.method !== "GET") return fail("method_not_allowed", { Allow: "GET" });
+    const key = await importSessionKey(secret(SECRET_SESSION_KEY));
+    const app = githubApp(secret);
+    if (!key || !app) return fail("not_configured");
+    const state = randomToken(16);
+    const verifier = randomToken(32);
+    const url = new URL(`${web}/login/oauth/authorize`);
+    url.searchParams.set("client_id", app.clientId);
+    url.searchParams.set("redirect_uri", redirectUri);
+    url.searchParams.set("state", state);
+    url.searchParams.set("code_challenge", await pkceChallenge(verifier));
+    url.searchParams.set("code_challenge_method", "S256");
+    const headers = panelHeaders("no-store");
+    headers.set("Location", url.toString());
+    headers.append("Set-Cookie", await sealOAuth(key, { state, verifier, expires: now() + 6e5 }));
+    return new Response(null, { status: 302, headers });
+  }
+  async function callback(request, secret) {
+    if (request.method !== "GET") return fail("method_not_allowed", { Allow: "GET" });
+    const key = await importSessionKey(secret(SECRET_SESSION_KEY));
+    const app = githubApp(secret);
+    if (!key || !app) return fail("not_configured");
+    const denied = () => {
+      const headers2 = panelHeaders("no-store");
+      headers2.set("Location", "/?auth=failed");
+      headers2.append("Set-Cookie", clearOAuthCookie());
+      return new Response(null, { status: 302, headers: headers2 });
+    };
+    const url = new URL(request.url);
+    const code = url.searchParams.get("code");
+    const state = url.searchParams.get("state");
+    const cookie = readCookie(request.headers.get("Cookie"), OAUTH_COOKIE);
+    if (!code || !state || !cookie) return denied();
+    const pending = await openOAuth(key, cookie, now());
+    if (!pending || !timingSafeEqual(pending.state, state)) return denied();
+    const session = await exchangeCode(fetchImpl, app, { code, verifier: pending.verifier, redirectUri }, now(), { web, api });
+    if (!session) return denied();
+    const headers = panelHeaders("no-store");
+    headers.set("Location", "/");
+    headers.append("Set-Cookie", await sealSession(key, session));
+    headers.append("Set-Cookie", clearOAuthCookie());
+    return new Response(null, { status: 302, headers });
+  }
+  async function logout(request, secret) {
+    if (request.method !== "POST") return fail("method_not_allowed", { Allow: "POST" });
+    if (!csrfOk(request)) return fail("forbidden");
+    const key = await importSessionKey(secret(SECRET_SESSION_KEY));
+    const app = githubApp(secret);
+    const cookie = readCookie(request.headers.get("Cookie"), SESSION_COOKIE);
+    if (key && app && cookie) {
+      const session = await openSession(key, cookie);
+      if (session) await revokeToken(fetchImpl, app, session.accessToken, api);
+    }
+    return jsonResponse(200, { ok: true }, [clearSessionCookie()]);
+  }
+  async function readBody(request) {
+    try {
+      return JSON.parse(await request.text());
+    } catch {
+      throw new PanelFailure("bad_request", ["body must be JSON"]);
+    }
+  }
+  async function apiRoute(request, path, secret) {
+    const route = (() => {
+      switch (path) {
+        case PANEL_SESSION_PATH:
+          return async (s) => jsonResponse(200, { login: s.login, avatarUrl: s.avatarUrl });
+        case PANEL_STATE_PATH:
+          return async (s) => jsonResponse(200, await loadState(repoApi(createGithub(fetchImpl, s.accessToken, api), instance.repository), instance));
+        case PANEL_DEPLOYS_PATH:
+          return async (s) => jsonResponse(
+            200,
+            await loadDeploys(
+              repoApi(createGithub(fetchImpl, s.accessToken, api), instance.repository),
+              snapshot.revision,
+              new URL(request.url).searchParams.get("sha")
+            )
+          );
+        case PANEL_CHANGES_PATH:
+          return async (s) => {
+            const change = parseChange(await readBody(request));
+            const result = await applyChange(
+              {
+                api: repoApi(createGithub(fetchImpl, s.accessToken, api), instance.repository),
+                instance,
+                login: s.login,
+                now
+              },
+              change
+            );
+            return jsonResponse(200, result);
+          };
+        default:
+          return void 0;
+      }
+    })();
+    if (!route) return fail("not_found");
+    const expected = path === PANEL_CHANGES_PATH ? "POST" : "GET";
+    if (request.method !== expected && !(expected === "GET" && request.method === "HEAD")) {
+      return fail("method_not_allowed", { Allow: expected === "GET" ? "GET, HEAD" : "POST" });
+    }
+    if (expected === "POST" && !csrfOk(request)) return fail("forbidden");
+    const key = await importSessionKey(secret(SECRET_SESSION_KEY));
+    const app = githubApp(secret);
+    if (!key || !app) return fail("not_configured");
+    const cookie = readCookie(request.headers.get("Cookie"), SESSION_COOKIE);
+    const stored = cookie ? await openSession(key, cookie) : void 0;
+    const signedOut = () => errorResponse2(new PanelFailure("unauthorized"), cookie ? [clearSessionCookie()] : []);
+    if (!stored) return signedOut();
+    const fresh = await ensureFresh(fetchImpl, app, stored, now(), web);
+    if (!fresh) return signedOut();
+    const cookies = fresh.changed ? [await sealSession(key, fresh.session)] : [];
+    try {
+      const res = await route(fresh.session);
+      for (const c of cookies) res.headers.append("Set-Cookie", c);
+      return request.method === "HEAD" ? new Response(null, { status: res.status, headers: res.headers }) : res;
+    } catch (error) {
+      const failure = githubFailure(error);
+      if (failure.code === "unauthorized") return errorResponse2(failure, [clearSessionCookie()]);
+      return errorResponse2(failure, cookies);
+    }
+  }
+  return {
+    async handle(request, secret) {
+      const path = new URL(request.url).pathname;
+      if (path === "/" || path.startsWith(PANEL_ASSETS_PREFIX)) return asset(request, path);
+      if (path.startsWith(PANEL_AUTH_PREFIX)) {
+        if (path === PANEL_LOGIN_PATH) return login(request, secret);
+        if (path === PANEL_CALLBACK_PATH) return callback(request, secret);
+        if (path === PANEL_LOGOUT_PATH) return logout(request, secret);
+        return fail("not_found");
+      }
+      if (path.startsWith(PANEL_API_PREFIX)) return apiRoute(request, path, secret);
+      return fail("not_found");
+    }
+  };
+}
+
+// src/server/index.ts
+var BEARER_RE = /^Bearer ([^\s]+)$/i;
+var CHALLENGE = { "WWW-Authenticate": 'Bearer realm="switch"' };
+var HASH_RE = /^[0-9a-f]{64}$/;
+function normalizeSecret(value) {
+  const secret = value?.trim().toLowerCase();
+  return secret !== void 0 && HASH_RE.test(secret) ? secret : void 0;
+}
+function authenticate(snapshot, readSecret, hash, secretName = tokenSecretName) {
+  let found;
+  let matches = 0;
+  for (const [project, p] of Object.entries(snapshot.projects)) {
+    for (const [environment, flags] of Object.entries(p.environments)) {
+      const secret = normalizeSecret(readSecret(secretName(project, environment)));
+      if (secret === void 0) continue;
+      if (timingSafeEqual(secret, hash)) {
+        matches++;
+        found ??= { project, environment, flags };
+      }
+    }
+  }
+  return matches === 1 ? found : void 0;
+}
+function isRecord5(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function parseSnapshot(value) {
+  const fail2 = (what) => {
+    throw new Error(`invalid snapshot: ${what}`);
+  };
+  if (!isRecord5(value)) return fail2("not an object");
+  if (typeof value["schemaVersion"] !== "number" || !SUPPORTED_SNAPSHOT_VERSIONS.includes(value["schemaVersion"])) {
+    return fail2(`unsupported schemaVersion; expected ${SUPPORTED_SNAPSHOT_VERSIONS.join(" or ")}`);
+  }
+  if (typeof value["revision"] !== "string" || !REVISION_RE.test(value["revision"])) {
+    return fail2(`revision; expected a 40-character lowercase hex commit or "local"`);
+  }
+  const projects = value["projects"];
+  if (!isRecord5(projects)) return fail2("projects");
+  for (const [project, p] of Object.entries(projects)) {
+    if (!PROJECT_RE.test(project)) return fail2(`project name "${project}"`);
+    if (!isRecord5(p) || !isRecord5(p["environments"])) return fail2(`environments of "${project}"`);
+    for (const [environment, flags] of Object.entries(p["environments"])) {
+      if (!ENVIRONMENT_RE.test(environment)) return fail2(`environment name "${environment}"`);
+      if (!isRecord5(flags)) return fail2(`flags of "${project}/${environment}"`);
+      for (const [name, state] of Object.entries(flags)) {
+        if (!FLAG_RE.test(name)) return fail2(`flag name "${name}"`);
+        const problems = stateProblems(state);
+        if (problems.length > 0) return fail2(`state of "${project}/${environment}/${name}": ${problems.join("; ")}`);
+      }
+    }
+  }
+  return value;
+}
+function createSwitchApp(input, options) {
+  const snapshot = parseSnapshot(input);
+  const app = new Hono3();
+  const panel = options.panel ? createPanel(snapshot, options.panel) : void 0;
+  app.onError((_err, c) => errorResponse("internal", safePath(c.req.raw)));
+  app.all("*", async (c) => {
+    const request = c.req.raw;
+    const path = new URL(request.url).pathname;
+    const method = request.method;
+    const readOnly = method === "GET" || method === "HEAD";
+    if (panel && (path === "/" || path.startsWith(PANEL_PREFIX))) {
+      return panel.handle(request, (name) => options.secret(name, c));
+    }
+    if (path === HEALTH_PATH) {
+      if (!readOnly) return errorResponse("method_not_allowed", path, { Allow: "GET, HEAD" });
+      return new Response(JSON.stringify({ ok: true, revision: snapshot.revision }), {
+        status: 200,
+        headers: baseHeaders(CACHE_CONTROL_ERROR)
+      });
+    }
+    if (path === RULES_PATH) return rules(c, snapshot, options, path, method);
+    if (path !== FLAGS_PATH) return errorResponse("not_found", path);
+    if (method === "OPTIONS") {
+      const headers2 = withCors(new Headers(), path);
+      headers2.set("Access-Control-Max-Age", String(CORS_MAX_AGE_SECONDS));
+      return new Response(null, { status: 204, headers: headers2 });
+    }
+    if (!readOnly) {
+      return errorResponse("method_not_allowed", path, { Allow: "GET, HEAD, OPTIONS" });
+    }
+    const bearer = BEARER_RE.exec(request.headers.get("Authorization") ?? "")?.[1];
+    if (bearer === void 0 || !TOKEN_RE.test(bearer)) {
+      return errorResponse("unauthorized", path, CHALLENGE);
+    }
+    const target = authenticate(snapshot, (name) => options.secret(name, c), await sha256Hex(bearer));
+    if (!target) {
+      return errorResponse("unauthorized", path, CHALLENGE);
+    }
+    const key = request.headers.get(HEADER_KEY) ?? void 0;
+    if (key !== void 0 && !KEY_RE.test(key)) return errorResponse("invalid_key", path);
+    const body = serializeBody(await evaluate(target.flags, key), snapshot.revision);
+    const etag = await etagFor(body);
+    const headers = baseHeaders(CACHE_CONTROL_OK);
+    headers.set("ETag", etag);
+    headers.set("Vary", VARY);
+    withCors(headers, path);
+    if (ifNoneMatchMatches(request.headers.get("If-None-Match"), etag)) {
+      return new Response(null, { status: 304, headers });
+    }
+    return new Response(body, { status: 200, headers });
+  });
+  return app;
+}
+async function rules(c, snapshot, options, path, method) {
+  const request = c.req.raw;
+  if (method !== "GET" && method !== "HEAD") return errorResponse("method_not_allowed", path, { Allow: "GET, HEAD" });
+  const bearer = BEARER_RE.exec(request.headers.get("Authorization") ?? "")?.[1];
+  if (bearer === void 0 || !SERVER_TOKEN_RE.test(bearer)) return errorResponse("unauthorized", path, CHALLENGE);
+  const target = authenticate(snapshot, (name) => options.secret(name, c), await sha256Hex(bearer), serverTokenSecretName);
+  if (!target) return errorResponse("unauthorized", path, CHALLENGE);
+  const body = serializeRules(buildRules(snapshot, target.project, target.environment));
+  const etag = await etagFor(body);
+  const headers = baseHeaders(CACHE_CONTROL_OK);
+  headers.set("ETag", etag);
+  headers.set("Vary", "Authorization");
+  if (ifNoneMatchMatches(request.headers.get("If-None-Match"), etag)) return new Response(null, { status: 304, headers });
+  return new Response(body, { status: 200, headers });
+}
+
+// src/runtimes/node/github.ts
+var REPOSITORY_RE2 = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+async function fetchBranchFile(request) {
+  if (!REPOSITORY_RE2.test(request.repository)) throw new Error(`invalid repository "${request.repository}"`);
+  const base = (request.apiBase ?? "https://api.github.com").replace(/\/+$/, "");
+  const path = request.path.split("/").map(encodeURIComponent).join("/");
+  const url = `${base}/repos/${request.repository}/contents/${path}?ref=${encodeURIComponent(request.branch)}`;
+  const headers = {
+    Accept: "application/vnd.github.raw+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+    "User-Agent": "plunz-switch"
+  };
+  if (request.token) headers["Authorization"] = `Bearer ${request.token}`;
+  if (request.etag) headers["If-None-Match"] = request.etag;
+  const response = await (request.fetch ?? fetch)(url, { headers });
+  if (response.status === 304) return { status: "unchanged" };
+  if (response.status !== 200) {
+    await response.body?.cancel();
+    throw new Error(`GitHub answered ${response.status} for ${request.repository}@${request.branch}:${request.path}`);
+  }
+  return { status: "changed", text: await response.text(), etag: response.headers.get("ETag") ?? void 0 };
+}
+
+// src/runtimes/node/index.ts
+var DEFAULT_BRANCH = "switch-snapshot";
+var SNAPSHOT_FILE = "snapshot.json";
+function makeReader(source, env) {
+  if ("file" in source) {
+    let last;
+    return async () => {
+      const text = await readFile(source.file, "utf8");
+      if (text === last) return void 0;
+      last = text;
+      return text;
+    };
+  }
+  if ("github" in source) {
+    const g = source.github;
+    let etag;
+    return async () => {
+      const result = await fetchBranchFile({
+        repository: g.repository,
+        branch: g.branch ?? DEFAULT_BRANCH,
+        path: SNAPSHOT_FILE,
+        token: g.token ?? env["SWITCH_GITHUB_TOKEN"],
+        etag,
+        fetch: g.fetch,
+        apiBase: g.apiBase
+      });
+      if (result.status === "unchanged") return void 0;
+      etag = result.etag;
+      return result.text;
+    };
+  }
+  let done = false;
+  return () => {
+    if (done) return void 0;
+    done = true;
+    return JSON.stringify(source.snapshot);
+  };
+}
+function toError(value) {
+  return value instanceof Error ? value : new Error(String(value));
+}
+function createSwitchNodeServer(options) {
+  const baseEnv = options.env;
+  const read = makeReader(options.source, baseEnv ?? process.env);
+  const first = read();
+  return first instanceof Promise ? first.then((text) => assemble(options, read, text)) : assemble(options, read, first);
+}
+function assemble(options, read, firstText) {
+  const baseEnv = options.env;
+  const onError = options.onError ?? ((e) => void process.stderr.write(`switch: snapshot refresh failed: ${e.message}
+`));
+  const build = (text) => {
+    const value = JSON.parse(text);
+    return {
+      app: createSwitchApp(value, {
+        secret: (name, c) => c.env?.[name],
+        ...options.panel ? { panel: options.panel } : {}
+      }),
+      revision: parseSnapshot(value).revision
+    };
+  };
+  let current = build(firstText);
+  let polling;
+  const refresh = () => polling ??= (async () => {
+    try {
+      const text = await read();
+      if (text === void 0) return false;
+      current = build(text);
+      return true;
+    } catch (error) {
+      onError(toError(error));
+      return false;
+    } finally {
+      polling = void 0;
+    }
+  })();
+  const fetchRequest = async (request, env) => {
+    try {
+      return await current.app.fetch(request, env ?? baseEnv ?? process.env);
+    } catch {
+      return errorResponse("internal", safePath(request));
+    }
+  };
+  let server;
+  let timer;
+  return {
+    fetch: fetchRequest,
+    revision: () => current.revision,
+    refresh,
+    listen() {
+      return new Promise((resolve2, reject) => {
+        const hostname = options.hostname ?? "127.0.0.1";
+        const s = serve({ fetch: (request) => fetchRequest(request), port: options.port ?? 8787, hostname });
+        s.once("error", reject);
+        s.once("listening", () => {
+          server = s;
+          const interval = options.pollIntervalMs ?? 3e4;
+          if (interval > 0 && !("snapshot" in options.source)) {
+            timer = setInterval(() => void refresh(), interval);
+            timer.unref();
+          }
+          resolve2({ port: s.address().port, hostname });
+        });
+      });
+    },
+    close() {
+      if (timer) clearInterval(timer);
+      timer = void 0;
+      const s = server;
+      server = void 0;
+      if (!s) return Promise.resolve();
+      return new Promise((resolve2) => {
+        s.close(() => resolve2());
+        s.closeAllConnections();
+      });
+    }
+  };
 }
 
 // src/compiler/run.ts
@@ -15871,6 +21199,8 @@ var USAGE = `Usage:
                    [--server <project/env>[,...]] [--rotate-server <project/env>[,...]]
   switch github-app (--org <org> | --user) [--backend] [--address <https-origin>] [--name <name>] [--config <file>]
   switch token <project> <env> [--server]
+  switch serve (--snapshot <file> | --github <owner/name> [--branch <name>]) [--port <n>] [--host <addr>]
+               [--poll <seconds>] [--panel [--instance <file>]]
   switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
 `;
 var UsageError = class extends Error {
@@ -16047,7 +21377,7 @@ async function run(argv, io) {
         ]);
         const [dir] = exactPositional(parsed, 1);
         const o = parsed.options;
-        const raw = {
+        const raw2 = {
           repository: o.get("repository"),
           address: o.get("address"),
           workerName: o.get("worker-name"),
@@ -16058,9 +21388,9 @@ async function run(argv, io) {
           runtime: o.get("runtime")
         };
         const ask = async (key, question, fallback) => {
-          if (raw[key] !== void 0 || io.prompt === void 0) return;
+          if (raw2[key] !== void 0 || io.prompt === void 0) return;
           const answer = (await io.prompt(question, fallback)).trim();
-          raw[key] = answer === "" ? fallback : answer;
+          raw2[key] = answer === "" ? fallback : answer;
         };
         await ask("repository", "Instance repository (owner/name)");
         await ask("address", "Public address (https://host)");
@@ -16068,11 +21398,11 @@ async function run(argv, io) {
         await ask("project", "First project", INIT_DEFAULTS.project);
         await ask("environments", "Environments (comma separated)", INIT_DEFAULTS.environments);
         await ask("owner", "CODEOWNERS owner (@user or @org/team)");
-        const { answers, problems } = resolveAnswers(raw);
+        const { answers, problems } = resolveAnswers(raw2);
         if (!answers) {
           const missing = [
-            raw.repository === void 0 ? "--repository" : "",
-            raw.address === void 0 ? "--address" : ""
+            raw2.repository === void 0 ? "--repository" : "",
+            raw2.address === void 0 ? "--address" : ""
           ].filter(Boolean);
           throw new CompileError([
             ...problems,
@@ -16267,6 +21597,77 @@ secret: ${t.secretName}
 `);
         return 0;
       }
+      case "serve": {
+        const parsed = parseArgs(
+          rest,
+          ["snapshot", "github", "branch", "port", "host", "poll", "instance"],
+          ["panel"]
+        );
+        if (parsed.positional.length > 0) throw new UsageError("expected no arguments");
+        const file = parsed.options.get("snapshot") ?? io.env["SWITCH_SNAPSHOT_FILE"];
+        const repository = parsed.options.get("github") ?? io.env["SWITCH_GITHUB_REPOSITORY"];
+        if (file === void 0 === (repository === void 0)) {
+          throw new UsageError("give exactly one of --snapshot <file> or --github <owner/name>");
+        }
+        if (parsed.options.has("branch") && repository === void 0) throw new UsageError("--branch needs --github");
+        const number = (name, text, fallback, min, max) => {
+          if (text === void 0) return fallback;
+          const n = Number(text);
+          if (!/^\d+$/.test(text) || n < min || n > max) throw new UsageError(`--${name} must be an integer from ${min} to ${max}`);
+          return n;
+        };
+        const port = number("port", parsed.options.get("port") ?? io.env["SWITCH_PORT"] ?? io.env["PORT"], 8787, 0, 65535);
+        const poll = number("poll", parsed.options.get("poll") ?? io.env["SWITCH_POLL_SECONDS"], 30, 0, 86400);
+        const hostname = parsed.options.get("host") ?? io.env["SWITCH_HOST"] ?? "127.0.0.1";
+        const branch = parsed.options.get("branch") ?? io.env["SWITCH_SNAPSHOT_BRANCH"] ?? "switch-snapshot";
+        const token = io.env["SWITCH_GITHUB_TOKEN"];
+        const source = file !== void 0 ? { file: resolve(io.cwd, file) } : {
+          github: {
+            repository,
+            branch,
+            ...token ? { token } : {},
+            ...io.fetch ? { fetch: io.fetch } : {}
+          }
+        };
+        let panel;
+        if (parsed.options.has("panel")) {
+          const instanceFlag = parsed.options.get("instance");
+          let text;
+          if (instanceFlag !== void 0) text = readFileSync4(resolve(io.cwd, instanceFlag), "utf8");
+          else if (file !== void 0) text = readFileSync4(join2(dirname2(resolve(io.cwd, file)), "instance.json"), "utf8");
+          else {
+            const r = await fetchBranchFile({
+              repository,
+              branch,
+              path: "instance.json",
+              token,
+              fetch: io.fetch
+            });
+            text = r.status === "changed" ? r.text : void 0;
+          }
+          if (text === void 0) throw new CompileError(["instance.json: not found"]);
+          panel = { instance: JSON.parse(text) };
+        } else if (parsed.options.has("instance")) {
+          throw new UsageError("--instance needs --panel");
+        }
+        const server = await createSwitchNodeServer({
+          source,
+          env: io.env,
+          port,
+          hostname,
+          pollIntervalMs: poll * 1e3,
+          ...panel ? { panel } : {}
+        });
+        const address = await server.listen();
+        io.stderr(`switch: serving revision ${server.revision()} on http://${address.hostname}:${address.port}${panel ? " (panel on)" : ""}
+`);
+        await new Promise((done) => {
+          if (io.signal?.aborted) done();
+          else io.signal?.addEventListener("abort", () => done(), { once: true });
+        });
+        await server.close();
+        return 0;
+      }
       case "set": {
         const parsed = parseArgs(rest, ["project", "env", "flag", "enabled", "rollout"]);
         const [dir] = exactPositional(parsed, 1);
@@ -16325,12 +21726,15 @@ ${USAGE}`);
 }
 
 // src/compiler/cli.ts
+var stop = new AbortController();
+for (const name of ["SIGINT", "SIGTERM"]) process.once(name, () => stop.abort());
 var interactive = process.stdin.isTTY === true && process.stderr.isTTY === true;
 process.exitCode = await run(process.argv.slice(2), {
   stdout: (text) => void process.stdout.write(text),
   stderr: (text) => void process.stderr.write(text),
   env: process.env,
   cwd: process.cwd(),
+  signal: stop.signal,
   ...interactive ? {
     prompt: async (question, fallback) => {
       const rl = createInterface({ input: process.stdin, output: process.stderr });
@@ -16342,7 +21746,7 @@ process.exitCode = await run(process.argv.slice(2), {
     }
   } : {},
   ...interactive ? {
-    promptSecret: (question) => new Promise((done, fail) => {
+    promptSecret: (question) => new Promise((done, fail2) => {
       const stdin = process.stdin;
       process.stderr.write(`${question}: `);
       let value = "";
@@ -16364,7 +21768,7 @@ process.exitCode = await run(process.argv.slice(2), {
           }
           if (ch === "") {
             finish();
-            fail(new Error("interrupted"));
+            fail2(new Error("interrupted"));
             return;
           }
           value = ch === "\x7F" || ch === "\b" ? value.slice(0, -1) : value + ch;

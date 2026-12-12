@@ -30,6 +30,7 @@ import { buildInstance, serializeInstance } from "./instance.js";
 import { provision, type Fetch } from "./provision.js";
 import { renderInstance } from "./templates.js";
 import { setFlag } from "./set.js";
+import { createSwitchNodeServer, fetchBranchFile, type SnapshotSource } from "../runtimes/node/index.js";
 import { generateServerToken, generateToken } from "./token.js";
 
 export interface CliIo {
@@ -45,6 +46,8 @@ export interface CliIo {
   fetch?: Fetch;
   /** Runs an external command (the GitHub CLI); `input` goes to its stdin. */
   exec?: (command: string, args: string[], input?: string) => { status: number | null; stdout: string };
+  /** Stops `serve` (SIGINT and SIGTERM in the bin); without it `serve` runs until the process ends. */
+  signal?: AbortSignal;
 }
 
 const USAGE = `Usage:
@@ -59,6 +62,8 @@ const USAGE = `Usage:
                    [--server <project/env>[,...]] [--rotate-server <project/env>[,...]]
   switch github-app (--org <org> | --user) [--backend] [--address <https-origin>] [--name <name>] [--config <file>]
   switch token <project> <env> [--server]
+  switch serve (--snapshot <file> | --github <owner/name> [--branch <name>]) [--port <n>] [--host <addr>]
+               [--poll <seconds>] [--panel [--instance <file>]]
   switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
 `;
 
@@ -471,6 +476,79 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         }
         const t = await (parsedToken.options.has("server") ? generateServerToken : generateToken)(project, env);
         io.stdout(`token:  ${t.token}\nhash:   ${t.hash}\nsecret: ${t.secretName}\n`);
+        return 0;
+      }
+      case "serve": {
+        const parsed = parseArgs(
+          rest,
+          ["snapshot", "github", "branch", "port", "host", "poll", "instance"],
+          ["panel"],
+        );
+        if (parsed.positional.length > 0) throw new UsageError("expected no arguments");
+        const file = parsed.options.get("snapshot") ?? io.env["SWITCH_SNAPSHOT_FILE"];
+        const repository = parsed.options.get("github") ?? io.env["SWITCH_GITHUB_REPOSITORY"];
+        if ((file === undefined) === (repository === undefined)) {
+          throw new UsageError("give exactly one of --snapshot <file> or --github <owner/name>");
+        }
+        if (parsed.options.has("branch") && repository === undefined) throw new UsageError("--branch needs --github");
+        const number = (name: string, text: string | undefined, fallback: number, min: number, max: number): number => {
+          if (text === undefined) return fallback;
+          const n = Number(text);
+          if (!/^\d+$/.test(text) || n < min || n > max) throw new UsageError(`--${name} must be an integer from ${min} to ${max}`);
+          return n;
+        };
+        const port = number("port", parsed.options.get("port") ?? io.env["SWITCH_PORT"] ?? io.env["PORT"], 8787, 0, 65535);
+        const poll = number("poll", parsed.options.get("poll") ?? io.env["SWITCH_POLL_SECONDS"], 30, 0, 86_400);
+        const hostname = parsed.options.get("host") ?? io.env["SWITCH_HOST"] ?? "127.0.0.1";
+        const branch = parsed.options.get("branch") ?? io.env["SWITCH_SNAPSHOT_BRANCH"] ?? "switch-snapshot";
+        const token = io.env["SWITCH_GITHUB_TOKEN"];
+        const source: SnapshotSource =
+          file !== undefined
+            ? { file: resolve(io.cwd, file) }
+            : {
+                github: {
+                  repository: repository as string,
+                  branch,
+                  ...(token ? { token } : {}),
+                  ...(io.fetch ? { fetch: io.fetch as never } : {}),
+                },
+              };
+        let panel: { instance: unknown } | undefined;
+        if (parsed.options.has("panel")) {
+          const instanceFlag = parsed.options.get("instance");
+          let text: string | undefined;
+          if (instanceFlag !== undefined) text = readFileSync(resolve(io.cwd, instanceFlag), "utf8");
+          else if (file !== undefined) text = readFileSync(join(dirname(resolve(io.cwd, file)), "instance.json"), "utf8");
+          else {
+            const r = await fetchBranchFile({
+              repository: repository as string,
+              branch,
+              path: "instance.json",
+              token,
+              fetch: io.fetch as never,
+            });
+            text = r.status === "changed" ? r.text : undefined;
+          }
+          if (text === undefined) throw new CompileError(["instance.json: not found"]);
+          panel = { instance: JSON.parse(text) };
+        } else if (parsed.options.has("instance")) {
+          throw new UsageError("--instance needs --panel");
+        }
+        const server = await createSwitchNodeServer({
+          source,
+          env: io.env,
+          port,
+          hostname,
+          pollIntervalMs: poll * 1000,
+          ...(panel ? { panel } : {}),
+        });
+        const address = await server.listen();
+        io.stderr(`switch: serving revision ${server.revision()} on http://${address.hostname}:${address.port}${panel ? " (panel on)" : ""}\n`);
+        await new Promise<void>((done) => {
+          if (io.signal?.aborted) done();
+          else io.signal?.addEventListener("abort", () => done(), { once: true });
+        });
+        await server.close();
         return 0;
       }
       case "set": {

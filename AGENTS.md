@@ -9,6 +9,7 @@ Switch is the PLUNZ feature-flag engine. This repository holds the reusable engi
 - `src/client/`: SDK (`@plunz/switch/client`). Browser and Node, no Node-only APIs.
 - `src/server/`: runtime-neutral Hono app `createSwitchApp` (`@plunz/switch/server`). Fetch API and WebCrypto only. No `console.*`, never logs headers.
 - `src/runtimes/cloudflare/`: Worker adapter `createSwitchWorker` (`@plunz/switch/cloudflare`; `./worker` is a deprecated alias).
+- `src/runtimes/node/`: Node adapter `createSwitchNodeServer` (`@plunz/switch/node`) on `@hono/node-server`, with file and GitHub snapshot sources and polling; also run by `switch serve`. May use Node APIs.
 - `src/flags/`: runtime-neutral flags parsing, validation, and comment-preserving edits (shared by the CLI and the panel); `validator.generated.ts` is generated, never edited.
 - `src/server/panel/`: the panel (assets, GitHub sign-in, session, change engine, panel API). Fetch API and WebCrypto only; GitHub transport is injected.
 - `src/compiler/`: YAML to snapshot, token generation, CLI (`switch`). The only place that may use Node APIs.
@@ -48,6 +49,7 @@ Zero runtime dependencies. Everything below is a devDependency, exact-pinned (no
 | Package | Version | Why |
 | --- | --- | --- |
 | hono | 4.13.23 | Router for the server app (bundled into `dist/server` and `dist/runtimes/cloudflare`). |
+| @hono/node-server | 2.1.11 | Node HTTP server for the Node runtime (bundled into `dist/runtimes/node` and the CLI). |
 | yaml | 2.9.1 | YAML parser with duplicate-key detection and source ranges for comment-preserving edits (bundled into the CLI and the server). |
 | ajv | 8.20.0 | Validates flags files and `switch.config.yaml` against the JSON Schema (2020-12 build) in the compiler. | Also generates the standalone validator at build time (`scripts/gen-validator.mjs`); its runtime helper is inlined. |
 | @types/node | 24.19.4 | Node typings for the compiler and tests (referenced only from there). |

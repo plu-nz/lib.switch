@@ -21,8 +21,12 @@ Switch 0.4, part 1: key lists, the rules document, the snapshot branch and runti
 ### Changed
 - The compiler always writes snapshot `schemaVersion` 2. `/v1/rules` is no longer a reserved 404 path.
 - `/v1/flags` bodies and ETags are unchanged for a snapshot without lists (tested).
+- The Node runtime, `@plunz/switch/node`: `createSwitchNodeServer` on `@hono/node-server`, with secrets from `process.env`, an optional panel, and a snapshot read from a file or the GitHub snapshot branch. The branch is polled with ETag, a change goes live without a redeploy, and the last good snapshot is kept when a fetch fails.
+- `switch serve (--snapshot <file> | --github <owner/name>)`, with `--branch`, `--port`, `--host`, `--poll`, `--panel` and `--instance`, each also read from `SWITCH_*` environment variables.
+- A `Dockerfile` (distroless Node 24 pinned by digest, non-root, linux/amd64 and linux/arm64) and `.github/workflows/image.yml`, which builds on pull requests without pushing and pushes `ghcr.io/plu-nz/switch:<version>` with attestation on tags. The release steps come with the release workflow.
+- The conformance suite also runs against the Node server, with and without the panel.
 ### Not yet
-- The backend SDK, Python, the Node runtime and image, and the release are later parts of 0.4.
+- The backend SDK, Python and the release are later parts of 0.4.
 
 ## 0.3.0-rc.2 - 2026-12-11
 Fixes the panel failing to load right after sign-in. Prerelease.

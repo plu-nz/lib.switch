@@ -15,7 +15,7 @@ function jsFiles(dir: string): string[] {
 }
 
 describe("Worker bundles", () => {
-  const dirs = ["runtimes/cloudflare", "server"].map((d) => new URL(d, dist).pathname);
+  const dirs = ["runtimes/cloudflare", "runtimes/node", "server"].map((d) => new URL(d, dist).pathname);
   it("contain no eval and no Function constructor (Workers forbid runtime code generation)", () => {
     const files = dirs.flatMap(jsFiles);
     expect(files.length).toBeGreaterThan(0);
@@ -24,6 +24,13 @@ describe("Worker bundles", () => {
       expect(text, file).not.toMatch(/\bnew Function\b/);
       expect(text, file).not.toMatch(/\beval\s*\(/);
       expect(text, file).not.toMatch(/\bFunction\s*\(/);
+    }
+  });
+  it("keep the Cloudflare and neutral bundles free of node: imports and Node globals", () => {
+    for (const file of ["runtimes/cloudflare", "server", "client"].map((d) => new URL(d, dist).pathname).flatMap(jsFiles)) {
+      const text = readFileSync(file, "utf8");
+      expect(text, file).not.toMatch(/(?:from|import)\s*\(?\s*["'](?:node:|fs|http|https|net|stream|path|os|crypto)["'\/]/);
+      expect(text, file).not.toMatch(/\bprocess\./);
     }
   });
   it("bundle yaml and the standalone validator instead of importing them", () => {

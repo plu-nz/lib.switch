@@ -19,6 +19,7 @@ describe("package exports", () => {
       "./backend",
       "./server",
       "./cloudflare",
+      "./node",
       "./worker",
       "./schema/flags.schema.json",
       "./schema/config.schema.json",

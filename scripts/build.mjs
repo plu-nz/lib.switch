@@ -44,6 +44,12 @@ export async function buildDist(outdir) {
   });
   await build({
     ...common,
+    entryPoints: ["src/runtimes/node/index.ts"],
+    outdir,
+    platform: "node",
+  });
+  await build({
+    ...common,
     entryPoints: ["src/compiler/cli.ts"],
     outdir,
     platform: "node",
