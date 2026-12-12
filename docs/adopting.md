@@ -75,7 +75,7 @@ pnpm exec switch provision          # add --github to set the GitHub secret and 
 It checks the zone, then sets one Worker secret per project and environment (only the token hash is stored) and prints the raw tokens once. Store each token in the secret store of the application that uses it. Running it again changes nothing; it only fills in tokens for projects and environments added since.
 
 ## The panel
-The Worker also serves a web app at your address (`https://<host>/`): people sign in with GitHub, flip flags, and open pull requests, as themselves. Nothing changes for the flags API. You need a GitHub App and three Worker secrets.
+The Worker also serves a web app at your address (`https://<host>/`): people sign in with GitHub, flip flags, and open pull requests, as themselves. Nothing changes for the flags API. You need a GitHub App and three Worker secrets. [panel-sign-in.md](panel-sign-in.md) explains why and how sign-in works.
 1. **Create the GitHub App.** Run `pnpm exec switch github-app --org <org>` (or `--user` for a personal account) in the instance repository. It prints a prefilled registration URL; open it, check the form, and register. The App needs only repository permissions Contents (write), Pull requests (write), Actions (read), and Metadata (read), no webhook, and a callback URL of `<address>/panel/auth/callback`. On the App page keep "Expire user authorization tokens" on (the URL cannot set it).
 2. **Client secret.** On the App page copy the Client ID and generate a client secret (shown once).
 3. **Install the App** on the instance repository only ("Only select repositories"). People can only change what their own GitHub account may change there.
