@@ -21544,7 +21544,7 @@ ${githubAppNextSteps(repository, backend)}`);
           io.stdout(`set secret CLOUDFLARE_API_TOKEN and variable ${cloudflare.account_id_var} on ${cfg.repository}
 `);
           io.stdout("note: the secret holds the token used for this run; use a token that may deploy the Worker and its custom domain\n");
-        } else {
+        } else if (!parsed.options.has("no-github")) {
           io.stdout(
             `GitHub setup for the deploy workflow (the secret needs a token that may deploy the Worker and its custom domain; see docs/adopting.md):
   ${secretCmd}
@@ -21555,7 +21555,7 @@ ${githubAppNextSteps(repository, backend)}`);
         if (result.workerMissing) {
           io.stderr(
             `error: Worker "${cloudflare.worker_name}" does not exist yet, so no secret was set.
-Push to main so the deploy workflow creates it (it needs the GitHub secret and variable above), then run \`switch provision\` again.
+Push to main so the deploy workflow creates it (it needs the GitHub secret and variable; see docs/adopting.md), then run \`switch provision\` again.
 `
           );
           return 1;

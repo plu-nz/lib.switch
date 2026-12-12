@@ -161,7 +161,7 @@ I is first and settles the contract. J, K and L then run in parallel, each in it
 - The release has the tarball, the wheel, the sdist, and the image, each attested.
 - `uv add plunz-switch` with the explicit index, `poetry add`, and pip by wheel URL and hash all install in a clean environment.
 - On PLUNZ:
-  - A `dev` toggle reaches a backend through the snapshot branch in under 30 s median after the commit, plus the poll interval.
+  - A `dev` toggle reaches a backend through the snapshot branch in under 30 s median after the commit, plus the poll interval. Measured on 2026-12-12 with 0.4.0-rc.1 (two toggles of `stock/dev`, `opening_csv`): the commit on `switch-snapshot` appeared a median of about 18 s after the commit on `main` (target met). A backend on `/v1/rules` saw the change about 48 s after the commit on `main`, plus up to one poll (Worker deploy time). The GitHub-source backend was not tested live: it needs the backend App, which is pending (open item 1).
   - The Worker flow keeps its 0.2 targets.
 
 ## Out of scope

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "plunz-switch"
-version = "0.4.0rc1"
+version = "0.4.0"
 description = "Python SDK for Switch, the PLUNZ feature-flag engine: local evaluation of rules and a /v1/flags client."
 readme = "README.md"
 requires-python = ">=3.11"

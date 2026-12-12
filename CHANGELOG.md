@@ -2,8 +2,9 @@
 
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
-## 0.4.0-rc.1 - 2026-12-12
-Switch 0.4, backends: key lists, the rules document and the snapshot branch, the TypeScript and Python backend SDKs, the Node server and image, and a package index. Prerelease.
+## 0.4.0 - 2026-12-12
+
+Backends: key lists, the rules document and the snapshot branch, the TypeScript and Python backend SDKs, the Node server and image, and a package index. Against 0.3.0-rc.2 it is the 0.4.0-rc.1 content plus the fixes listed under Fixed; validated on the PLUNZ instance (ops.switch).
 ### Added
 - `@plunz/switch/backend`: `createSwitchBackend` (synchronous `isEnabled`, `ready`, `revision`, `subscribe`, `refresh`, `close`), with `fromServer` (`/v1/rules`, server token) and `fromGitHub` (contents API on the snapshot branch; token, or a read-only App with an RS256 JWT through WebCrypto and a cached installation token). Fail-safe (last good rules, then defaults), conditional polling with exponential backoff, `retry-after`, `x-ratelimit-reset` and `x-poll-interval`. Runs on Workers, Node, Bun and Deno without Node APIs.
 - `bucketSync` and `isEnabledSync` in the shared evaluation, tested against the same vectors.
@@ -25,12 +26,18 @@ Switch 0.4, backends: key lists, the rules document and the snapshot branch, the
 - Release: the workflow also builds the Python wheel and sdist once, attaches them with `.sha256` files and attests them with the same action as the tarball, and checks that `python/pyproject.toml` has the version of `package.json` (`0.4.0rc1` for `0.4.0-rc.1`).
 - A PEP 503 package index on GitHub Pages, `https://plu-nz.github.io/lib.switch/simple/plunz-switch/`, rebuilt from every release with `#sha256=` fragments (`scripts/pages-index.mjs`). The job fails with a message when Pages is not enabled; it never enables it.
 - Install commands for the Python package: uv (`[[tool.uv.index]]` with `explicit = true`), Poetry (`priority = "explicit"`) and pip (the wheel URL with `--hash`); never `--extra-index-url`.
-- The image: `ghcr.io/plu-nz/switch:<version>` (`0.4.0-rc.1` for this release); `latest` goes to stable tags only.
+- The image: `ghcr.io/plu-nz/switch:<version>` (`0.4.0` for this release); `latest` goes to stable tags only.
 ### Changed
 - The compiler always writes snapshot `schemaVersion` 2. `/v1/rules` is no longer a reserved 404 path.
 - `/v1/flags` bodies and ETags are unchanged for a snapshot without lists (tested).
+### Fixed
+- `switch provision --no-github` no longer prints the "GitHub setup for the deploy workflow" hints.
 ### Upgrading from 0.3.0-rc.2
-- Bump the pin and run `switch init` again in a scratch directory to compare the callers: `deploy.yml` now publishes the snapshot branch before it deploys, and `toggle.yml` toggles, publishes, then deploys. Set `snapshot_branch: switch-snapshot` in `switch.config.yaml`. See [docs/adopting.md](docs/adopting.md#upgrading-to-04).
+- Bump the tarball URL and the `@v0.4.0` pins in the callers (`switch init` writes them at the CLI's own version), and run `switch init` in a scratch directory to compare the callers: `deploy.yml` now publishes the snapshot branch before it deploys, and `toggle.yml` toggles, publishes, then deploys. The publish jobs need `contents: write`.
+- Set `snapshot_branch: switch-snapshot` in `switch.config.yaml`. The first publish creates the branch as an orphan; nothing else may write to it.
+- The compiled snapshot now has `schemaVersion` 2. A snapshot without key lists is otherwise identical and `/v1/flags` bodies and ETags are unchanged.
+- Backends: `@plunz/switch/backend` or `plunz-switch` (index `https://plu-nz.github.io/lib.switch/simple/`), reading `/v1/rules` with a server token (`switch provision --server <project>/<env>`) or the snapshot branch with a read-only backend App (`switch github-app --backend`). See [docs/adopting.md](docs/adopting.md#backends).
+- Release candidates: 0.4.0-rc.1 was the prerelease of this content.
 
 ## 0.3.0-rc.2 - 2026-12-11
 Fixes the panel failing to load right after sign-in. Prerelease.

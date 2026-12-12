@@ -2,7 +2,7 @@
 
 Switch is the PLUNZ feature-flag engine: GitOps flags, evaluated on a Cloudflare Worker, read by a small SDK. This repository is the reusable engine only; it holds no flags and deploys nothing.
 
-Status: 0.4.0-rc.1, the kit, the panel and the backends (key lists, the TypeScript and Python SDKs, the Node server and image), see [docs/plan-0.4.md](docs/plan-0.4.md), [docs/plan-0.3.md](docs/plan-0.3.md) and [docs/plan-0.2.md](docs/plan-0.2.md).
+Status: 0.4.0, the kit, the panel and the backends (key lists, the TypeScript and Python SDKs, the Node server and image), see [docs/plan-0.4.md](docs/plan-0.4.md), [docs/plan-0.3.md](docs/plan-0.3.md) and [docs/plan-0.2.md](docs/plan-0.2.md).
 
 ## Usage
 
