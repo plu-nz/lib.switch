@@ -6,7 +6,7 @@ Switch is a GitOps feature-flag engine. You run your own instance: a private rep
 
 - Node 24 and pnpm 12.16.1.
 - A GitHub repository for the instance (private is fine) and the `gh` CLI, authenticated.
-- A Cloudflare account with the domain of the instance as a zone (for example `switch.example.com` under `example.com`).
+- A Cloudflare account with the domain of the instance as a zone (for example `switch.example.com` under `example.com`). The address must be a lowercase `https://` origin on a domain you own: a `*.workers.dev` address is not supported, because the generated `wrangler.jsonc` routes a custom domain and `switch provision` fails when it finds no zone for the host. A personal Cloudflare account works the same as an organization one.
 - Two Cloudflare API tokens (see [token permissions](#cloudflare-api-tokens)).
 
 ## Install the engine
@@ -34,7 +34,7 @@ cd my-instance
 pnpm install          # creates pnpm-lock.yaml; commit it
 ```
 
-`init` asks for anything you leave out of the flags (the CODEOWNERS owner, `@user` or `@org/team`, has no default: GitHub rejects a bare organization) and never overwrites files. It writes the config, a first flags file, the Worker entry, `wrangler.jsonc`, `CODEOWNERS` (check the owner), and three small workflows that call the reusable ones in `plu-nz/lib.switch` at the same tag. Then create the repository and push:
+A personal account works the same way: use your login as `<owner>` and `--owner @login`. The Worker name defaults to `switch` and must be unique in your Cloudflare account; pass `--worker-name` if you already have a Worker with that name. `init` asks for anything you leave out of the flags (the CODEOWNERS owner, `@user` or `@org/team`, has no default: GitHub rejects a bare organization) and never overwrites files. It writes the config, a first flags file, the Worker entry, `wrangler.jsonc`, `CODEOWNERS` (check the owner), and three small workflows that call the reusable ones in `plu-nz/lib.switch` at the same tag. Then create the repository and push:
 
 ```bash
 git init -b main && git add -A && git commit -m "feat: start the Switch instance"
@@ -65,7 +65,7 @@ gh variable set CLOUDFLARE_ACCOUNT_ID -R <owner>/<name> --body <account id>
 
 The workflow compiles the flags, runs `wrangler deploy`, which creates the Worker and the custom domain, and waits until `<address>/healthz` reports the deployed commit.
 
-## Create the tokens
+## Create the flag tokens
 
 ```bash
 export CLOUDFLARE_API_TOKEN=<provisioning token> CLOUDFLARE_ACCOUNT_ID=<account id>
@@ -74,9 +74,23 @@ pnpm exec switch provision          # add --github to set the GitHub secret and 
 
 It checks the zone, then sets one Worker secret per project and environment (only the token hash is stored) and prints the raw tokens once. Store each token in the secret store of the application that uses it. Running it again changes nothing; it only fills in tokens for projects and environments added since.
 
+## Try it locally
+
+You can run the instance before any Cloudflare or GitHub App setup. Generate a token (it prints the token, its hash, and the name of the secret that holds the hash), keep the hashes in the gitignored `.dev.vars`, and run the Worker with Wrangler:
+
+```bash
+pnpm exec switch token <project> <env>            # client token: swt_..., secret SWITCH_TOKEN_<PROJECT>_<ENV>
+pnpm exec switch token <project> <env> --server   # server token: sws_..., secret SWITCH_SERVER_TOKEN_<PROJECT>_<ENV>
+echo "SWITCH_TOKEN_<PROJECT>_<ENV>=<hash>" >> .dev.vars
+pnpm dev                                          # compiles, then wrangler dev on http://localhost:8787
+curl -H "Authorization: Bearer swt_..." http://localhost:8787/v1/flags
+```
+
+Each run of `switch token` makes a new token. The raw token is never stored, so keep it where you will find it; put only the hash in `.dev.vars`. Changing a flag in `flags/` takes effect after `pnpm exec switch compile flags --out .switch/snapshot.json` ; `pnpm dev` compiles before it starts, so restart it after a change. The Node server below (`switch serve --snapshot`) is another way to run it without Cloudflare.
+
 ## The panel
 The Worker also serves a web app at your address (`https://<host>/`): people sign in with GitHub, flip flags, and open pull requests, as themselves. Nothing changes for the flags API. You need a GitHub App and three Worker secrets. [panel-sign-in.md](panel-sign-in.md) explains why and how sign-in works.
-1. **Create the GitHub App.** Run `pnpm exec switch github-app --org <org>` (or `--user` for a personal account) in the instance repository. It prints a prefilled registration URL; open it, check the form, and register. The App needs only repository permissions Contents (write), Pull requests (write), Actions (read), and Metadata (read), no webhook, and a callback URL of `<address>/panel/auth/callback`. On the App page keep "Expire user authorization tokens" on (the URL cannot set it).
+1. **Create the GitHub App.** Run `pnpm exec switch github-app --org <org>` (or `--user` for a personal account) in the instance repository. The App is named `Switch <host>` unless you pass `--name`, and GitHub allows 34 characters, so a long host needs `--name "My Switch"`. It prints a prefilled registration URL; open it, check the form, and register. The App needs only repository permissions Contents (write), Pull requests (write), Actions (read), and Metadata (read), no webhook, and a callback URL of `<address>/panel/auth/callback`. On the App page keep "Expire user authorization tokens" on (the URL cannot set it).
 2. **Client secret.** On the App page copy the Client ID and generate a client secret (shown once).
 3. **Install the App** on the instance repository only ("Only select repositories"). People can only change what their own GitHub account may change there.
 4. **Set the secrets.** With the Cloudflare token and account in the environment as for the first provisioning:
@@ -91,7 +105,7 @@ The Worker also serves a web app at your address (`https://<host>/`): people sig
 - The `switch` label: the panel creates it when it opens its first pull request and it is missing; you can also create it by hand (Issues, Labels).
 - `tsconfig.json` needs `resolveJsonModule: true`, and `.gitignore` needs `.switch/` (both are in the 0.2 template).
 **Policies.** Each environment in `switch.config.yaml` is `change: direct` (the panel commits to `main`) or `change: pull_request` (it opens a pull request labelled `switch` from a `switch/<login>/<time>` branch). Deleting a flag or creating a file goes through a pull request when any environment of the file requires one. Users without push permission see the panel read-only.
-**Branch protection and CODEOWNERS.** For `pull_request` environments, protect `main`: require a pull request and a review from code owners, and keep `.github/CODEOWNERS` as generated (`/flags/` belongs to your owner). The panel then cannot bypass review, because it acts with the user's own token; if `main` is protected and a direct commit is refused, the panel offers a pull request instead.
+**Branch protection and CODEOWNERS.** On GitHub Free, a private repository cannot enforce branch protection or rulesets (they need a paid plan, or a public repository); there the `pull_request` policy relies on the panel and on CODEOWNERS only, and a user who can push can still bypass review. For `pull_request` environments, protect `main`: require a pull request and a review from code owners, and keep `.github/CODEOWNERS` as generated (`/flags/` belongs to your owner). The panel then cannot bypass review, because it acts with the user's own token; if `main` is protected and a direct commit is refused, the panel offers a pull request instead.
 **Emergency off.** With `emergency_off: true` on a `pull_request` environment, turning a flag off can be committed directly to `main` (the panel offers it as a separate choice), so an incident does not wait for review. Turning on, rollout changes, and everything else still need the pull request. Protect `main` so that the direct commit is allowed for this purpose only by the people who may push.
 ## Use the SDK
 
@@ -237,7 +251,8 @@ jobs:
 Set `runtime: node` in `switch.config.yaml` (or `switch init <dir> --runtime node`) and run the server wherever you host it. It needs the snapshot branch (`snapshot_branch: switch-snapshot` with the `instance-publish` caller), so a change goes live after the poll and no redeploy.
 
 ```bash
-# Token hashes come from `switch token <project> <env>`; set them as SWITCH_TOKEN_<PROJECT>_<ENV>.
+# Token hashes come from `switch token <project> <env>`; set them as SWITCH_TOKEN_<PROJECT>_<ENV>
+# (and `switch token <project> <env> --server` hashes as SWITCH_SERVER_TOKEN_<PROJECT>_<ENV>, to serve /v1/rules).
 export SWITCH_TOKEN_STOCK_PROD=<hash>
 export SWITCH_GITHUB_TOKEN=<read-only token, contents read>   # not needed for a public repository
 # or a read-only GitHub App instead of the token (the backend App of `switch github-app --backend` works):
@@ -245,7 +260,7 @@ export SWITCH_GITHUB_TOKEN=<read-only token, contents read>   # not needed for a
 switch serve --github <owner>/<name> --port 8787 --host 0.0.0.0
 ```
 
-- `--snapshot <file>` reads a file from `switch compile` instead; the file is re-read at every poll.
+- `--snapshot <file>` reads a file from `switch compile` instead; the file is re-read at every poll, so after `switch set` run `switch compile flags --out <file>` again and the change is served within one poll. The revision is the current git commit, or `local` outside a git checkout, unless you pass `--revision <sha>` to `compile`. In the image, mount the file and run `serve --snapshot /data/snapshot.json --host 0.0.0.0` (or set `SWITCH_SNAPSHOT_FILE`).
 - `--poll <seconds>` sets the poll period (default 30; 0 turns polling off). An unchanged branch costs a 304, and a rate limit or an error from GitHub makes the next poll wait longer (up to five minutes, or as long as GitHub asked). When a fetch fails or the snapshot is invalid the server keeps the last good snapshot and writes one line on stderr.
 - The panel is optional: add `--panel` and the three panel secrets (`SWITCH_GITHUB_CLIENT_ID`, `SWITCH_GITHUB_CLIENT_SECRET`, `SWITCH_SESSION_KEY`) as in [The panel](#the-panel). It reads `instance.json` from the branch (or `--instance <file>`). Put the server behind HTTPS at the address in the config.
 - The image runs the same command as a non-root user: `docker run -p 8787:8787 -e SWITCH_GITHUB_REPOSITORY=<owner>/<name> -e SWITCH_GITHUB_TOKEN -e SWITCH_TOKEN_STOCK_PROD ghcr.io/plu-nz/switch:<version>`, or mount a snapshot and set `SWITCH_SNAPSHOT_FILE`. Probe `GET /healthz`; the image has no shell. The tag is the package version without the `v` (for example `0.5.0-rc.1`); `latest` exists only for stable releases, so pin the version.
