@@ -1,0 +1,7 @@
+# Development tools, exact-pinned. Install: pip install -r requirements-dev.txt
+-e .[github-app]
+build==1.6.1
+cryptography==51.0.1
+mypy==2.4.1
+pytest==9.2.0
+ruff==0.17.7

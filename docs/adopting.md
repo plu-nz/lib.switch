@@ -132,6 +132,30 @@ Two sources:
 
 Polling is every 60 s by default (minimum 15 s) with conditional requests; the change reaches a backend after the snapshot branch is published plus one poll. Pass `initial` (a bundled rules file) so a cold start without the network still has rules.
 
+## Python backends
+
+`plunz-switch` (import `plunz_switch`, Python 3.11 or later, standard library only) is the Python counterpart of `@plunz/switch/backend`. It reads the same two sources and evaluates in your process; `is_enabled` is synchronous and never raises. Install: the release attaches the wheel and the sdist, and publishes a package index at `https://plu-nz.github.io/lib.switch/simple/`. With uv or Poetry declare that index as explicit and pin `plunz-switch` to it; with pip use the wheel URL with `--hash`. Never use `--extra-index-url`: a package of the same name on another index would win. Until a release carries the package, install from a checkout: `pip install "./python[github-app]"`.
+
+```python
+from plunz_switch import Backend, GitHubApp, from_github
+
+backend = Backend(
+    project="stock",
+    environment="prod",
+    defaults={"opening_csv": False},
+    source=from_github("plu-nz/ops.switch", app=GitHubApp(app_id, private_key, installation_id)),
+)
+backend.wait_ready(5)
+if backend.is_enabled("opening_csv", user_id):
+    ...
+```
+
+- The extra `plunz-switch[github-app]` is needed only for `app=`; it adds `cryptography` to sign the App JWT. With `token=` (a string or a function) the package has no dependency at all.
+- `from_server(url, token)` reads `/v1/rules` with a server token.
+- Use `AsyncBackend` in asyncio programs: `async with AsyncBackend(...) as backend: await backend.ready()`.
+- `Client(url=..., token=swt_..., defaults=..., key=...)` calls `/v1/flags` when the server should evaluate; it takes a fixed rollout key and `is_enabled(flag)` has no key argument.
+- Behaviour matches the TypeScript backend: 60 s polling (minimum 15 s), ETag and 304, backoff to 5 minutes, the last good rules on failure, then `defaults`. See [python/README.md](../python/README.md).
+
 ## Change flags
 
 - Edit `flags/<project>.yaml` in a pull request; CI validates it and merging to `main` deploys it.
