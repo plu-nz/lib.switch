@@ -6,11 +6,44 @@ Parent: [../README.md](../README.md). Contract: [../docs/contract.md](../docs/co
 
 ## Install
 
-Releases are GitHub Releases of `plu-nz/lib.switch`; there is no PyPI package. See [../docs/adopting.md](../docs/adopting.md#python-backends) for the index and the wheel URL. The optional extra `github-app` adds `cryptography` for App authentication:
+Releases are GitHub Releases of `plu-nz/lib.switch`; there is no PyPI package. Each release attaches the wheel and the sdist (with `.sha256` files and attestations) and refreshes the package index at `https://plu-nz.github.io/lib.switch/simple/plunz-switch/`. The optional extra `github-app` adds `cryptography` for App authentication. Declare the index as explicit and pin the package to it:
 
-```bash
-pip install "plunz-switch[github-app]"
+```toml
+# pyproject.toml (uv)
+[project]
+dependencies = ["plunz-switch[github-app]==0.4.0rc1"]
+
+[[tool.uv.index]]
+name = "plunz-switch"
+url = "https://plu-nz.github.io/lib.switch/simple/"
+explicit = true
+
+[tool.uv.sources]
+plunz-switch = { index = "plunz-switch" }
 ```
+
+```toml
+# pyproject.toml (Poetry)
+[[tool.poetry.source]]
+name = "plunz-switch"
+url = "https://plu-nz.github.io/lib.switch/simple/"
+priority = "explicit"
+
+[tool.poetry.dependencies]
+plunz-switch = { version = "0.4.0rc1", source = "plunz-switch", extras = ["github-app"] }
+```
+
+```text
+# requirements.txt (pip); the hash is the content of the release's .sha256 file
+plunz-switch[github-app] @ https://github.com/plu-nz/lib.switch/releases/download/v0.4.0-rc.1/plunz_switch-0.4.0rc1-py3-none-any.whl \
+    --hash=sha256:<sha256 of the wheel>
+```
+
+Install the last one with `pip install --require-hashes -r requirements.txt`; `--require-hashes` also needs a hash for every dependency, which `uv pip compile --generate-hashes` or `pip-compile --generate-hashes` writes. A release candidate needs the exact version (`==0.4.0rc1`), or `--pre`.
+
+The index is explicit on purpose: never use `--extra-index-url`, because a package of the same name on another index would win. Verify a download with `gh attestation verify <file> -R plu-nz/lib.switch`.
+
+From a checkout: `pip install "./python[github-app]"`.
 
 ## Backend: evaluate locally
 

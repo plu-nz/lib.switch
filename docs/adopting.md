@@ -134,7 +134,42 @@ Polling is every 60 s by default (minimum 15 s) with conditional requests; the c
 
 ## Python backends
 
-`plunz-switch` (import `plunz_switch`, Python 3.11 or later, standard library only) is the Python counterpart of `@plunz/switch/backend`. It reads the same two sources and evaluates in your process; `is_enabled` is synchronous and never raises. Install: the release attaches the wheel and the sdist, and publishes a package index at `https://plu-nz.github.io/lib.switch/simple/`. With uv or Poetry declare that index as explicit and pin `plunz-switch` to it; with pip use the wheel URL with `--hash`. Never use `--extra-index-url`: a package of the same name on another index would win. Until a release carries the package, install from a checkout: `pip install "./python[github-app]"`.
+`plunz-switch` (import `plunz_switch`, Python 3.11 or later, standard library only) is the Python counterpart of `@plunz/switch/backend`. It reads the same two sources and evaluates in your process; `is_enabled` is synchronous and never raises. Install: each release attaches the wheel and the sdist and publishes the package index at `https://plu-nz.github.io/lib.switch/simple/plunz-switch/`. With uv or Poetry declare the index as explicit and pin `plunz-switch` to it; with pip use the wheel URL with `--hash`. Never use `--extra-index-url`: a package of the same name on another index would win.
+
+```toml
+# pyproject.toml (uv)
+[project]
+dependencies = ["plunz-switch[github-app]==0.4.0rc1"]
+
+[[tool.uv.index]]
+name = "plunz-switch"
+url = "https://plu-nz.github.io/lib.switch/simple/"
+explicit = true
+
+[tool.uv.sources]
+plunz-switch = { index = "plunz-switch" }
+```
+
+```toml
+# pyproject.toml (Poetry)
+[[tool.poetry.source]]
+name = "plunz-switch"
+url = "https://plu-nz.github.io/lib.switch/simple/"
+priority = "explicit"
+
+[tool.poetry.dependencies]
+plunz-switch = { version = "0.4.0rc1", source = "plunz-switch", extras = ["github-app"] }
+```
+
+```text
+# requirements.txt (pip); the hash is the content of the release's .sha256 file
+plunz-switch[github-app] @ https://github.com/plu-nz/lib.switch/releases/download/v0.4.0-rc.1/plunz_switch-0.4.0rc1-py3-none-any.whl \
+    --hash=sha256:<sha256 of the wheel>
+```
+
+Install the last one with `pip install --require-hashes -r requirements.txt`; `--require-hashes` also needs a hash for every dependency, which `uv pip compile --generate-hashes` or `pip-compile --generate-hashes` writes. A release candidate needs the exact version (`==0.4.0rc1`), or `--pre`.
+
+The index is explicit on purpose: never use `--extra-index-url`, because a package of the same name on another index would win. Verify a download with `gh attestation verify <file> -R plu-nz/lib.switch`.
 
 ```python
 from plunz_switch import Backend, GitHubApp, from_github
@@ -197,5 +232,5 @@ switch serve --github <owner>/<name> --port 8787 --host 0.0.0.0
 - `--snapshot <file>` reads a file from `switch compile` instead; the file is re-read at every poll.
 - `--poll <seconds>` sets the poll period (default 30; 0 turns polling off). An unchanged branch costs a 304. When a fetch fails or the snapshot is invalid the server keeps the last good snapshot and writes one line on stderr.
 - The panel is optional: add `--panel` and the three panel secrets (`SWITCH_GITHUB_CLIENT_ID`, `SWITCH_GITHUB_CLIENT_SECRET`, `SWITCH_SESSION_KEY`) as in [The panel](#the-panel). It reads `instance.json` from the branch (or `--instance <file>`). Put the server behind HTTPS at the address in the config.
-- The image runs the same command as a non-root user: `docker run -p 8787:8787 -e SWITCH_GITHUB_REPOSITORY=<owner>/<name> -e SWITCH_GITHUB_TOKEN -e SWITCH_TOKEN_STOCK_PROD ghcr.io/plu-nz/switch:<version>`, or mount a snapshot and set `SWITCH_SNAPSHOT_FILE`. Probe `GET /healthz`; the image has no shell.
+- The image runs the same command as a non-root user: `docker run -p 8787:8787 -e SWITCH_GITHUB_REPOSITORY=<owner>/<name> -e SWITCH_GITHUB_TOKEN -e SWITCH_TOKEN_STOCK_PROD ghcr.io/plu-nz/switch:<version>`, or mount a snapshot and set `SWITCH_SNAPSHOT_FILE`. Probe `GET /healthz`; the image has no shell. The tag is the package version without the `v` (for example `0.4.0-rc.1`); `latest` exists only for stable releases, so pin the version.
 - As a library: `createSwitchNodeServer({ source: { github: { repository } } })` from `@plunz/switch/node`.
