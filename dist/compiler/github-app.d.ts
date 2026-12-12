@@ -8,7 +8,11 @@
  * for "Expire user authorization tokens", so the next steps tell the owner to keep that option on.
  */
 export declare const APP_PERMISSIONS: Readonly<Record<string, "read" | "write">>;
+/** The read-only App that backends use to read the snapshot branch. It never signs anyone in. */
+export declare const BACKEND_APP_PERMISSIONS: Readonly<Record<string, "read" | "write">>;
 export interface GithubAppInput {
+    /** Register the read-only backend App instead of the panel App. */
+    backend?: boolean | undefined;
     /** Organization login, or undefined for a personal account. */
     org: string | undefined;
     /** Public origin of the instance, `https://host`. */
@@ -19,4 +23,4 @@ export declare function githubAppUrl(input: GithubAppInput): {
     url: string;
     name: string;
 };
-export declare function githubAppNextSteps(repository: string | undefined): string;
+export declare function githubAppNextSteps(repository: string | undefined, backend?: boolean): string;

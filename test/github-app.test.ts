@@ -71,6 +71,22 @@ describe("switch github-app", () => {
     expect(h.out()).toContain("acme/flags");
     expect(h.out()).toContain("switch provision --panel");
   });
+  it("--backend registers the read-only App: contents and metadata read, no callback, no sign-in", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "switch-app-"));
+    writeFileSync(join(dir, "switch.config.yaml"), CONFIG);
+    const h = harness(dir);
+    expect(await run(["github-app", "--org", "acme", "--backend"], h.io), h.err()).toBe(0);
+    const params = new URL(h.out().split("\n")[0] as string).searchParams;
+    expect(params.get("contents")).toBe("read");
+    expect(params.get("metadata")).toBe("read");
+    expect([...params.keys()].filter((k) => ["actions", "pull_requests", "issues"].includes(k))).toEqual([]);
+    expect(params.has("callback_urls[]")).toBe(false);
+    expect(params.get("webhook_active")).toBe("false");
+    expect(params.get("name")).toBe("Switch backend flags.acme.dev");
+    expect(h.out()).toContain("Generate a private key");
+    expect(h.out()).toContain("fromGitHub");
+    expect(h.out()).not.toContain("switch provision --panel");
+  });
   it("needs --org or --user, not both, and an address", async () => {
     const dir = mkdtempSync(join(tmpdir(), "switch-app-"));
     for (const args of [["github-app"], ["github-app", "--org", "a", "--user"], ["github-app", "--user"]]) {

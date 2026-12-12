@@ -18,6 +18,10 @@ export declare function bucket(flag: string, key: string): Promise<number>;
  * Without a key the lists do not apply.
  */
 export declare function isEnabled(flag: string, state: Pick<FlagState, "enabled" | "rollout" | "allow" | "deny">, key?: string): Promise<boolean>;
+/** Same as `bucket`, synchronous, for SDKs that must answer without awaiting (the pure SHA-256 of the client). */
+export declare function bucketSync(flag: string, key: string): number;
+/** Same rules as `isEnabled`, synchronous. */
+export declare function isEnabledSync(flag: string, state: Pick<FlagState, "enabled" | "rollout" | "allow" | "deny">, key?: string): boolean;
 /** Evaluates every flag of one project and environment. Result keys are sorted. */
 export declare function evaluate(flags: EnvironmentFlags, key?: string): Promise<Record<string, boolean>>;
 /** Exact 200 body: sorted flags, then revision, no whitespace. */

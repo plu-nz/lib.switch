@@ -109,6 +109,29 @@ if (flags.get("new_checkout")) { /* ... */ }
 
 Without `token` the client returns the defaults and never calls the network. Flags control UI only, never authorization.
 
+## Backends
+
+Servers read the flags from their own process instead of calling the Worker per request. `@plunz/switch/backend` keeps a local copy of one project and environment and answers `isEnabled` synchronously. If the source is down it keeps the last rules, then the defaults.
+
+```ts
+import { createSwitchBackend, fromGitHub } from "@plunz/switch/backend";
+
+const flags = createSwitchBackend({
+  project: "stock",
+  environment: "prod",
+  defaults: { opening_csv: false },
+  source: fromGitHub({ repository: "plu-nz/ops.switch", app: { appId, privateKey, installationId } }),
+});
+await flags.ready;
+if (flags.isEnabled("opening_csv", user.id)) { /* ... */ }
+```
+
+Two sources:
+- **GitHub** (`fromGitHub`) reads the snapshot branch (`snapshot_branch`, published by `instance-publish.yml`). Give it a fine-grained token with read-only Contents on the instance repository (`token`), or a read-only backend App (`app`). Register the App with `pnpm exec switch github-app --org <org> --backend`: Contents (read) and Metadata (read) only, no webhook. Keep the private key as a secret of the backend and install the App on the instance repository only.
+- **Server** (`fromServer({ url, token })`) reads `/v1/rules` with a server token from `pnpm exec switch token <project> <env> --server` (or `switch provision --server <p/e>`). It needs the Worker, but no GitHub credential.
+
+Polling is every 60 s by default (minimum 15 s) with conditional requests; the change reaches a backend after the snapshot branch is published plus one poll. Pass `initial` (a bundled rules file) so a cold start without the network still has rules.
+
 ## Change flags
 
 - Edit `flags/<project>.yaml` in a pull request; CI validates it and merging to `main` deploys it.

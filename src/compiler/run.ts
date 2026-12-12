@@ -57,7 +57,7 @@ const USAGE = `Usage:
   switch provision [<dir>] [--account-id <id>] [--rotate <project/env>[,...]] [--github | --no-github]
                    [--panel [--client-id <id>] [--rotate-panel]]
                    [--server <project/env>[,...]] [--rotate-server <project/env>[,...]]
-  switch github-app (--org <org> | --user) [--address <https-origin>] [--name <name>] [--config <file>]
+  switch github-app (--org <org> | --user) [--backend] [--address <https-origin>] [--name <name>] [--config <file>]
   switch token <project> <env> [--server]
   switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
 `;
@@ -298,7 +298,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         return 0;
       }
       case "github-app": {
-        const parsed = parseArgs(rest, ["org", "address", "name", "config"], ["user"]);
+        const parsed = parseArgs(rest, ["org", "address", "name", "config"], ["user", "backend"]);
         if (parsed.positional.length > 0) throw new UsageError("expected no arguments");
         const org = parsed.options.get("org");
         const user = parsed.options.has("user");
@@ -321,8 +321,9 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
           throw new CompileError([`${configFlag}: not found`]);
         }
         if (address === undefined) throw new UsageError(`--address is required when there is no ${CONFIG_FILE}`);
-        const { url } = githubAppUrl({ org, address, name: parsed.options.get("name") });
-        io.stdout(`${url}\n\n${githubAppNextSteps(repository)}`);
+        const backend = parsed.options.has("backend");
+        const { url } = githubAppUrl({ org, address, name: parsed.options.get("name"), backend });
+        io.stdout(`${url}\n\n${githubAppNextSteps(repository, backend)}`);
         return 0;
       }
       case "provision": {

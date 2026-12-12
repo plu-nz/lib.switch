@@ -23,6 +23,7 @@ Status: 0.3.0-rc.1, the kit plus the panel (a web editor for the flags), see [do
 - **Instance kit**: `switch init <dir>` scaffolds an instance, `switch provision` creates its Worker secrets, and `.github/workflows/instance-*.yml` are reusable workflows (check, deploy, toggle). See [docs/adopting.md](docs/adopting.md).
 - **Panel**: the Worker also serves a web app at `/` where signed-in users (GitHub App, their own token) change flags, open pull requests for protected environments, and follow the deploy. Enabled by passing `.switch/instance.json` to `createSwitchWorker`; `switch github-app` and `switch provision --panel` set it up. See [docs/adopting.md](docs/adopting.md#the-panel).
 - **Cloudflare Worker** (`@plunz/switch/cloudflare`): `createSwitchWorker(snapshot)` wires the server to the Worker `env`. `@plunz/switch/worker` is a deprecated alias.
+- **Backend SDK** (`@plunz/switch/backend`): `createSwitchBackend({ project, environment, defaults, source })` with `fromGitHub` (snapshot branch, token or read-only App) or `fromServer` (`/v1/rules`) answers `isEnabled` synchronously, polls with conditional requests, and falls back to the last good rules, then the defaults.
 - **SDK** (`@plunz/switch/client`): `createSwitchClient({ url, defaults, token, ... })` (`url` is required) returns a client with `get`, `subscribe`, `ready`, `refresh`, and `close`. Local defaults are mandatory and used when offline or without a token.
 - **Schemas**: `@plunz/switch/schema/flags.schema.json` and `@plunz/switch/schema/config.schema.json` (for `switch.config.yaml`).
 

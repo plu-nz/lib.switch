@@ -16,6 +16,7 @@ describe("package exports", () => {
   it("lists the subpaths of the contract", () => {
     expect(Object.keys(pkg.exports)).toEqual([
       "./client",
+      "./backend",
       "./server",
       "./cloudflare",
       "./worker",

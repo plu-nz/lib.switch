@@ -17,7 +17,14 @@ export const APP_PERMISSIONS: Readonly<Record<string, "read" | "write">> = {
   pull_requests: "write",
 };
 
+/** The read-only App that backends use to read the snapshot branch. It never signs anyone in. */
+export const BACKEND_APP_PERMISSIONS: Readonly<Record<string, "read" | "write">> = {
+  contents: "read",
+  metadata: "read",
+};
 export interface GithubAppInput {
+  /** Register the read-only backend App instead of the panel App. */
+  backend?: boolean | undefined;
   /** Organization login, or undefined for a personal account. */
   org: string | undefined;
   /** Public origin of the instance, `https://host`. */
@@ -41,12 +48,21 @@ export function githubAppUrl(input: GithubAppInput): { url: string; name: string
     problems.push(`address "${input.address}" must be an https origin such as https://flags.example.com`);
   }
   if (input.org !== undefined && !ORG_RE.test(input.org)) problems.push(`invalid organization "${input.org}"`);
-  const name = (input.name ?? `Switch ${origin?.host ?? ""}`).trim();
+  const name = (input.name ?? `Switch ${input.backend ? "backend " : ""}${origin?.host ?? ""}`).trim();
   if (name === "" || name.length > NAME_MAX) problems.push(`--name must be 1 to ${NAME_MAX} characters`);
   if (problems.length > 0 || !origin) throw new CompileError(problems);
 
   const base = origin.origin;
-  const params: [string, string][] = [
+  const params: [string, string][] = input.backend
+    ? [
+        ["name", name],
+        ["description", "Switch backend: reads the flags of this instance from its snapshot branch, read only."],
+        ["url", base],
+        ["public", "false"],
+        ["webhook_active", "false"],
+        ...Object.entries(BACKEND_APP_PERMISSIONS),
+      ]
+    : [
     ["name", name],
     ["description", "Switch panel: edits the feature flags of this instance as the signed-in user."],
     ["url", base],
@@ -64,8 +80,16 @@ export function githubAppUrl(input: GithubAppInput): { url: string; name: string
   return { url: `${root}?${query}`, name };
 }
 
-export function githubAppNextSteps(repository: string | undefined): string {
+export function githubAppNextSteps(repository: string | undefined, backend = false): string {
   const repo = repository ?? "the instance repository";
+  if (backend) {
+    return `Next steps:
+  1. Open the URL above, check the form (Contents: read, Metadata: read, no webhook), and register the App.
+  2. On the App page, note the App ID, then "Generate a private key". The .pem file is shown once; keep it as a secret of the backend, never in a repository.
+  3. "Install App" on ${repo} only (choose "Only select repositories"), and note the installation ID from the URL.
+  4. In the backend: createSwitchBackend({ ..., source: fromGitHub({ repository, app: { appId, privateKey, installationId } }) }).
+`;
+  }
   return `Next steps:
   1. Open the URL above, check the form, and register the App.
   2. On the App page, keep "Expire user authorization tokens" enabled (there is no URL parameter for it) and leave webhooks off.

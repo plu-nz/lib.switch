@@ -3,6 +3,7 @@
  * run unchanged in Workers, browsers, and Node 24.
  */
 import type { EnvironmentFlags, FlagState } from "./contract.js";
+import { sha256HexSync } from "./client/sha256.js";
 
 const encoder = new TextEncoder();
 
@@ -53,6 +54,27 @@ export async function isEnabled(
   if (state.rollout === 100) return true;
   if (key === undefined) return false;
   return (await bucket(flag, key)) < state.rollout;
+}
+
+/** Same as `bucket`, synchronous, for SDKs that must answer without awaiting (the pure SHA-256 of the client). */
+export function bucketSync(flag: string, key: string): number {
+  return parseInt(sha256HexSync(`${flag}:${key}`).slice(0, 8), 16) % 100;
+}
+
+/** Same rules as `isEnabled`, synchronous. */
+export function isEnabledSync(
+  flag: string,
+  state: Pick<FlagState, "enabled" | "rollout" | "allow" | "deny">,
+  key?: string,
+): boolean {
+  if (!state.enabled) return false;
+  if (key !== undefined) {
+    if (state.deny?.includes(key)) return false;
+    if (state.allow?.includes(key)) return true;
+  }
+  if (state.rollout === 100) return true;
+  if (key === undefined) return false;
+  return bucketSync(flag, key) < state.rollout;
 }
 
 /** Evaluates every flag of one project and environment. Result keys are sorted. */

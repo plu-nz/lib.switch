@@ -3,6 +3,13 @@
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
 ## Unreleased
+Switch 0.4, part 2: the TypeScript backend SDK.
+### Added
+- `@plunz/switch/backend`: `createSwitchBackend` (synchronous `isEnabled`, `ready`, `revision`, `subscribe`, `refresh`, `close`), with `fromServer` (`/v1/rules`, server token) and `fromGitHub` (contents API on the snapshot branch; token, or a read-only App with an RS256 JWT through WebCrypto and a cached installation token). Fail-safe (last good rules, then defaults), conditional polling with exponential backoff, `retry-after`, `x-ratelimit-reset` and `x-poll-interval`. Runs on Workers, Node, Bun and Deno without Node APIs.
+- `bucketSync` and `isEnabledSync` in the shared evaluation, tested against the same vectors.
+- `switch github-app --backend` prints the registration URL of the read-only backend App.
+
+Switch 0.4, part 1: key lists, the rules document, the snapshot branch and runtimes (contract and core).
 Switch 0.4, part 1: key lists, the rules document, the snapshot branch and runtimes (contract and core).
 ### Added
 - Key lists: `allow` and `deny` (at most 500 keys each) on a flag state. Deny wins, then allow, then the rollout; lists do not apply without a key. `/v1/flags` applies them and never reveals them. The panel shows the counts read-only and keeps the lists on every edit.
