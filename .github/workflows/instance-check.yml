@@ -26,12 +26,20 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Require the instance configuration
-        run: pnpm exec switch config get repository > /dev/null
+        id: cfg
+        run: |
+          set -euo pipefail
+          pnpm exec switch config get repository > /dev/null
+          runtime=$(pnpm exec switch config get runtime)
+          echo "runtime=$runtime" >> "$GITHUB_OUTPUT"
       - name: Validate flags and configuration
         run: pnpm exec switch check flags
       - name: Compile
         run: pnpm exec switch compile flags --out .switch/snapshot.json
+      # The Worker entry and its tests exist only for runtime cloudflare.
       - name: Typecheck
+        if: steps.cfg.outputs.runtime == 'cloudflare'
         run: pnpm exec tsc --noEmit
       - name: Test
+        if: steps.cfg.outputs.runtime == 'cloudflare'
         run: pnpm exec vitest run --passWithNoTests

@@ -26,6 +26,8 @@ export const es: Catalog = {
   "flag.on": "Activada",
   "flag.off": "Desactivada",
   "flag.rollout": "{percent}% de los usuarios",
+  "flag.allow": "{count} siempre activos (editar en YAML)",
+  "flag.deny": "{count} siempre inactivos (editar en YAML)",
   "flag.change": "Cambiar",
   "env.direct": "Commit directo",
   "env.pullRequest": "Pull request",

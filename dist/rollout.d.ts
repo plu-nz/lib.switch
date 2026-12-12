@@ -12,8 +12,12 @@ export declare function sha256Hex(data: string | Uint8Array): Promise<string>;
  * big-endian uint32, modulo 100. Project and environment are not hashed.
  */
 export declare function bucket(flag: string, key: string): Promise<number>;
-/** True iff enabled and (rollout is 100, or a key is present and bucket < rollout). */
-export declare function isEnabled(flag: string, state: FlagState, key?: string): Promise<boolean>;
+/**
+ * Evaluation, shared by the server and every SDK: a disabled flag is false; a key in `deny` is false;
+ * a key in `allow` is true; otherwise true iff rollout is 100, or a key is present and bucket < rollout.
+ * Without a key the lists do not apply.
+ */
+export declare function isEnabled(flag: string, state: Pick<FlagState, "enabled" | "rollout" | "allow" | "deny">, key?: string): Promise<boolean>;
 /** Evaluates every flag of one project and environment. Result keys are sorted. */
 export declare function evaluate(flags: EnvironmentFlags, key?: string): Promise<Record<string, boolean>>;
 /** Exact 200 body: sorted flags, then revision, no whitespace. */

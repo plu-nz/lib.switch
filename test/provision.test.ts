@@ -311,3 +311,66 @@ describe("switch provision --panel (mocked Cloudflare API)", () => {
     expect(cf.secrets.size).toBe(0);
   });
 });
+
+describe("server tokens (mocked Cloudflare API)", () => {
+  const serverPrinted = (text: string) => [...text.matchAll(/\s(SWITCH_SERVER_TOKEN_\w+)\s+(sws_[A-Za-z0-9_-]{43})/g)];
+
+  it("is opt-in: provision without --server sets no server token", async () => {
+    const dir = instance();
+    const cf = new FakeCloudflare();
+    expect(await run(["provision", "--no-github"], harness(cf).io(dir))).toBe(0);
+    expect([...cf.secrets.keys()].some((n) => n.startsWith("SWITCH_SERVER_TOKEN_"))).toBe(false);
+  });
+
+  it("--server sets the hash of a sws_ token for each listed pair and prints the token once", async () => {
+    const dir = instance();
+    const cf = new FakeCloudflare();
+    const h = harness(cf);
+    expect(await run(["provision", "--no-github", "--server", "stock/dev,shop/prod"], h.io(dir))).toBe(0);
+    const printed = serverPrinted(h.text());
+    expect(printed.map((m) => m[1]).sort()).toEqual(["SWITCH_SERVER_TOKEN_SHOP_PROD", "SWITCH_SERVER_TOKEN_STOCK_DEV"]);
+    for (const [, name, token] of printed) {
+      expect(cf.secrets.get(name as string)).toBe(await sha256Hex(token as string));
+      expect(h.text()).toContain("(server token, for /v1/rules)");
+    }
+    expect(cf.secrets.has("SWITCH_SERVER_TOKEN_STOCK_PROD")).toBe(false);
+    // Again: nothing new, no server token printed; --rotate-server replaces exactly one.
+    const again = harness(cf);
+    expect(await run(["provision", "--no-github", "--server", "stock/dev,shop/prod"], again.io(dir))).toBe(0);
+    expect(serverPrinted(again.text())).toHaveLength(0);
+    const before = cf.secrets.get("SWITCH_SERVER_TOKEN_STOCK_DEV");
+    const shopBefore = cf.secrets.get("SWITCH_SERVER_TOKEN_SHOP_PROD");
+    const rotated = harness(cf);
+    expect(await run(["provision", "--no-github", "--server", "stock/dev,shop/prod", "--rotate-server", "stock/dev"], rotated.io(dir))).toBe(0);
+    expect(serverPrinted(rotated.text()).map((m) => m[1])).toEqual(["SWITCH_SERVER_TOKEN_STOCK_DEV"]);
+    expect(cf.secrets.get("SWITCH_SERVER_TOKEN_STOCK_DEV")).not.toBe(before);
+    expect(cf.secrets.get("SWITCH_SERVER_TOKEN_SHOP_PROD")).toBe(shopBefore);
+  });
+
+  it("rejects a pair that is not in the instance, and a runtime other than cloudflare", async () => {
+    const dir = instance();
+    const cf = new FakeCloudflare();
+    expect(await run(["provision", "--no-github", "--server", "stock/nope"], harness(cf).io(dir))).toBe(2);
+    expect(await run(["provision", "--no-github", "--rotate-server", "stock/nope"], harness(cf).io(dir))).toBe(2);
+    expect(cf.secrets.size).toBe(0);
+    const node = mkdtempSync(join(tmpdir(), "switch-prov-"));
+    cpSync(new URL("./fixtures/flags/", import.meta.url), join(node, "flags"), { recursive: true });
+    writeFileSync(
+      join(node, "switch.config.yaml"),
+      "version: 1\nrepository: acme/flags\naddress: https://flags.example.co.uk\nruntime: node\nenvironments:\n  dev:\n    change: direct\n    emergency_off: false\n  prod:\n    change: pull_request\n    emergency_off: true\n",
+    );
+    const h = harness(cf);
+    expect(await run(["provision", "--no-github"], h.io(node))).toBe(1);
+    expect(h.errText()).toContain('runtime is "node"');
+    expect(cf.calls).toEqual([]);
+  });
+
+  it("switch token --server prints an sws_ token, its hash, and the server secret name", async () => {
+    const h = harness(new FakeCloudflare());
+    expect(await run(["token", "stock", "dev", "--server"], h.io("/"))).toBe(0);
+    const token = /token:\s+(\S+)/.exec(h.text())?.[1] ?? "";
+    expect(token).toMatch(/^sws_[A-Za-z0-9_-]{43}$/);
+    expect(/hash:\s+(\S+)/.exec(h.text())?.[1]).toBe(await sha256Hex(token));
+    expect(h.text()).toContain("secret: SWITCH_SERVER_TOKEN_STOCK_DEV");
+  });
+});

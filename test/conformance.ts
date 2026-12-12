@@ -5,15 +5,25 @@ import { generateToken } from "../src/compiler/token.js";
 import type { Snapshot, SwitchEnv, SwitchWorker } from "../src/contract.js";
 import { CORS_ALLOW_HEADERS, RESERVED_PATHS } from "../src/contract.js";
 import { etagFor } from "../src/rollout.js";
+import { buildRules, serializeRules } from "../src/rules.js";
+import { generateServerToken } from "../src/compiler/token.js";
 
 const REV = "0123456789abcdef0123456789abcdef01234567";
 const CHALLENGE = 'Bearer realm="switch"';
 const ORIGIN = "https://switch.plu.nz";
 
 const snapshot: Snapshot = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   revision: REV,
   projects: {
+    lists: {
+      environments: {
+        dev: {
+          beta: { enabled: true, rollout: 0, allow: ["alice", "carol"], deny: ["mallory"] },
+          everyone: { enabled: true, rollout: 100, deny: ["mallory"] },
+        },
+      },
+    },
     stock: {
       environments: {
         dev: { opening_csv: { enabled: true, rollout: 100 }, new_scanner: { enabled: true, rollout: 100 } },
@@ -42,7 +52,13 @@ describe(`conformance: ${adapter.name}`, () => {
     const stockDev = await generateToken("stock", "dev");
     const stockProd = await generateToken("stock", "prod");
     const shopProd = await generateToken("shop", "prod");
+    const listsDev = await generateToken("lists", "dev");
+    const serverStockProd = await generateServerToken("stock", "prod");
+    const serverListsDev = await generateServerToken("lists", "dev");
     const env: SwitchEnv = {
+      [listsDev.secretName]: listsDev.hash,
+      [serverStockProd.secretName]: serverStockProd.hash,
+      [serverListsDev.secretName]: serverListsDev.hash,
       [stockDev.secretName]: stockDev.hash,
       [stockProd.secretName]: stockProd.hash,
       [shopProd.secretName]: shopProd.hash,
@@ -52,10 +68,104 @@ describe(`conformance: ${adapter.name}`, () => {
       worker.fetch(new Request(ORIGIN + path, init), e);
     const flags = (token: string, headers: Record<string, string> = {}, path = "/v1/flags") =>
       get(path, { headers: { Authorization: `Bearer ${token}`, ...headers } });
-    return { env, get, flags, stockDev, stockProd, shopProd, worker };
+    const rules = (token: string, headers: Record<string, string> = {}) =>
+      get("/v1/rules", { headers: { Authorization: `Bearer ${token}`, ...headers } });
+    return { env, get, flags, rules, stockDev, stockProd, shopProd, listsDev, serverStockProd, serverListsDev, worker };
   }
 
   afterEach(() => vi.restoreAllMocks());
+
+  describe("key lists", () => {
+    it("/v1/flags applies deny, then allow, then rollout, and never reveals the lists", async () => {
+      const { flags, listsDev } = await setup();
+      const body = async (key?: string) => {
+        const res = await flags(listsDev.token, key === undefined ? {} : { "X-Switch-Key": key });
+        expect(res.status).toBe(200);
+        return res.text();
+      };
+      expect(JSON.parse(await body("alice")).flags).toEqual({ beta: true, everyone: true });
+      expect(JSON.parse(await body("mallory")).flags).toEqual({ beta: false, everyone: false });
+      expect(JSON.parse(await body("bob")).flags).toEqual({ beta: false, everyone: true });
+      expect(JSON.parse(await body()).flags).toEqual({ beta: false, everyone: true });
+      for (const key of ["alice", "mallory", undefined]) {
+        const text = await body(key);
+        expect(text).not.toMatch(/alice|carol|mallory|allow|deny/);
+      }
+    });
+  });
+
+  describe("GET /v1/rules", () => {
+    it("serves the rules document of a server token, with the lists and without CORS", async () => {
+      const { rules, serverListsDev } = await setup();
+      const res = await rules(serverListsDev.token);
+      expect(res.status).toBe(200);
+      const text = await res.text();
+      expect(text).toBe(serializeRules(buildRules(snapshot, "lists", "dev")));
+      expect(JSON.parse(text)).toEqual({
+        schemaVersion: 1,
+        revision: REV,
+        project: "lists",
+        environment: "dev",
+        flags: {
+          beta: { enabled: true, rollout: 0, allow: ["alice", "carol"], deny: ["mallory"] },
+          everyone: { enabled: true, rollout: 100, deny: ["mallory"] },
+        },
+      });
+      expect(res.headers.get("Cache-Control")).toBe("private, no-cache");
+      expect(res.headers.get("ETag")).toBe(await etagFor(text));
+      expect(res.headers.get("Content-Type")).toBe("application/json; charset=utf-8");
+      for (const name of ["Access-Control-Allow-Origin", "Access-Control-Allow-Headers", "Access-Control-Expose-Headers"]) {
+        expect(res.headers.get(name), name).toBeNull();
+      }
+    });
+
+    it("answers 304 to a matching If-None-Match", async () => {
+      const { rules, serverStockProd } = await setup();
+      const first = await rules(serverStockProd.token);
+      const etag = first.headers.get("ETag") as string;
+      const res = await rules(serverStockProd.token, { "If-None-Match": etag });
+      expect(res.status).toBe(304);
+      expect(await res.text()).toBe("");
+      expect(res.headers.get("ETag")).toBe(etag);
+      expect((await rules(serverStockProd.token, { "If-None-Match": 'W/"0"' })).status).toBe(200);
+    });
+
+    it("401 for a client token, no token, an unknown token, and a pair without a server secret", async () => {
+      const { get, rules, stockProd, listsDev, serverStockProd, env } = await setup();
+      const unknown = (await generateServerToken("stock", "prod")).token;
+      const attempts = [
+        await get("/v1/rules"),
+        await rules(stockProd.token),
+        await rules(listsDev.token),
+        await rules(unknown),
+        await rules("sws_short"),
+        await get("/v1/rules", { headers: { Authorization: `Bearer ${serverStockProd.token}` } }, { ...env, [serverStockProd.secretName]: undefined }),
+      ];
+      for (const res of attempts) {
+        expect(res.status).toBe(401);
+        expect(await res.json()).toEqual({ error: "unauthorized" });
+        expect(res.headers.get("WWW-Authenticate")).toBe(CHALLENGE);
+        expect(res.headers.get("Cache-Control")).toBe("no-store");
+        expect(res.headers.get("Access-Control-Allow-Origin")).toBeNull();
+      }
+    });
+
+    it("a server token is a 401 on /v1/flags", async () => {
+      const { flags, serverStockProd } = await setup();
+      const res = await flags(serverStockProd.token);
+      expect(res.status).toBe(401);
+    });
+
+    it("refuses other methods, with no CORS preflight", async () => {
+      const { get, serverStockProd } = await setup();
+      for (const method of ["POST", "PUT", "DELETE", "OPTIONS"]) {
+        const res = await get("/v1/rules", { method, headers: { Authorization: `Bearer ${serverStockProd.token}` } });
+        expect(res.status, method).toBe(405);
+        expect(res.headers.get("Allow")).toBe("GET, HEAD");
+        expect(res.headers.get("Access-Control-Allow-Origin")).toBeNull();
+      }
+    });
+  });
 
   describe("authentication", () => {
     it("401 for missing, malformed and unknown tokens", async () => {
@@ -376,7 +486,7 @@ describe(`conformance: ${adapter.name}`, () => {
 
   describe("factory and logging", () => {
     it("refuses a snapshot with another schemaVersion", () => {
-      expect(() => adapter.create({ ...snapshot, schemaVersion: 2 as never })).toThrow(/schemaVersion/);
+      expect(() => adapter.create({ ...snapshot, schemaVersion: 3 as never })).toThrow(/schemaVersion/);
       expect(() => adapter.create({ ...snapshot, schemaVersion: undefined as never })).toThrow();
     });
 

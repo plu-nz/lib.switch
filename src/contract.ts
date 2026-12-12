@@ -12,6 +12,11 @@ export const FLAG_RE = /^[a-z][a-z0-9_]{0,62}$/;
 export const KEY_RE = /^[\x21-\x7E]{1,128}$/;
 /** `swt_` followed by 32 random bytes in base64url (43 characters). */
 export const TOKEN_RE = /^swt_[A-Za-z0-9_-]{43}$/;
+/** Server token for `/v1/rules`: `sws_` followed by 32 random bytes in base64url. Never accepted on `/v1/flags`. */
+export const SERVER_TOKEN_RE = /^sws_[A-Za-z0-9_-]{43}$/;
+/** Key in an allow or deny list: a rollout key without `@`, so an e-mail address is never stored by accident. */
+export const LIST_KEY_RE = /^[\x21-\x3F\x41-\x7E]{1,128}$/;
+export const MAX_LIST_KEYS = 500;
 
 /** Revision: a 40-hex commit, or "local". */
 export const REVISION_RE = /^(?:[0-9a-f]{40}|local)$/;
@@ -24,7 +29,10 @@ export const MAX_DESCRIPTION_LENGTH = 300;
 
 // ---- Snapshot --------------------------------------------------------------
 
-export const SNAPSHOT_SCHEMA_VERSION = 1;
+/** Written by the compiler. Version 2 adds the optional `allow` and `deny` key lists to a state. */
+export const SNAPSHOT_SCHEMA_VERSION = 2;
+/** Versions `parseSnapshot` accepts. */
+export const SUPPORTED_SNAPSHOT_VERSIONS: readonly number[] = [1, 2];
 export const SNAPSHOT_PATH = ".switch/snapshot.json";
 /** Revision used when no commit can be determined. */
 export const LOCAL_REVISION = "local";
@@ -33,6 +41,10 @@ export interface FlagState {
   enabled: boolean;
   /** Integer 0 to 100. */
   rollout: number;
+  /** Keys that always get the flag (when enabled and not denied). Snapshot version 2; written only when non-empty. */
+  allow?: string[];
+  /** Keys that never get the flag. Snapshot version 2; written only when non-empty. */
+  deny?: string[];
 }
 
 /** Flag name to state, for one project and environment. */
@@ -43,7 +55,7 @@ export interface ProjectSnapshot {
 }
 
 export interface Snapshot {
-  schemaVersion: typeof SNAPSHOT_SCHEMA_VERSION;
+  schemaVersion: 1 | typeof SNAPSHOT_SCHEMA_VERSION;
   /** 40-hex commit, or "local". */
   revision: string;
   projects: Record<string, ProjectSnapshot>;
@@ -52,9 +64,11 @@ export interface Snapshot {
 // ---- HTTP API --------------------------------------------------------------
 
 export const FLAGS_PATH = "/v1/flags";
+/** Backends only: the rules of one project and environment, with a server token. */
+export const RULES_PATH = "/v1/rules";
 export const HEALTH_PATH = "/healthz";
-/** Answer 404 not_found unless the instance enables the panel ("/" and "/panel/" are then the panel) or the 0.4 rules endpoint exists. */
-export const RESERVED_PATHS: readonly string[] = ["/", "/panel/", "/v1/rules"];
+/** Answer 404 not_found unless the instance enables the panel ("/" and "/panel/" are then the panel). */
+export const RESERVED_PATHS: readonly string[] = ["/", "/panel/"];
 
 export const HEADER_KEY = "X-Switch-Key";
 export const CACHE_CONTROL_OK = "private, no-cache";
@@ -100,6 +114,29 @@ export interface ErrorResponse {
 /** Worker secret name for a project and environment, e.g. SWITCH_TOKEN_STOCK_PROD. */
 export function tokenSecretName(project: string, environment: string): string {
   return `SWITCH_TOKEN_${project.toUpperCase()}_${environment.toUpperCase()}`;
+}
+
+/** Worker secret name of a server token, e.g. SWITCH_SERVER_TOKEN_STOCK_PROD. */
+export function serverTokenSecretName(project: string, environment: string): string {
+  return `SWITCH_SERVER_TOKEN_${project.toUpperCase()}_${environment.toUpperCase()}`;
+}
+
+// ---- Rules document (what backends read) -------------------------------------
+
+export const RULES_SCHEMA_VERSION = 1;
+export interface RulesFlag {
+  enabled: boolean;
+  rollout: number;
+  allow?: string[];
+  deny?: string[];
+}
+/** `GET /v1/rules` and `<project>/<env>.json` on the snapshot branch. No descriptions. */
+export interface RulesDocument {
+  schemaVersion: typeof RULES_SCHEMA_VERSION;
+  revision: string;
+  project: string;
+  environment: string;
+  flags: Record<string, RulesFlag>;
 }
 
 // ---- Runtime adapters (types only; implemented in src/runtimes/) -----------
@@ -156,7 +193,10 @@ export interface SwitchClient<D extends Record<string, boolean>> {
 
 export const CONFIG_FILE = "switch.config.yaml";
 export const CONFIG_VERSION = 1;
-export const CONFIG_RUNTIMES: readonly string[] = ["cloudflare"];
+export const CONFIG_RUNTIMES: readonly string[] = ["cloudflare", "node", "none"];
+/** Branch the snapshot is published to; no slash, so it is safe in paths and workflow expressions. */
+export const SNAPSHOT_BRANCH_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+export const DEFAULT_SNAPSHOT_BRANCH = "switch-snapshot";
 export const CONFIG_CHANGE_MODES: readonly string[] = ["direct", "pull_request"];
 /** `owner/name` of a GitHub repository. */
 export const REPOSITORY_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
@@ -177,9 +217,12 @@ export interface SwitchConfig {
   address: string;
   /** Accepted for a split panel setup; unused until 0.3. */
   panel_address?: string;
-  runtime: "cloudflare";
-  /** Settings of the Cloudflare runtime; required when `runtime` is "cloudflare". */
-  cloudflare: {
+  /** `node`: the adopter runs the library or image; `none`: backends only, no flag server and no panel. */
+  runtime: "cloudflare" | "node" | "none";
+  /** Branch that `instance-publish.yml` commits the snapshot layout to. Absent: no publishing. */
+  snapshot_branch?: string;
+  /** Settings of the Cloudflare runtime; required when `runtime` is "cloudflare", absent otherwise. */
+  cloudflare?: {
     worker_name: string;
     /** Name of the GitHub variable that holds the Cloudflare account ID. */
     account_id_var: string;
@@ -269,10 +312,19 @@ export interface PanelSession {
   login: string;
   avatarUrl: string;
 }
+/** A state as the panel shows it: the key lists are counted, never sent. They are edited in YAML. */
+export interface PanelFlagState {
+  enabled: boolean;
+  rollout: number;
+  /** Number of keys in `allow`; absent when the list is empty. */
+  allow?: number;
+  /** Number of keys in `deny`; absent when the list is empty. */
+  deny?: number;
+}
 export interface PanelFlag {
   description: string;
   /** Environment to state. */
-  states: Record<string, FlagState>;
+  states: Record<string, PanelFlagState>;
 }
 export interface PanelProject {
   /** Blob SHA of `flags/<project>.yaml` on main; send it back with every change to that file. */

@@ -88,8 +88,8 @@ export function setFlagWith(check: CheckFile, text: string, opts: SetOptions): s
   if (!isMap(state)) throw new CompileError([`${opts.name}: ${opts.flag}.${opts.env} is not a mapping`]);
   const edits: Edit[] = [];
   const eol = eolOf(text);
-  const lastItem = state.items[state.items.length - 1];
-  const lastValue = lastItem && isScalar(lastItem.value) ? lastItem.value : undefined;
+  // A new key is inserted before the first one, so a trailing `allow`/`deny` list is never in the way.
+  const firstItem = state.items[0];
   const apply = (key: string, value: string): void => {
     const pair = state.items.find((i) => isScalar(i.key) && i.key.value === key);
     const node = pair?.value;
@@ -97,15 +97,13 @@ export function setFlagWith(check: CheckFile, text: string, opts: SetOptions): s
       edits.push({ at: node.range[0], end: node.range[1], text: value });
       return;
     }
-    if (!lastItem || !lastValue?.range) throw new CompileError([`${opts.name}: cannot edit ${opts.flag}.${opts.env}`]);
+    const keyRange = firstItem && isScalar(firstItem.key) ? firstItem.key.range : undefined;
+    if (!keyRange) throw new CompileError([`${opts.name}: cannot edit ${opts.flag}.${opts.env}`]);
     if (state.flow) {
-      edits.push({ at: lastValue.range[1], end: lastValue.range[1], text: `, ${key}: ${value}` });
+      edits.push({ at: keyRange[0], end: keyRange[0], text: `${key}: ${value}, ` });
     } else {
-      const keyRange = isScalar(lastItem.key) ? lastItem.key.range : undefined;
-      if (!keyRange) throw new CompileError([`${opts.name}: cannot edit ${opts.flag}.${opts.env}`]);
       const indent = text.slice(lineStartOf(text, keyRange[0]), keyRange[0]);
-      const lineEnd = lineEndOf(text, lastValue.range[1]);
-      edits.push({ at: lineEnd, end: lineEnd, text: `${eol}${indent}${key}: ${value}` });
+      edits.push({ at: keyRange[0], end: keyRange[0], text: `${key}: ${value}${eol}${indent}` });
     }
   };
   if (opts.enabled !== undefined) apply("enabled", String(opts.enabled));

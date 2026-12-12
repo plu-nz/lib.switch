@@ -569,3 +569,75 @@ describe("configuration", () => {
     expect(res.status).toBe(302);
   });
 });
+
+describe("key lists in the panel", () => {
+  const LISTED = `project: stock
+environments: [dev, prod]
+flags:
+  opening_csv:
+    description: "Export the opening stock as CSV"
+    dev: { enabled: true, allow: [alice, carol], deny: [mallory] }
+    prod:
+      enabled: true
+      allow:
+        - alice
+  new_scanner:
+    description: "Scanner v2"
+    dev: { enabled: false, rollout: 10, deny: [mallory] }
+    prod: { enabled: false }
+`;
+  const file = () => gh.branches["main"]?.["flags/stock.yaml"] as string;
+
+  it("shows the number of keys of each list, never the keys", async () => {
+    gh.branches["main"] = { "flags/stock.yaml": LISTED };
+    await signIn();
+    const res = await call("/panel/api/state");
+    const state = (await res.json()) as PanelState;
+    expect(state.projects["stock"]?.flags["opening_csv"]?.states).toEqual({
+      dev: { enabled: true, rollout: 100, allow: 2, deny: 1 },
+      prod: { enabled: true, rollout: 100, allow: 1 },
+    });
+    expect(state.projects["stock"]?.flags["new_scanner"]?.states["prod"]).toEqual({ enabled: false, rollout: 100 });
+    expect(JSON.stringify(state)).not.toMatch(/alice|carol|mallory/);
+  });
+
+  it("keeps the lists when it changes enabled and rollout, in flow and block style", async () => {
+    gh.branches["main"] = { "flags/stock.yaml": LISTED };
+    await signIn();
+    expect((await change({ type: "set", environment: "dev", flag: "opening_csv", enabled: false, rollout: 30 })).status).toBe(200);
+    expect(file()).toContain("allow: [alice, carol]");
+    expect(file()).toContain("deny: [mallory]");
+    expect(file()).toContain("enabled: false");
+    expect(file()).toContain("rollout: 30");
+    const sha = await stockSha();
+    // prod is a block mapping with a block list; prod is a pull request environment, so use the emergency route.
+    expect((await post("/panel/api/changes", { project: "stock", sha, type: "set", environment: "prod", flag: "opening_csv", enabled: false, route: "emergency_off" })).status).toBe(200);
+    expect(file()).toMatch(/prod:\n {6}enabled: false\n {6}allow:\n {8}- alice\n/);
+    // A new rollout key goes in front of the list in a block mapping too.
+    expect((await post("/panel/api/changes", { project: "stock", sha: await stockSha(), type: "set", environment: "prod", flag: "opening_csv", rollout: 40, route: "pull_request" })).status).toBe(200);
+    const branchFile = gh.branches[gh.pulls[0]?.head as string]?.["flags/stock.yaml"] as string;
+    expect(branchFile).toMatch(/prod:\n {6}rollout: 40\n {6}enabled: false\n {6}allow:\n {8}- alice\n/);
+  });
+
+  it("keeps the lists of other flags when it creates, describes, and deletes flags", async () => {
+    gh.branches["main"] = { "flags/stock.yaml": LISTED };
+    await signIn();
+    // dev is direct, prod is a pull request: a flag with both environments goes through a pull request.
+    const described = await change({ type: "describe_flag", flag: "opening_csv", description: "Export CSV", route: "pull_request" });
+    expect(described.status, JSON.stringify(await described.clone().json())).toBe(200);
+    const pr1 = gh.branches[gh.pulls[0]?.head as string]?.["flags/stock.yaml"] as string;
+    expect(pr1).toContain("allow: [alice, carol]");
+    clock += 1000;
+    const created = await change({ type: "create_flag", flag: "extra", description: "Extra" });
+    expect(created.status, JSON.stringify(await created.clone().json())).toBe(200);
+    const pr2 = gh.branches[gh.pulls[1]?.head as string]?.["flags/stock.yaml"] as string;
+    expect(pr2).toContain("deny: [mallory]");
+    expect(pr2).toContain("extra:");
+    clock += 1000;
+    const deleted = await change({ type: "delete_flag", flag: "new_scanner" });
+    expect(deleted.status, JSON.stringify(await deleted.clone().json())).toBe(200);
+    const pr3 = gh.branches[gh.pulls[2]?.head as string]?.["flags/stock.yaml"] as string;
+    expect(pr3).toContain("allow: [alice, carol]");
+    expect(pr3).not.toContain("new_scanner");
+  });
+});

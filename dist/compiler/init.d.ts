@@ -8,6 +8,7 @@ export interface RawAnswers {
     project?: string | undefined;
     environments?: string | undefined;
     owner?: string | undefined;
+    runtime?: string | undefined;
 }
 export declare const INIT_DEFAULTS: {
     readonly workerName: "switch";

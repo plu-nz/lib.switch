@@ -3,7 +3,10 @@ export declare const WORKFLOW_PATH = ".github/workflows";
 /** Same compatibility date and pins as the reference instance. */
 export declare const COMPATIBILITY_DATE = "2026-12-07";
 export declare const INSTANCE_DEV_DEPENDENCIES: Readonly<Record<string, string>>;
+export type InstanceRuntime = "cloudflare" | "node" | "none";
 export interface InstanceAnswers {
+    /** `cloudflare` (default): a Worker with the panel; `node`: the adopter runs the server; `none`: backends only. */
+    runtime?: InstanceRuntime;
     repository: string;
     /** Public origin, `https://host`. */
     address: string;

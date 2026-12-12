@@ -21,6 +21,7 @@ describe("package exports", () => {
       "./worker",
       "./schema/flags.schema.json",
       "./schema/config.schema.json",
+      "./schema/rules.schema.json",
       "./package.json",
     ]);
   });

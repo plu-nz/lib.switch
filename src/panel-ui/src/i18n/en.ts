@@ -26,6 +26,8 @@ export const en = {
   "flag.on": "On",
   "flag.off": "Off",
   "flag.rollout": "{percent}% of users",
+  "flag.allow": "{count} always on (edit in YAML)",
+  "flag.deny": "{count} always off (edit in YAML)",
   "flag.change": "Change",
   "env.direct": "Direct commit",
   "env.pullRequest": "Pull request",

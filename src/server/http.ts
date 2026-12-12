@@ -4,12 +4,14 @@ import {
   CORS_EXPOSE_HEADERS,
   CONTENT_TYPE_JSON,
   ERROR_STATUS,
+  RULES_PATH,
   type ErrorCode,
 } from "../contract.js";
 
 /** Response helpers shared by the app and the runtime adapters. Not part of the public API. */
 function isApiPath(path: string): boolean {
-  return path === "/v1" || path.startsWith("/v1/");
+  // /v1/rules is for backends only: no CORS headers, so a browser never reads it.
+  return path === "/v1" || (path.startsWith("/v1/") && path !== RULES_PATH);
 }
 
 export function withCors(headers: Headers, path: string): Headers {

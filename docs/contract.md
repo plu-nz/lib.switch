@@ -1,6 +1,6 @@
 # Switch contract
 
-Version 0.3. Code mirror: [../src/contract.ts](../src/contract.ts) and [../src/rollout.ts](../src/rollout.ts). Test vectors: [../test/vectors.json](../test/vectors.json).
+Version 0.4. Code mirror: [../src/contract.ts](../src/contract.ts) and [../src/rollout.ts](../src/rollout.ts). Test vectors: [../test/vectors.json](../test/vectors.json).
 
 ## Names
 
@@ -11,6 +11,8 @@ Version 0.3. Code mirror: [../src/contract.ts](../src/contract.ts) and [../src/r
 | flag | `^[a-z][a-z0-9_]{0,62}$` |
 | rollout key | 1 to 128 characters from `[\x21-\x7E]` |
 | token | `^swt_[A-Za-z0-9_-]{43}$` (32 random bytes, base64url) |
+| server token | `^sws_[A-Za-z0-9_-]{43}$` (32 random bytes, base64url) |
+| list key | 1 to 128 characters from `[\x21-\x7E]` except `@` |
 
 ## YAML flags file
 
@@ -24,6 +26,9 @@ flags:
     description: Show the opening-stock CSV import to managers.
     dev:  { enabled: true,  rollout: 100 }
     prod: { enabled: false }   # rollout defaults to 100
+  beta_search:
+    dev:  { enabled: true, rollout: 0, allow: [alice], deny: [mallory] }   # key lists, see below
+    prod: { enabled: false }
 ```
 
 The structure is validated by [../schema/flags.schema.json](../schema/flags.schema.json) (JSON Schema draft 2020-12, `$id` `https://github.com/plu-nz/lib.switch/schema/flags.schema.json`): an object with no extra properties and required `project`, `environments` (non-empty, unique), and `flags` (at most 200, names match the flag pattern). Each flag requires `description` (string, 1 to 300 characters) and holds one state per environment. A state has a required boolean `enabled` and an integer `rollout` from 0 to 100 (default 100), and no other keys.
@@ -39,22 +44,39 @@ Because a flag object holds both `description` and environment states, `descript
 - No YAML anchors or aliases (including merge keys): every state is written out.
 - Files named `*.yml` in the flags directory are an error (use `.yaml`); other non-`.yaml` files are ignored.
 - A missing `rollout` becomes 100.
+- `allow` and `deny` (see [Key lists](#key-lists)): at most 500 keys each, no duplicates within a list, no key in both lists, every key valid for lists, and a list needs a rollout key to matter (a request without a key ignores the lists).
 
 ## Snapshot
 
 `.switch/snapshot.json` is deterministic: keys sorted, descriptions dropped, compact JSON.
 
 ```json
-{"schemaVersion":1,"revision":"<40-hex commit>","projects":{"stock":{"environments":{"dev":{"opening_csv":{"enabled":true,"rollout":100}},"prod":{"opening_csv":{"enabled":false,"rollout":100}}}}}}
+{"schemaVersion":2,"revision":"<40-hex commit>","projects":{"stock":{"environments":{"dev":{"opening_csv":{"enabled":true,"rollout":100}},"prod":{"opening_csv":{"enabled":false,"rollout":100}}}}}}
 ```
 
 `revision` is a 40-character lowercase hex commit or `"local"`. Precedence: `--revision` flag, then `GITHUB_SHA`, then `git rev-parse HEAD`, then `"local"`. `createSwitchApp` and `createSwitchWorker` accept `unknown`, validates the snapshot shape at runtime (`schemaVersion` 1, `revision`, names, states), and throws on invalid input, so a JSON import needs no cast.
 
+A state with non-empty `allow` or `deny` carries them in the snapshot, sorted; empty lists are omitted. `schemaVersion` is 2 for every snapshot the 0.4 compiler writes. Servers accept 1 and 2; a snapshot without lists is otherwise identical in both versions.
+### Key lists
+`allow` and `deny` are optional arrays of rollout keys on a state. Evaluation, for a flag state and an optional key (shared by the SDK, the server and the panel; see [../src/rollout.ts](../src/rollout.ts)):
+1. `enabled: false` is false.
+2. With a key: in `deny` is false; then in `allow` is true.
+3. `rollout: 100` is true; without a key it is false; otherwise `bucket(key) < rollout`.
+
+Without a key the lists do not apply. Keys are compared exactly (case-sensitive). `GET /v1/flags` applies the lists and never reveals them. The panel shows the counts read-only and preserves the lists on every edit. The cases are in [../test/vectors.json](../test/vectors.json) (`lists`).
+### Rules document
+The server-side view of one project and environment, for backend SDKs that evaluate locally. Compact JSON, a trailing newline is not part of the body served by `/v1/rules`, but files in the [branch layout](#branch-layout) end with one:
+```json
+{"schemaVersion":1,"revision":"<40-hex commit or local>","project":"stock","environment":"dev","flags":{"opening_csv":{"enabled":true,"rollout":100}}}
+```
+Top-level key order is fixed as above; flags are sorted by name; state members are ordered `enabled`, `rollout`, `allow`, `deny`; `allow` and `deny` are written only when non-empty. The schema is [../schema/rules.schema.json](../schema/rules.schema.json), exported as `@plunz/switch/schema/rules.schema.json`. Readers must ignore unknown top-level fields. The golden text and ETag are in `vectors.json` (`rules`).
+### Branch layout
+`switch compile <dir> --out <file> --branch-dir <dir>` also writes the layout published to the snapshot branch: `snapshot.json`, `instance.json` (when the instance configuration exists), and `<project>/<env>.json` (the rules document), each ending with a newline.
 ## HTTP API
 
 The origin is the address of the instance (`address` in `switch.config.yaml`); the package has no default origin. One origin serves the flag API and, from 0.3, the panel.
 
-Reserved paths. `/`, `/panel/`, and `/v1/rules` answer `404 not_found` for every method, like any unknown path, unless the instance enables the panel (see [Panel](#panel)): then `/`, `/panel/assets/*`, `/panel/auth/*`, and `/panel/api/*` are the panel and every other path outside `/v1/` and `/healthz` stays `404 not_found`. `/v1/rules` stays reserved for 0.4.
+Reserved paths. `/` and `/panel/` answer `404 not_found` for every method, like any unknown path, unless the instance enables the panel (see [Panel](#panel)): then `/`, `/panel/assets/*`, `/panel/auth/*`, and `/panel/api/*` are the panel and every other path outside `/v1/` and `/healthz` stays `404 not_found`.
 
 ### Server and runtimes
 - `createSwitchApp(snapshot, { secret, panel? })` (`@plunz/switch/server`) returns a Hono app implementing this whole API. It is runtime-neutral: it uses only the Fetch API and WebCrypto. `secret(name, c)` returns the token hash stored for `SWITCH_TOKEN_<PROJECT>_<ENV>`, or `undefined`; `c` is the Hono context of the request, for runtimes whose secrets are per request. `parseSnapshot` is exported from here too.
@@ -99,6 +121,8 @@ JSON `{"error":"<code>"}` with `Cache-Control: no-store`.
 
 On every `/v1` response, errors included: `Access-Control-Allow-Origin: *`, `Access-Control-Allow-Headers: authorization, x-switch-key, if-none-match`, `Access-Control-Expose-Headers: etag`. `OPTIONS` returns 204 with `Access-Control-Max-Age: 7200`.
 
+### GET /v1/rules
+Request headers: `Authorization: Bearer <server token>` (required), `If-None-Match` (optional). The token selects the project and environment; the response is that rules document. Headers: `Content-Type: application/json`, `ETag` (strong, SHA-256 of the body), `Cache-Control: private, no-cache`, `Vary: Authorization`. A matching `If-None-Match` answers 304. There is no CORS (the endpoint is for backends): other methods answer 405 with `Allow: GET, HEAD`. A client token (`swt_`) on `/v1/rules`, or a server token on `/v1/flags`, is a 401. Errors follow [Errors](#errors).
 ### GET /healthz
 
 No token. Returns `{"ok":true,"revision":"<sha>"}` with `Cache-Control: no-store`.
@@ -115,6 +139,8 @@ The server and the adapters never call `console.*` and never log headers. Consum
 - One Worker secret per token, named `SWITCH_TOKEN_<PROJECT>_<ENV>` in uppercase. Its value is the hash.
 - Lookup: validate the token format, hash it, and compare in constant time against every project and environment pair in the snapshot. A secret is trimmed and lowercased first; a value that is not exactly 64 lowercase hex characters then counts as missing. A pair without a (valid) secret is unreachable. If the hash matches more than one pair the request is answered 401.
 
+### Server tokens
+`switch token <project> <env> --server` prints an `sws_` token, its hash and the secret name `SWITCH_SERVER_TOKEN_<PROJECT>_<ENV>`. Hashing and lookup are the same as for client tokens, against a separate secret set. `switch provision --server <p/e>[,...]` creates them (idempotent, opt-in); `--rotate-server` replaces them. Server tokens are never put in browsers.
 ## Panel
 
 The panel is the web app that edits the flags in the instance repository. It is part of the same Worker and address as the flag API and is off unless the Worker is built with `panel` options. Everything below `/panel/` is internal to the package: it is versioned with the package, not with `/v1`, and may change in a minor release.
@@ -182,7 +208,8 @@ version: 1
 repository: plu-nz/ops.switch        # owner/name of the instance repository
 address: https://switch.plu.nz       # public origin: flag API and, from 0.3, the panel
 # panel_address: https://panel.switch.plu.nz   # optional; accepted, unused
-runtime: cloudflare                  # the only accepted value in 0.2
+runtime: cloudflare                  # cloudflare (default), node, or none
+snapshot_branch: switch-snapshot     # optional: where CI publishes the branch layout
 cloudflare:
   worker_name: switch
   account_id_var: CLOUDFLARE_ACCOUNT_ID   # name of the GitHub variable that holds the account ID
@@ -196,12 +223,13 @@ environments:
 | `version` | `1` |
 | `repository` | `^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$` |
 | `address`, `panel_address` | an `https://` origin: host and optional port, no path, query, or trailing slash |
-| `runtime` | `cloudflare`; `cloudflare` (the settings object) is then required |
+| `runtime` | `cloudflare`, `node`, or `none`. `cloudflare` (the settings object) is required for `cloudflare` and not allowed for the others |
+| `snapshot_branch` | optional, `^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`, not `main` |
 | `cloudflare.worker_name` | `^[a-z0-9][a-z0-9-]{0,62}$` |
 | `cloudflare.account_id_var` | `^[A-Za-z_][A-Za-z0-9_]{0,99}$` |
 | `environments` | at least one; names follow the environment rule (`description` is reserved); each needs `change` (`direct` or `pull_request`) and `emergency_off` (boolean) |
 
-`change` and `emergency_off` are validated in 0.2 and enforced by the panel in 0.3. `switch check` cross-checks the config against the flags files: every environment used by any flags file must be listed in `environments`, and every listed environment must be used by at least one flags file. Both errors are prefixed `switch.config.yaml:`. No other fields are accepted. The patterns above are `REPOSITORY_RE`, `WORKER_NAME_RE`, and `VARIABLE_NAME_RE` in [../src/contract.ts](../src/contract.ts); a test keeps them equal to the schema.
+With `node` or `none`, `instance-deploy` does nothing and the panel is unavailable; the snapshot branch and `/v1/rules` still serve backends. `change` and `emergency_off` are validated in 0.2 and enforced by the panel in 0.3. `switch check` cross-checks the config against the flags files: every environment used by any flags file must be listed in `environments`, and every listed environment must be used by at least one flags file. Both errors are prefixed `switch.config.yaml:`. No other fields are accepted. The patterns above are `REPOSITORY_RE`, `WORKER_NAME_RE`, and `VARIABLE_NAME_RE` in [../src/contract.ts](../src/contract.ts); a test keeps them equal to the schema.
 
 ## CLI
 
@@ -209,14 +237,14 @@ The package bin `switch` (`dist/compiler/cli.js`, Node 24). Syntax is fixed:
 
 ```
 switch check <dir> [--config <file>]
-switch compile <dir> --out <file> [--revision <sha>] [--config <file>]
-switch token <project> <env>
+switch compile <dir> --out <file> [--revision <sha>] [--branch-dir <dir>] [--config <file>]
+switch token <project> <env> [--server]
 switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout <0-100>]
 switch config get <key> [--config <file>]
 switch init <dir> [--repository <owner/name>] [--address <https-origin>] [--worker-name <name>]
-            [--project <name>] [--environments <a,b>] [--owner <@user>] [--account-id-var <NAME>]
+            [--project <name>] [--environments <a,b>] [--owner <@user>] [--account-id-var <NAME>] [--runtime cloudflare|node|none]
 switch provision [<dir>] [--account-id <id>] [--rotate <project/env>[,...]] [--github | --no-github]
-                 [--panel [--client-id <id>] [--rotate-panel]]
+                 [--panel [--client-id <id>] [--rotate-panel]] [--server <p/e>[,...]] [--rotate-server]
 switch github-app (--org <org> | --user) [--address <https-origin>] [--name <name>] [--config <file>]
 ```
 
@@ -263,9 +291,10 @@ Behaviour:
 - An OpenFeature adapter is not part of the MVP.
 
 ## Reusable workflows
-`.github/workflows/instance-check.yml`, `instance-deploy.yml`, and `instance-toggle.yml` run only on `workflow_call`. Instances call them as `plu-nz/lib.switch/.github/workflows/<file>@vX.Y.Z` with the tag that matches their `@plunz/switch` tarball; `switch init` writes the callers. They install the instance's own dependencies (`pnpm install --frozen-lockfile`) and use the instance's own `switch` and `wrangler`. Rules: actions pinned by commit SHA, minimal `permissions`, untrusted values (`inputs`, event data, the actor) reach scripts only through `env:`, and no `environment:`. A test enforces them for these files and for the callers `switch init` emits.
+`.github/workflows/instance-check.yml`, `instance-deploy.yml`, `instance-publish.yml`, and `instance-toggle.yml` run only on `workflow_call`. Instances call them as `plu-nz/lib.switch/.github/workflows/<file>@vX.Y.Z` with the tag that matches their `@plunz/switch` tarball; `switch init` writes the callers. They install the instance's own dependencies (`pnpm install --frozen-lockfile`) and use the instance's own `switch` and `wrangler`. Rules: actions pinned by commit SHA, minimal `permissions`, untrusted values (`inputs`, event data, the actor) reach scripts only through `env:`, and no `environment:`. A test enforces them for these files and for the callers `switch init` emits.
 - `instance-check`: `switch config get repository` (the config must exist), `switch check flags`, `switch compile`, `tsc --noEmit`, `vitest run --passWithNoTests`. No secrets.
-- `instance-deploy`: input `ref` (default: the caller's commit); required secret `CLOUDFLARE_API_TOKEN`, passed explicitly by the caller (`secrets: inherit` is not used). Address, Worker name, and the account-ID variable name come from `switch.config.yaml`; the account ID is the repository variable of that name. It compiles with the deployed SHA as `revision`, runs `wrangler deploy --name <worker_name>`, then polls `<address>/healthz` for 120 s and writes the propagation to the job summary (the job fails when the revision is not live). The workflow has its own concurrency group `switch-deploy`; a caller must not set the same group.
+- `instance-deploy`: input `ref` (default: the caller's commit); required secret `CLOUDFLARE_API_TOKEN` (not required for `node` or `none`, where the workflow is a no-op), passed explicitly by the caller (`secrets: inherit` is not used). Address, Worker name, and the account-ID variable name come from `switch.config.yaml`; the account ID is the repository variable of that name. It compiles with the deployed SHA as `revision`, runs `wrangler deploy --name <worker_name>`, then polls `<address>/healthz` for 120 s and writes the propagation to the job summary (the job fails when the revision is not live). The workflow has its own concurrency group `switch-deploy`; a caller must not set the same group.
+- `instance-publish`: inputs `ref` (default: the caller's commit); needs `contents: write` on the calling job and nothing else. Reads `snapshot_branch` and does nothing when it is unset. Compiles `ref`, then commits the [branch layout](#branch-layout) on top of the head of the snapshot branch (an orphan branch when it does not exist yet), skips the commit when nothing changed, and never force-pushes. It refuses a revision that is not a descendant of the published one, and a branch that holds no published revision. It runs in the `switch-deploy` concurrency group with `cancel-in-progress: false`; callers must not set that group themselves.
 - `instance-toggle`: inputs `project`, `environment`, `flag`, `enabled` (`unchanged`, `true`, or `false`), `rollout`; output `sha`. It runs only on `main`, rejects an environment not listed in the config, edits with `switch set`, checks, and commits and pushes to `main` as the dispatching user (the calling job needs `contents: write`). It does not deploy: a push with `GITHUB_TOKEN` triggers no workflow and a nested relative call cannot reach this repository, so the caller runs `instance-deploy` next with `ref` set to `sha`, as the generated `toggle.yml` does.
 ## Packaging and versioning
 

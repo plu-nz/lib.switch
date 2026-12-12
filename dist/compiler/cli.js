@@ -14861,18 +14861,42 @@ var PROJECT_RE = /^[a-z][a-z0-9]{0,30}$/;
 var ENVIRONMENT_RE = /^[a-z][a-z0-9]{0,30}$/;
 var FLAG_RE = /^[a-z][a-z0-9_]{0,62}$/;
 var REVISION_RE = /^(?:[0-9a-f]{40}|local)$/;
-var SNAPSHOT_SCHEMA_VERSION = 1;
+var SNAPSHOT_SCHEMA_VERSION = 2;
 var LOCAL_REVISION = "local";
 function tokenSecretName(project, environment) {
   return `SWITCH_TOKEN_${project.toUpperCase()}_${environment.toUpperCase()}`;
 }
+function serverTokenSecretName(project, environment) {
+  return `SWITCH_SERVER_TOKEN_${project.toUpperCase()}_${environment.toUpperCase()}`;
+}
+var RULES_SCHEMA_VERSION = 1;
 var CONFIG_FILE = "switch.config.yaml";
+var CONFIG_RUNTIMES = ["cloudflare", "node", "none"];
+var DEFAULT_SNAPSHOT_BRANCH = "switch-snapshot";
 var INSTANCE_PATH = ".switch/instance.json";
 var INSTANCE_SCHEMA_VERSION = 1;
 var PANEL_CALLBACK_PATH = "/panel/auth/callback";
 var SECRET_GITHUB_CLIENT_ID = "SWITCH_GITHUB_CLIENT_ID";
 var SECRET_GITHUB_CLIENT_SECRET = "SWITCH_GITHUB_CLIENT_SECRET";
 var SECRET_SESSION_KEY = "SWITCH_SESSION_KEY";
+
+// src/rules.ts
+function normalizeState(state) {
+  const out = { enabled: state.enabled, rollout: state.rollout };
+  if (state.allow && state.allow.length > 0) out.allow = [...state.allow].sort();
+  if (state.deny && state.deny.length > 0) out.deny = [...state.deny].sort();
+  return out;
+}
+function buildRules(snapshot, project, environment) {
+  const flags = snapshot.projects[project]?.environments[environment];
+  if (!flags) throw new Error(`no environment "${environment}" in project "${project}"`);
+  const out = {};
+  for (const name of Object.keys(flags).sort()) out[name] = normalizeState(flags[name]);
+  return { schemaVersion: RULES_SCHEMA_VERSION, revision: snapshot.revision, project, environment, flags: out };
+}
+function serializeRules(rules) {
+  return JSON.stringify(rules);
+}
 
 // src/flags/errors.ts
 var CompileError = class extends Error {
@@ -14922,6 +14946,11 @@ function parseFlagsTextWith(validate, text) {
     for (const env of defined) {
       if (!expected.includes(env)) {
         problems.push(`/flags/${name}: environment "${env}" is not listed in environments`);
+      }
+      const { allow, deny } = flag[env];
+      if (allow && deny) {
+        const denied = new Set(deny);
+        if (allow.some((k) => denied.has(k))) problems.push(`/flags/${name}/${env}: a key is in both allow and deny`);
       }
     }
   }
@@ -15006,7 +15035,7 @@ function buildSnapshot(files, revision) {
       const flags = {};
       for (const name of Object.keys(file.flags).sort()) {
         const state = file.flags[name]?.[env];
-        flags[name] = { enabled: state.enabled, rollout: state.rollout ?? 100 };
+        flags[name] = normalizeState({ ...state, rollout: state.rollout ?? 100 });
       }
       environments[env] = flags;
     }
@@ -15042,6 +15071,7 @@ var CONFIG_KEYS = [
   "address",
   "panel_address",
   "runtime",
+  "snapshot_branch",
   "worker_name",
   "account_id_var",
   "environments"
@@ -15052,9 +15082,9 @@ function isConfigKey(value) {
 function configValue(config, key) {
   switch (key) {
     case "worker_name":
-      return config.cloudflare.worker_name;
+      return config.cloudflare?.worker_name;
     case "account_id_var":
-      return config.cloudflare.account_id_var;
+      return config.cloudflare?.account_id_var;
     case "environments":
       return Object.keys(config.environments).join("\n");
     default:
@@ -15133,9 +15163,17 @@ on:
 permissions:
   contents: read
 
-# Do not set a concurrency group here: the reusable workflow sets its own.
+# Do not set a concurrency group here: the reusable workflows set their own.
 jobs:
+  publish:
+    permissions:
+      contents: write
+    uses: ${reusable("instance-publish.yml", version)}
+
   deploy:
+    needs: publish
+    permissions:
+      contents: read
     uses: ${reusable("instance-deploy.yml", version)}
     secrets:
       CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -15185,8 +15223,16 @@ jobs:
       enabled: \${{ inputs.enabled }}
       rollout: \${{ inputs.rollout }}
 
-  deploy:
+  publish:
     needs: toggle
+    permissions:
+      contents: write
+    uses: ${reusable("instance-publish.yml", version)}
+    with:
+      ref: \${{ needs.toggle.outputs.sha }}
+
+  deploy:
+    needs: [toggle, publish]
     permissions:
       contents: read
     uses: ${reusable("instance-deploy.yml", version)}
@@ -15205,15 +15251,18 @@ function callerWorkflows(version) {
 }
 function renderInstance(a, version) {
   const host = new URL(a.address).host;
+  const runtime = a.runtime ?? "cloudflare";
+  const cf = runtime === "cloudflare";
   const files = {};
   files[CONFIG_FILE] = `version: 1
 repository: ${a.repository}
 address: ${a.address}
-runtime: cloudflare
-cloudflare:
+runtime: ${runtime}
+snapshot_branch: ${DEFAULT_SNAPSHOT_BRANCH}
+${cf ? `cloudflare:
   worker_name: ${a.workerName}
   account_id_var: ${a.accountIdVar}
-environments:
+` : ""}environments:
 ${environmentsYaml(a.environments)}`;
   files[`flags/${a.project}.yaml`] = `project: ${a.project}
 environments: [${a.environments.join(", ")}]
@@ -15222,13 +15271,13 @@ flags:
     description: Example flag. Replace it with your own.
 ${a.environments.map((e) => `    ${e}: { enabled: false }
 `).join("")}`;
-  files["src/index.ts"] = `import { createSwitchWorker } from "@plunz/switch/cloudflare";
+  if (cf) files["src/index.ts"] = `import { createSwitchWorker } from "@plunz/switch/cloudflare";
 import instance from "../.switch/instance.json";
 import snapshot from "../.switch/snapshot.json";
 
 export default createSwitchWorker(snapshot, { instance });
 `;
-  files["wrangler.jsonc"] = json({
+  if (cf) files["wrangler.jsonc"] = json({
     $schema: "node_modules/wrangler/config-schema.json",
     name: a.workerName,
     main: "src/index.ts",
@@ -15246,19 +15295,22 @@ export default createSwitchWorker(snapshot, { instance });
     type: "module",
     packageManager: "pnpm@12.16.1",
     engines: { node: ">=24" },
-    scripts: {
+    scripts: cf ? {
       build: "switch compile flags --out .switch/snapshot.json && tsc --noEmit",
       check: "switch check flags && switch compile flags --out .switch/snapshot.json && tsc --noEmit && vitest run --passWithNoTests",
       dev: "pnpm build && wrangler dev",
       "dry-run": "pnpm build && wrangler deploy --dry-run"
+    } : {
+      build: "switch compile flags --out .switch/snapshot.json",
+      check: "switch check flags && switch compile flags --out .switch/snapshot.json"
     },
     devDependencies: {
       "@plunz/switch": tarballUrl(version),
-      ...INSTANCE_DEV_DEPENDENCIES
+      ...cf ? INSTANCE_DEV_DEPENDENCIES : {}
     }
   });
-  files["pnpm-workspace.yaml"] = "allowBuilds:\n  esbuild: true\n  workerd: true\n";
-  files["tsconfig.json"] = json({
+  if (cf) files["pnpm-workspace.yaml"] = "allowBuilds:\n  esbuild: true\n  workerd: true\n";
+  if (cf) files["tsconfig.json"] = json({
     compilerOptions: {
       target: "ES2023",
       lib: ["ES2023", "DOM", "DOM.Iterable"],
@@ -15283,22 +15335,17 @@ export default createSwitchWorker(snapshot, { instance });
 /switch.config.yaml ${a.owner}
 /.github/ ${a.owner}
 `;
-  for (const [name, text] of Object.entries(callerWorkflows(version))) {
-    files[`${WORKFLOW_PATH}/${name}`] = text;
+  for (const [name2, text] of Object.entries(callerWorkflows(version))) {
+    files[`${WORKFLOW_PATH}/${name2}`] = text;
   }
-  files["README.md"] = `# ${a.repository.split("/")[1]}
-
-A [Switch](https://github.com/${ENGINE_REPOSITORY}) instance: feature flags served from \`${a.address}\` by the Cloudflare Worker \`${a.workerName}\`.
-
-- \`flags/\`: one YAML file per project. Edit with \`pnpm exec switch set flags ...\` or a pull request.
-- \`switch.config.yaml\`: address, Worker, and environments.
-- \`.github/workflows/\`: thin callers of the reusable workflows of \`${ENGINE_REPOSITORY}\`, pinned at \`v${version}\`.
-
-## First setup
+  const name = a.repository.split("/")[1];
+  const host2 = host;
+  const intro = cf ? `feature flags served from \`${a.address}\` by the Cloudflare Worker \`${a.workerName}\`` : runtime === "node" ? `feature flags served from \`${a.address}\` by a Node server that you run` : "feature flags read by backends from the snapshot branch; there is no flag server";
+  const setup = cf ? `## First setup
 
 1. \`pnpm install\` and commit \`pnpm-lock.yaml\`.
 2. Create a Cloudflare API token that can deploy the Worker and its custom domain, and store it as the repository secret \`CLOUDFLARE_API_TOKEN\`. Store the account ID as the repository variable \`${a.accountIdVar}\`.
-3. Push to \`main\`. The deploy workflow creates the Worker and the custom domain \`${new URL(a.address).host}\`.
+3. Push to \`main\`. The deploy workflow creates the Worker and the custom domain \`${host2}\`.
 4. Run \`pnpm exec switch provision\` to create one token per project and environment and set their hashes as Worker secrets. The raw tokens print once.
 
 ## The panel (optional web editor)
@@ -15308,26 +15355,50 @@ The Worker also serves a panel at \`${a.address}/\`: sign in with GitHub, flip f
 3. For environments with \`change: pull_request\`, protect \`main\` (require a pull request and a CODEOWNERS review) so the panel's pull requests are the only way in. \`emergency_off: true\` lets the panel turn a flag off directly there.
 Until step 2 is done the panel answers \`503 not_configured\`; the flags API is unaffected.
 Flags control UI only, never authorization.
+
+` : runtime === "node" ? `## First setup
+
+1. \`pnpm install\` and commit \`pnpm-lock.yaml\`.
+2. Run the flag server yourself (the \`@plunz/switch\` Node library or image) at \`${a.address}\`. \`instance-deploy.yml\` does nothing for \`runtime: node\`.
+
+` : `## First setup
+
+1. \`pnpm install\` and commit \`pnpm-lock.yaml\`.
+2. There is no flag server (\`runtime: none\`) and so no panel. \`instance-deploy.yml\` does nothing. Backends read the snapshot branch.
+
 `;
-  files["AGENTS.md"] = `# Agent instructions: ${a.repository.split("/")[1]}
+  files["README.md"] = `# ${name}
+
+A [Switch](https://github.com/${ENGINE_REPOSITORY}) instance: ${intro}.
+
+- \`flags/\`: one YAML file per project. Edit with \`pnpm exec switch set flags ...\` or a pull request. A state may also list \`allow\` and \`deny\` keys (opaque IDs or hashes, never personal data; at most 500 each): a key in \`deny\` never gets the flag, a key in \`allow\` always does, when the flag is on.
+- \`switch.config.yaml\`: address, runtime, snapshot branch${cf ? ", Worker," : ""} and environments.
+- \`.github/workflows/\`: thin callers of the reusable workflows of \`${ENGINE_REPOSITORY}\`, pinned at \`v${version}\`.
+
+${setup}## Backends
+
+Every push to \`main\` runs \`instance-publish.yml\`, which commits the compiled rules to the branch \`${DEFAULT_SNAPSHOT_BRANCH}\` (\`snapshot_branch\` in \`switch.config.yaml\`): \`snapshot.json\`, \`instance.json\`, and one rules document per project and environment at \`<project>/<env>.json\`. A backend reads that file with a read-only token, evaluates flags locally with the shared rules, and polls with conditional requests. The format is in the engine's \`docs/contract.md\` (rules document) and \`schema/rules.schema.json\`.
+${cf ? `
+A backend can also read \`GET ${a.address}/v1/rules\` with a server token (\`sws_...\`) instead of using GitHub: \`pnpm exec switch provision --server <project/env>[,...]\` sets the secret and prints the token once. Client tokens do not work there, and server tokens do not work on \`/v1/flags\`.
+` : ""}`;
+  files["AGENTS.md"] = `# Agent instructions: ${name}
 
 A Switch instance. The engine is \`@plunz/switch\` (${ENGINE_REPOSITORY}), pinned to release \`v${version}\`; change behaviour there, not here.
 
 ## Architecture
 
-- \`flags/<project>.yaml\`: source of truth. Flags control UI only, never authorization.
-- \`switch.config.yaml\`: address, Worker name, environments.
-- \`src/index.ts\`: \`createSwitchWorker(snapshot, { instance })\` over \`.switch/snapshot.json\` and \`.switch/instance.json\` (generated, git-ignored). No logic. \`instance\` enables the panel.
+- \`flags/<project>.yaml\`: source of truth. Flags control UI only, never authorization. States may hold \`allow\` and \`deny\` key lists (YAML only; the panel shows counts).
+- \`switch.config.yaml\`: address, runtime (\`${runtime}\`), snapshot branch${cf ? ", Worker name," : ""} environments.
+${cf ? `- \`src/index.ts\`: \`createSwitchWorker(snapshot, { instance })\` over \`.switch/snapshot.json\` and \`.switch/instance.json\` (generated, git-ignored). No logic. \`instance\` enables the panel.
 - \`wrangler.jsonc\`: custom domain, \`workers_dev\` and \`preview_urls\` off, observability off.
-- \`.github/workflows/\`: thin callers of the engine's reusable workflows. Keep the pinned tag in sync with the \`@plunz/switch\` tarball in \`package.json\`.
+` : ""}- \`.github/workflows/\`: thin callers of the engine's reusable workflows (check, publish, deploy, toggle). Keep the pinned tag in sync with the \`@plunz/switch\` tarball in \`package.json\`.
 
 ## Commands
 
 \`\`\`bash
 pnpm install --frozen-lockfile
-pnpm check     # switch check, compile, tsc --noEmit, vitest
-pnpm dry-run   # build, then wrangler deploy --dry-run
-\`\`\`
+pnpm check     # ${cf ? "switch check, compile, tsc --noEmit, vitest" : "switch check, compile"}
+${cf ? "pnpm dry-run   # build, then wrangler deploy --dry-run\n" : ""}\`\`\`
 
 ## Conventions
 
@@ -15355,7 +15426,9 @@ function packageVersion() {
 function resolveAnswers(raw) {
   const repository = (raw.repository ?? "").trim();
   const owner = (raw.owner ?? "").trim();
+  const runtime = (raw.runtime ?? "cloudflare").trim();
   const answers = {
+    runtime,
     repository,
     address: (raw.address ?? "").trim().replace(/\/+$/, ""),
     workerName: (raw.workerName ?? INIT_DEFAULTS.workerName).trim(),
@@ -15365,6 +15438,7 @@ function resolveAnswers(raw) {
     owner
   };
   const problems = [];
+  if (!CONFIG_RUNTIMES.includes(runtime)) problems.push(`runtime: "${runtime}" must be one of ${CONFIG_RUNTIMES.join(", ")}`);
   if (raw.owner === void 0) {
     problems.push("owner: required; pass --owner <@user or @org/team> (CODEOWNERS rejects a bare organization)");
   } else if (!OWNER_RE.test(answers.owner)) {
@@ -15493,6 +15567,10 @@ async function generateToken(project, environment) {
   const token = `swt_${base64url(crypto.getRandomValues(new Uint8Array(32)))}`;
   return { token, hash: await sha256Hex(token), secretName: tokenSecretName(project, environment) };
 }
+async function generateServerToken(project, environment) {
+  const token = `sws_${base64url(crypto.getRandomValues(new Uint8Array(32)))}`;
+  return { token, hash: await sha256Hex(token), secretName: serverTokenSecretName(project, environment) };
+}
 
 // src/compiler/provision.ts
 var API = "https://api.cloudflare.com/client/v4";
@@ -15596,7 +15674,21 @@ async function provision(input) {
       text: t.hash,
       type: "secret_text"
     });
-    result.created.push({ secretName, project, environment, token: t.token });
+    result.created.push({ secretName, project, environment, token: t.token, kind: "client" });
+  }
+  for (const { project, environment } of input.serverPairs ?? []) {
+    const secretName = serverTokenSecretName(project, environment);
+    if (existing.has(secretName) && !(input.rotateServer ?? []).includes(`${project}/${environment}`)) {
+      result.skipped.push(secretName);
+      continue;
+    }
+    const t = await generateServerToken(project, environment);
+    await call(input, "PUT", `/accounts/${account}/workers/scripts/${script}/secrets`, {
+      name: secretName,
+      text: t.hash,
+      type: "secret_text"
+    });
+    result.created.push({ secretName, project, environment, token: t.token, kind: "server" });
   }
   return result;
 }
@@ -15618,11 +15710,6 @@ function eolOf(text) {
 }
 function lineStartOf(text, pos) {
   return text.lastIndexOf("\n", pos - 1) + 1;
-}
-function lineEndOf(text, pos) {
-  const i = text.indexOf("\n", pos);
-  if (i === -1) return text.length;
-  return text[i - 1] === "\r" ? i - 1 : i;
 }
 function validated(check, name, text) {
   const result = check({ name, text });
@@ -15655,8 +15742,7 @@ function setFlagWith(check, text, opts) {
   if (!(0, import_yaml2.isMap)(state)) throw new CompileError([`${opts.name}: ${opts.flag}.${opts.env} is not a mapping`]);
   const edits = [];
   const eol = eolOf(text);
-  const lastItem = state.items[state.items.length - 1];
-  const lastValue = lastItem && (0, import_yaml2.isScalar)(lastItem.value) ? lastItem.value : void 0;
+  const firstItem = state.items[0];
   const apply = (key, value) => {
     const pair = state.items.find((i) => (0, import_yaml2.isScalar)(i.key) && i.key.value === key);
     const node = pair?.value;
@@ -15664,15 +15750,13 @@ function setFlagWith(check, text, opts) {
       edits.push({ at: node.range[0], end: node.range[1], text: value });
       return;
     }
-    if (!lastItem || !lastValue?.range) throw new CompileError([`${opts.name}: cannot edit ${opts.flag}.${opts.env}`]);
+    const keyRange = firstItem && (0, import_yaml2.isScalar)(firstItem.key) ? firstItem.key.range : void 0;
+    if (!keyRange) throw new CompileError([`${opts.name}: cannot edit ${opts.flag}.${opts.env}`]);
     if (state.flow) {
-      edits.push({ at: lastValue.range[1], end: lastValue.range[1], text: `, ${key}: ${value}` });
+      edits.push({ at: keyRange[0], end: keyRange[0], text: `${key}: ${value}, ` });
     } else {
-      const keyRange = (0, import_yaml2.isScalar)(lastItem.key) ? lastItem.key.range : void 0;
-      if (!keyRange) throw new CompileError([`${opts.name}: cannot edit ${opts.flag}.${opts.env}`]);
       const indent = text.slice(lineStartOf(text, keyRange[0]), keyRange[0]);
-      const lineEnd = lineEndOf(text, lastValue.range[1]);
-      edits.push({ at: lineEnd, end: lineEnd, text: `${eol}${indent}${key}: ${value}` });
+      edits.push({ at: keyRange[0], end: keyRange[0], text: `${key}: ${value}${eol}${indent}` });
     }
   };
   if (opts.enabled !== void 0) apply("enabled", String(opts.enabled));
@@ -15690,14 +15774,16 @@ function setFlag(text, opts) {
 // src/compiler/run.ts
 var USAGE = `Usage:
   switch check <dir> [--config <file>]
-  switch compile <dir> --out <file> [--revision <sha>] [--config <file>]
+  switch compile <dir> --out <file> [--revision <sha>] [--config <file>] [--branch-dir <dir>]
   switch config get <key> [--config <file>]
   switch init <dir> [--repository <owner/name>] [--address <https-origin>] [--worker-name <name>]
               [--project <name>] [--environments <a,b>] [--owner <@user>] [--account-id-var <NAME>]
+              [--runtime cloudflare|node|none]
   switch provision [<dir>] [--account-id <id>] [--rotate <project/env>[,...]] [--github | --no-github]
                    [--panel [--client-id <id>] [--rotate-panel]]
+                   [--server <project/env>[,...]] [--rotate-server <project/env>[,...]]
   switch github-app (--org <org> | --user) [--address <https-origin>] [--name <name>] [--config <file>]
-  switch token <project> <env>
+  switch token <project> <env> [--server]
   switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
 `;
 var UsageError = class extends Error {
@@ -15735,6 +15821,16 @@ function exactPositional(parsed, count) {
     throw new UsageError(`expected ${count} argument${count === 1 ? "" : "s"}`);
   }
   return parsed.positional;
+}
+function branchLayout(snapshot, instance) {
+  const files = { "snapshot.json": serializeSnapshot(snapshot) + "\n" };
+  if (instance !== void 0) files["instance.json"] = instance;
+  for (const [project, p] of Object.entries(snapshot.projects)) {
+    for (const environment of Object.keys(p.environments)) {
+      files[`${project}/${environment}.json`] = serializeRules(buildRules(snapshot, project, environment)) + "\n";
+    }
+  }
+  return files;
 }
 function readDir(dir) {
   const entries = readdirSync(dir, { withFileTypes: true });
@@ -15787,7 +15883,7 @@ async function run(argv, io) {
         return 0;
       }
       case "compile": {
-        const parsed = parseArgs(rest, ["out", "revision", "config"]);
+        const parsed = parseArgs(rest, ["out", "revision", "config", "branch-dir"]);
         const [dir] = exactPositional(parsed, 1);
         const out = resolve(io.cwd, need(parsed, "out"));
         const revisionFlag = parsed.options.get("revision");
@@ -15824,6 +15920,15 @@ async function run(argv, io) {
           writeFileSync2(instancePath, instance);
           tail = `; wrote ${instancePath}`;
         }
+        const branchDir = parsed.options.get("branch-dir");
+        if (branchDir !== void 0) {
+          const base = resolve(io.cwd, branchDir);
+          for (const [name, text] of Object.entries(branchLayout(snapshot, instance))) {
+            mkdirSync2(dirname2(join2(base, name)), { recursive: true });
+            writeFileSync2(join2(base, name), text);
+          }
+          tail += `; wrote branch layout to ${base}`;
+        }
         io.stdout(`wrote ${out} (revision ${revision})${tail}
 `);
         return 0;
@@ -15850,7 +15955,8 @@ async function run(argv, io) {
           "project",
           "environments",
           "owner",
-          "account-id-var"
+          "account-id-var",
+          "runtime"
         ]);
         const [dir] = exactPositional(parsed, 1);
         const o = parsed.options;
@@ -15861,7 +15967,8 @@ async function run(argv, io) {
           accountIdVar: o.get("account-id-var"),
           project: o.get("project"),
           environments: o.get("environments"),
-          owner: o.get("owner")
+          owner: o.get("owner"),
+          runtime: o.get("runtime")
         };
         const ask = async (key, question, fallback) => {
           if (raw[key] !== void 0 || io.prompt === void 0) return;
@@ -15924,7 +16031,7 @@ ${githubAppNextSteps(repository)}`);
       case "provision": {
         const parsed = parseArgs(
           rest,
-          ["account-id", "rotate", "client-id"],
+          ["account-id", "rotate", "client-id", "server", "rotate-server"],
           ["github", "no-github", "panel", "rotate-panel"]
         );
         if (!parsed.options.has("panel")) {
@@ -15950,12 +16057,25 @@ ${githubAppNextSteps(repository)}`);
         }
         if (problems.length > 0 || !config.data) throw new CompileError(problems);
         const cfg = config.data;
+        const cloudflare = cfg.cloudflare;
+        if (cfg.runtime !== "cloudflare" || !cloudflare) {
+          throw new CompileError([`${CONFIG_FILE}: runtime is "${cfg.runtime}"; provision sets Cloudflare Worker secrets and applies to "cloudflare" only`]);
+        }
         const pairs = flags.flatMap((f) => f.environments.map((environment) => ({ project: f.project, environment })));
         for (const r of rotate) {
           if (!pairs.some((p) => `${p.project}/${p.environment}` === r)) {
             throw new UsageError(`--rotate ${r}: not a project/environment of this instance`);
           }
         }
+        const pairOf = (flag, r) => {
+          const found = pairs.find((p) => `${p.project}/${p.environment}` === r);
+          if (!found) throw new UsageError(`--${flag} ${r}: not a project/environment of this instance`);
+          return found;
+        };
+        const listOf = (flag) => (parsed.options.get(flag) ?? "").split(",").filter((r) => r !== "");
+        const serverPairs = listOf("server").map((r) => pairOf("server", r));
+        const rotateServer = listOf("rotate-server");
+        for (const r of rotateServer) pairOf("rotate-server", r);
         const doFetch = io.fetch ?? ((url, init) => globalThis.fetch(url, init));
         const panel = parsed.options.has("panel") ? {
           rotate: parsed.options.has("rotate-panel"),
@@ -15977,17 +16097,19 @@ ${githubAppNextSteps(repository)}`);
         const result = await provision({
           apiToken,
           accountId,
-          workerName: cfg.cloudflare.worker_name,
+          workerName: cloudflare.worker_name,
           address: cfg.address,
           pairs,
           rotate,
+          serverPairs,
+          rotateServer,
           ...panel ? { panel } : {},
           fetch: doFetch
         });
         io.stdout(`zone ${result.zone ?? "?"} found in account ${accountId}
 `);
         const secretCmd = `gh secret set CLOUDFLARE_API_TOKEN --repo ${cfg.repository}`;
-        const varCmd = `gh variable set ${cfg.cloudflare.account_id_var} --repo ${cfg.repository} --body ${accountId}`;
+        const varCmd = `gh variable set ${cloudflare.account_id_var} --repo ${cfg.repository} --body ${accountId}`;
         const exec = io.exec;
         const ghReady = exec !== void 0 && exec("gh", ["auth", "status"]).status === 0;
         let setGithub = false;
@@ -15999,9 +16121,9 @@ ${githubAppNextSteps(repository)}`);
         }
         if (setGithub && exec) {
           const a = exec("gh", ["secret", "set", "CLOUDFLARE_API_TOKEN", "--repo", cfg.repository], apiToken);
-          const b = exec("gh", ["variable", "set", cfg.cloudflare.account_id_var, "--repo", cfg.repository, "--body", accountId]);
+          const b = exec("gh", ["variable", "set", cloudflare.account_id_var, "--repo", cfg.repository, "--body", accountId]);
           if (a.status !== 0 || b.status !== 0) throw new CompileError(["gh could not set the secret or variable"]);
-          io.stdout(`set secret CLOUDFLARE_API_TOKEN and variable ${cfg.cloudflare.account_id_var} on ${cfg.repository}
+          io.stdout(`set secret CLOUDFLARE_API_TOKEN and variable ${cloudflare.account_id_var} on ${cfg.repository}
 `);
           io.stdout("note: the secret holds the token used for this run; use a token that may deploy the Worker and its custom domain\n");
         } else {
@@ -16014,7 +16136,7 @@ ${githubAppNextSteps(repository)}`);
         }
         if (result.workerMissing) {
           io.stderr(
-            `error: Worker "${cfg.cloudflare.worker_name}" does not exist yet, so no secret was set.
+            `error: Worker "${cloudflare.worker_name}" does not exist yet, so no secret was set.
 Push to main so the deploy workflow creates it (it needs the GitHub secret and variable above), then run \`switch provision\` again.
 `
           );
@@ -16035,7 +16157,7 @@ Push to main so the deploy workflow creates it (it needs the GitHub secret and v
         if (result.created.length > 0) {
           io.stdout("Tokens (shown once; store them now, only their hashes are kept):\n");
           for (const t of result.created) {
-            io.stdout(`  ${t.project}/${t.environment}  ${t.secretName}  ${t.token}
+            io.stdout(`  ${t.project}/${t.environment}  ${t.secretName}  ${t.token}${t.kind === "server" ? "  (server token, for /v1/rules)" : ""}
 `);
           }
         } else {
@@ -16044,12 +16166,13 @@ Push to main so the deploy workflow creates it (it needs the GitHub secret and v
         return 0;
       }
       case "token": {
-        const [project, env] = exactPositional(parseArgs(rest, []), 2);
+        const parsedToken = parseArgs(rest, [], ["server"]);
+        const [project, env] = exactPositional(parsedToken, 2);
         if (!PROJECT_RE.test(project)) throw new UsageError(`invalid project "${project}"`);
         if (!ENVIRONMENT_RE.test(env) || env === "description") {
           throw new UsageError(`invalid environment "${env}"`);
         }
-        const t = await generateToken(project, env);
+        const t = await (parsedToken.options.has("server") ? generateServerToken : generateToken)(project, env);
         io.stdout(`token:  ${t.token}
 hash:   ${t.hash}
 secret: ${t.secretName}

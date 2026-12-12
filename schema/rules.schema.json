@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/plu-nz/lib.switch/schema/rules.schema.json",
+  "title": "Switch rules document",
+  "description": "What backends read: the rules of one project and environment, from the snapshot branch (<project>/<env>.json) or GET /v1/rules.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "revision",
+    "project",
+    "environment",
+    "flags"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^(?:[0-9a-f]{40}|local)$"
+    },
+    "project": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{0,30}$"
+    },
+    "environment": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{0,30}$"
+    },
+    "flags": {
+      "type": "object",
+      "maxProperties": 200,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{0,62}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/flag"
+      }
+    }
+  },
+  "$defs": {
+    "flag": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "rollout"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "rollout": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "allow": {
+          "$ref": "#/$defs/keys"
+        },
+        "deny": {
+          "$ref": "#/$defs/keys"
+        }
+      }
+    },
+    "keys": {
+      "type": "array",
+      "maxItems": 500,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[\\x21-\\x3F\\x41-\\x7E]{1,128}$"
+      }
+    }
+  }
+}

@@ -1,9 +1,25 @@
 {
   "buckets": [
-    { "flag": "opening_csv", "key": "00000000-0000-4000-8000-000000000000", "bucket": 8 },
-    { "flag": "opening_csv", "key": "a", "bucket": 4 },
-    { "flag": "new_scanner", "key": "a", "bucket": 40 },
-    { "flag": "new_scanner", "key": "ü-ключ", "bucket": 72 }
+    {
+      "flag": "opening_csv",
+      "key": "00000000-0000-4000-8000-000000000000",
+      "bucket": 8
+    },
+    {
+      "flag": "opening_csv",
+      "key": "a",
+      "bucket": 4
+    },
+    {
+      "flag": "new_scanner",
+      "key": "a",
+      "bucket": 40
+    },
+    {
+      "flag": "new_scanner",
+      "key": "ü-ключ",
+      "bucket": 72
+    }
   ],
   "etag": {
     "body": "{\"flags\":{\"new_scanner\":false,\"opening_csv\":true},\"revision\":\"0123456789abcdef0123456789abcdef01234567\"}",
@@ -13,5 +29,167 @@
     "comment": "Test fixture only. Not a real token and not a valid swt_ token format.",
     "token": "swt_test_only_not_a_real_token",
     "sha256": "51ab5acda6939c1e1284cd7a97bce0859d008c248a732000181c2f3b75cb2648"
+  },
+  "lists": [
+    {
+      "flag": "opening_csv",
+      "state": {
+        "enabled": false,
+        "rollout": 100,
+        "allow": [
+          "a"
+        ]
+      },
+      "key": "a",
+      "enabled": false,
+      "note": "a disabled flag is false even for an allowed key"
+    },
+    {
+      "flag": "opening_csv",
+      "state": {
+        "enabled": true,
+        "rollout": 100,
+        "deny": [
+          "a"
+        ]
+      },
+      "key": "a",
+      "enabled": false,
+      "note": "deny beats rollout 100"
+    },
+    {
+      "flag": "opening_csv",
+      "state": {
+        "enabled": true,
+        "rollout": 0,
+        "allow": [
+          "a"
+        ]
+      },
+      "key": "a",
+      "enabled": true,
+      "note": "allow beats rollout 0"
+    },
+    {
+      "flag": "opening_csv",
+      "state": {
+        "enabled": true,
+        "rollout": 0,
+        "allow": [
+          "a"
+        ]
+      },
+      "key": "z",
+      "enabled": false,
+      "note": "a key outside the lists follows the rollout"
+    },
+    {
+      "flag": "new_scanner",
+      "state": {
+        "enabled": true,
+        "rollout": 41,
+        "allow": [
+          "b"
+        ]
+      },
+      "key": "a",
+      "enabled": true,
+      "note": "bucket 40 is under 41 and is not listed"
+    },
+    {
+      "flag": "new_scanner",
+      "state": {
+        "enabled": true,
+        "rollout": 40
+      },
+      "key": "a",
+      "enabled": false,
+      "note": "bucket 40 is not under 40"
+    },
+    {
+      "flag": "new_scanner",
+      "state": {
+        "enabled": true,
+        "rollout": 40,
+        "allow": [
+          "a"
+        ]
+      },
+      "key": "a",
+      "enabled": true,
+      "note": "allow beats a bucket that misses"
+    },
+    {
+      "flag": "new_scanner",
+      "state": {
+        "enabled": true,
+        "rollout": 100,
+        "deny": [
+          "a"
+        ],
+        "allow": [
+          "b"
+        ]
+      },
+      "key": "a",
+      "enabled": false,
+      "note": "deny applies before the rollout and allow"
+    },
+    {
+      "flag": "opening_csv",
+      "state": {
+        "enabled": true,
+        "rollout": 100,
+        "deny": [
+          "a"
+        ]
+      },
+      "key": null,
+      "enabled": true,
+      "note": "without a key the lists do not apply (rollout 100)"
+    },
+    {
+      "flag": "opening_csv",
+      "state": {
+        "enabled": true,
+        "rollout": 50,
+        "allow": [
+          "a"
+        ]
+      },
+      "key": null,
+      "enabled": false,
+      "note": "without a key the lists do not apply (partial rollout)"
+    },
+    {
+      "flag": "new_scanner",
+      "state": {
+        "enabled": true,
+        "rollout": 0,
+        "allow": [
+          "user-1.a_b~!"
+        ]
+      },
+      "key": "user-1.a_b~!",
+      "enabled": true,
+      "note": "keys are compared as exact strings, punctuation included"
+    },
+    {
+      "flag": "opening_csv",
+      "state": {
+        "enabled": true,
+        "rollout": 100,
+        "deny": [
+          "A"
+        ]
+      },
+      "key": "a",
+      "enabled": true,
+      "note": "keys are case-sensitive"
+    }
+  ],
+  "rules": {
+    "text": "{\"schemaVersion\":1,\"revision\":\"0123456789abcdef0123456789abcdef01234567\",\"project\":\"stock\",\"environment\":\"dev\",\"flags\":{\"new_scanner\":{\"enabled\":true,\"rollout\":50,\"allow\":[\"a\"],\"deny\":[\"b\"]},\"opening_csv\":{\"enabled\":true,\"rollout\":100}}}",
+    "etag": "W/\"e153eecedb427fd9b0d25401c6ad5cb9\""
   }
 }
