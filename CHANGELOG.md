@@ -3,6 +3,8 @@
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
 ## Unreleased
+
+## 0.4.1 - 2026-12-12
 ### Added
 - The Node runtime and `switch serve` authenticate to GitHub as a read-only GitHub App as well as with a token: `github.app` in `createSwitchNodeServer`, or `SWITCH_GITHUB_APP_ID` (App ID or client ID), `SWITCH_GITHUB_APP_PRIVATE_KEY` or `SWITCH_GITHUB_APP_PRIVATE_KEY_FILE`, and optionally `SWITCH_GITHUB_APP_INSTALLATION_ID`. `SWITCH_GITHUB_TOKEN` keeps working.
 - `fromGitHub` (`@plunz/switch/backend`) accepts `path` (a file of the branch) and `public` (anonymous reads).
