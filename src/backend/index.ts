@@ -6,6 +6,7 @@
 import { ENVIRONMENT_RE, PROJECT_RE, type RulesDocument } from "../contract.js";
 import { isEnabledSync } from "../rollout.js";
 import { parseRules } from "../rules.js";
+import { MAX_BACKOFF_MS, backoffDelay } from "./backoff.js";
 import type { SwitchSource } from "./sources.js";
 
 export {
@@ -21,7 +22,7 @@ export {
 
 export const DEFAULT_POLL_MS = 60_000;
 export const MIN_POLL_MS = 15_000;
-export const MAX_BACKOFF_MS = 5 * 60_000;
+export { MAX_BACKOFF_MS };
 
 export interface SwitchBackendOptions<D extends Record<string, boolean>> {
   project: string;
@@ -102,10 +103,7 @@ export function createSwitchBackend<D extends Record<string, boolean>>(
 
   const backoff = (retryAfterMs: number | undefined): number => {
     failures += 1;
-    const exponential = Math.min(MAX_BACKOFF_MS, pollMs * 2 ** failures);
-    const jitter = 0.8 + Math.random() * 0.4;
-    if (retryAfterMs !== undefined) return Math.max(pollMs, retryAfterMs) + Math.random() * 1000;
-    return Math.max(pollMs, exponential * jitter);
+    return backoffDelay(failures, pollMs, retryAfterMs);
   };
 
   const load = async (): Promise<void> => {

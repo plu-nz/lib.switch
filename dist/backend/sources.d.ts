@@ -53,6 +53,10 @@ export interface GitHubSourceOptions {
     app?: AppAuth;
     /** Default `https://api.github.com`; for GitHub Enterprise Server. */
     apiUrl?: string;
+    /** Anonymous reads, for a public repository. Mutually exclusive with `token` and `app`. */
+    public?: boolean;
+    /** Reads this file of the branch instead of `<project>/<environment>.json` (the Node runtime reads `snapshot.json`). */
+    path?: string;
 }
 /**
  * Reads `<project>/<environment>.json` from the snapshot branch through the contents API, raw.

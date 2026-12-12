@@ -1,8 +1,9 @@
+import { MAX_BACKOFF_MS } from "./backoff.js";
 import type { SwitchSource } from "./sources.js";
 export { fromGitHub, fromServer, type AppAuth, type GitHubSource, type GitHubSourceOptions, type ServerSource, type ServerSourceOptions, type SwitchSource, } from "./sources.js";
 export declare const DEFAULT_POLL_MS = 60000;
 export declare const MIN_POLL_MS = 15000;
-export declare const MAX_BACKOFF_MS: number;
+export { MAX_BACKOFF_MS };
 export interface SwitchBackendOptions<D extends Record<string, boolean>> {
     project: string;
     environment: string;

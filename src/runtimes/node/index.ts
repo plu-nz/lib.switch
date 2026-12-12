@@ -6,9 +6,11 @@ import type { AddressInfo } from "node:net";
 import type { SwitchEnv } from "../../contract.js";
 import { errorResponse, safePath } from "../../server/http.js";
 import { createSwitchApp, parseSnapshot, type PanelOptions } from "../../server/index.js";
-import { fetchBranchFile, type Fetch } from "./github.js";
-export { parseSnapshot, fetchBranchFile };
-export type { BranchFileRequest, BranchFileResult, Fetch } from "./github.js";
+import { backoffDelay } from "../../backend/backoff.js";
+import { createBranchFileReader, GitHubReadError, githubAuthFromEnv, type AppAuth, type Fetch } from "./github.js";
+import { fetchBranchFile } from "./github.js";
+export { parseSnapshot, fetchBranchFile, githubAuthFromEnv };
+export type { AppAuth, BranchFileRequest, BranchFileResult, Fetch } from "./github.js";
 export type { PanelAsset, PanelAssets, PanelOptions } from "../../server/index.js";
 export type { Snapshot, SwitchEnv } from "../../contract.js";
 
@@ -23,8 +25,13 @@ export type SnapshotSource =
         repository: string;
         /** Default `switch-snapshot`. */
         branch?: string;
-        /** Reads `snapshot.json` from the branch. Default: `SWITCH_GITHUB_TOKEN` of the environment; none for a public repository. */
+        /**
+         * Reads `snapshot.json` from the branch with this token (contents read is enough). Default: the
+         * environment (`SWITCH_GITHUB_TOKEN`, or the App variables, see `githubAuthFromEnv`); none for a public repository.
+         */
         token?: string;
+        /** Or a read-only GitHub App; the installation token is created and refreshed. Not with `token`. */
+        app?: AppAuth;
         fetch?: Fetch;
         apiBase?: string;
       };
@@ -76,17 +83,19 @@ function makeReader(source: SnapshotSource, env: Env): Reader {
   }
   if ("github" in source) {
     const g = source.github;
+    if (g.token !== undefined && g.app !== undefined) throw new Error("switch: give one of token or app, not both");
+    const auth = g.token !== undefined || g.app !== undefined ? { token: g.token, app: g.app } : githubAuthFromEnv(env);
+    const reader = createBranchFileReader({
+      repository: g.repository,
+      branch: g.branch ?? DEFAULT_BRANCH,
+      path: SNAPSHOT_FILE,
+      ...auth,
+      fetch: g.fetch,
+      apiBase: g.apiBase,
+    });
     let etag: string | undefined;
     return async () => {
-      const result = await fetchBranchFile({
-        repository: g.repository,
-        branch: g.branch ?? DEFAULT_BRANCH,
-        path: SNAPSHOT_FILE,
-        token: g.token ?? env["SWITCH_GITHUB_TOKEN"],
-        etag,
-        fetch: g.fetch,
-        apiBase: g.apiBase,
-      });
+      const result = await reader.read(etag);
       if (result.status === "unchanged") return undefined;
       etag = result.etag;
       return result.text;
@@ -138,15 +147,21 @@ function assemble(options: SwitchNodeOptions, read: Reader, firstText: string): 
 
   let current = build(firstText);
   let polling: Promise<boolean> | undefined;
+  // Consecutive failed polls and the wait GitHub asked for; they set the next poll delay.
+  let failures = 0;
+  let retryAfterMs: number | undefined;
 
   const refresh = (): Promise<boolean> =>
     (polling ??= (async () => {
       try {
         const text = await read();
+        failures = 0;
         if (text === undefined) return false;
         current = build(text);
         return true;
       } catch (error) {
+        failures += 1;
+        retryAfterMs = error instanceof GitHubReadError ? error.retryAfterMs : undefined;
         onError(toError(error));
         return false;
       } finally {
@@ -164,6 +179,7 @@ function assemble(options: SwitchNodeOptions, read: Reader, firstText: string): 
 
   let server: Server | undefined;
   let timer: NodeJS.Timeout | undefined;
+  let closed = false;
   return {
     fetch: fetchRequest,
     revision: () => current.revision,
@@ -175,17 +191,25 @@ function assemble(options: SwitchNodeOptions, read: Reader, firstText: string): 
         s.once("error", reject);
         s.once("listening", () => {
           server = s;
+          closed = false;
           const interval = options.pollIntervalMs ?? 30_000;
           if (interval > 0 && !("snapshot" in options.source)) {
-            timer = setInterval(() => void refresh(), interval);
-            timer.unref();
+            // After a failure the next poll waits longer: exponential up to five minutes, or what GitHub asked for.
+            const next = (): void => {
+              if (closed) return;
+              const delay = failures === 0 ? interval : backoffDelay(failures, interval, retryAfterMs);
+              timer = setTimeout(() => void refresh().finally(next), delay);
+              timer.unref();
+            };
+            next();
           }
           resolve({ port: (s.address() as AddressInfo).port, hostname });
         });
       });
     },
     close() {
-      if (timer) clearInterval(timer);
+      closed = true;
+      if (timer) clearTimeout(timer);
       timer = undefined;
       const s = server;
       server = undefined;

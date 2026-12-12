@@ -11,7 +11,7 @@ COPY dist ./dist
 
 # Runs as the image's non-root user (uid 65532). Secrets come from the environment at run time:
 # SWITCH_TOKEN_<PROJECT>_<ENV>, SWITCH_SERVER_TOKEN_<PROJECT>_<ENV>, and for the GitHub source
-# SWITCH_GITHUB_REPOSITORY and SWITCH_GITHUB_TOKEN. Mount a snapshot and set SWITCH_SNAPSHOT_FILE
+# SWITCH_GITHUB_REPOSITORY and SWITCH_GITHUB_TOKEN (or SWITCH_GITHUB_APP_ID with SWITCH_GITHUB_APP_PRIVATE_KEY). Mount a snapshot and set SWITCH_SNAPSHOT_FILE
 # for the file source.
 ENV NODE_ENV=production \
     SWITCH_HOST=0.0.0.0 \
