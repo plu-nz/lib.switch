@@ -63,6 +63,7 @@ describe("parseConfigText", () => {
     ["version 2", VALID.replace("version: 1", "version: 2"), "/version"],
     ["bad repository", VALID.replace("plu-nz/ops.switch", "ops.switch"), "/repository"],
     ["http address", VALID.replace("https://switch.plu.nz", "http://switch.plu.nz"), "/address"],
+    ["uppercase address", VALID.replace("https://switch.plu.nz", "https://Switch.plu.nz"), "/address"],
     ["address with path", VALID.replace("https://switch.plu.nz", "https://switch.plu.nz/x"), "/address"],
     ["unknown runtime", VALID.replace("runtime: cloudflare", "runtime: deno"), "/runtime"],
     ["bad worker name", VALID.replace("worker_name: switch", "worker_name: Switch_1"), "/cloudflare/worker_name"],

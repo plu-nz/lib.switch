@@ -49,7 +49,9 @@ export function githubAppUrl(input: GithubAppInput): { url: string; name: string
   }
   if (input.org !== undefined && !ORG_RE.test(input.org)) problems.push(`invalid organization "${input.org}"`);
   const name = (input.name ?? `Switch ${input.backend ? "backend " : ""}${origin?.host ?? ""}`).trim();
-  if (name === "" || name.length > NAME_MAX) problems.push(`--name must be 1 to ${NAME_MAX} characters`);
+  if (name === "" || name.length > NAME_MAX) {
+    problems.push(`--name must be 1 to ${NAME_MAX} characters${input.name === undefined ? ` (the default "${name}" is ${name.length}; pass --name)` : ""}`);
+  }
   if (problems.length > 0 || !origin) throw new CompileError(problems);
 
   const base = origin.origin;
