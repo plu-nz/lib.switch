@@ -3,6 +3,8 @@
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
 ## Unreleased
+### Changed
+- Docs: how to give the GitHub App key to the container image (uid 65532 must be able to read a mounted key file).
 
 ## 0.4.1 - 2026-12-12
 ### Added
