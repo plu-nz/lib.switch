@@ -1,7 +1,7 @@
 import { For, Match, Show, Switch, createMemo, createSignal } from "solid-js";
-import { Button, Card, LinkButton, Theme } from "@plunz/storybook";
+import { Theme, LinkButton } from "@plunz/storybook";
 import { PANEL_LOGIN_PATH, type PanelChange, type PanelState } from "../../contract.js";
-import { SwitchButton } from "./components.js";
+import { IconButton } from "./components.js";
 import {
   ChangeDialog,
   CreateFlagDialog,
@@ -10,80 +10,76 @@ import {
   DescribeDialog,
   FallbackDialog,
 } from "./dialogs.js";
-import { LOCALES, LOCALE_NAMES, locale, setLocale, t, type Locale } from "./i18n/index.js";
-import type { ChangeStatus, Store } from "./store.js";
-type Dialog =
-  | { kind: "change"; project: string; flag: string; environment: string; enabled: boolean }
-  | { kind: "createFlag"; project: string }
-  | { kind: "describe"; project: string; flag: string }
-  | { kind: "delete"; project: string; flag: string }
-  | { kind: "createProject" };
-const statusKey = {
-  committing: "status.committing",
-  waitingDeploy: "status.waitingDeploy",
-  deploying: "status.deploying",
-  propagating: "status.propagating",
-  live: "status.live",
-  failed: "status.failed",
-  timeout: "status.timeout",
-  opened: "status.pullRequest",
-} as const;
-function StatusBar(props: { status: ChangeStatus; onDismiss: () => void }) {
-  const done = () => ["live", "failed", "timeout", "opened"].includes(props.status.step);
-  const text = () =>
-    t(statusKey[props.status.step], { number: props.status.pullRequest?.number ?? 0 }) +
-    (props.status.sha ? ` ${t("status.committed", { sha: props.status.sha.slice(0, 7) })}` : "");
-  return (
-    <div
-      class="sw-status"
-      data-step={props.status.step}
-      role="status"
-      aria-live="polite"
-    >
-      <span class="sw-status__text">{text()}</span>
-      <Show when={props.status.pullRequest}>
-        {(pr) => (
-          <a href={pr().url} target="_blank" rel="noopener noreferrer">{t("status.viewPullRequest")}</a>
-        )}
-      </Show>
-      <Show when={props.status.runUrl}>
-        {(url) => (
-          <a href={url()} target="_blank" rel="noopener noreferrer">{t("status.viewRun")}</a>
-        )}
-      </Show>
-      <Show when={done()}>
-        <Button variant="ghost" size="sm" onClick={props.onDismiss}>{t("status.dismiss")}</Button>
-      </Show>
-    </div>
-  );
-}
+import type { Dialog } from "./dialog-types.js";
+import { NO_FILTERS, visibleProjects, type Filters } from "./filters.js";
+import { ProjectSection } from "./flags.js";
+import { LOCALES, locale, setLocale, t, type Locale } from "./i18n/index.js";
+import { IconGitHub, IconGlobe, IconRepo, IconSignOut, SwitchMark } from "./icons.js";
+import { PullRequestList, RevisionInfo } from "./side.js";
+import { StatusCard } from "./status-card.js";
+import {
+  EmptyProjects,
+  ErrorNotice,
+  InvalidFilesNotice,
+  LoadErrorState,
+  LoadingState,
+  NoResults,
+  ReadOnlyNotice,
+} from "./states.js";
+import type { Store } from "./store.js";
+import { ActionButtons, Toolbar } from "./toolbar.js";
 function Header(props: { store: Store }) {
   const s = props.store;
   return (
     <header class="sw-header">
-      <h1 class="sw-header__title">{t("app.title")}</h1>
-      <div class="sw-header__tools">
-        <label class="sw-lang">
-          <span class="sw-sr">{t("nav.language")}</span>
-          <select
-            value={locale()}
-            aria-label={t("nav.language")}
-            onChange={(e) => setLocale(e.currentTarget.value as Locale)}
-          >
-            <For each={LOCALES}>{(l) => <option value={l} selected={l === locale()}>{LOCALE_NAMES[l]}</option>}</For>
-          </select>
-        </label>
-        <Show when={s.session()}>
-          {(me) => (
+      <div class="sw-header__inner">
+        <span class="sw-brand">
+          <SwitchMark size={22} />
+          <span class="sw-brand__name">{t("app.title")}</span>
+        </span>
+        <Show when={s.state()}>
+          {(state) => (
             <>
-              <Show when={me().avatarUrl}>
-                <img class="sw-avatar" src={me().avatarUrl} alt="" width="32" height="32" />
+              <span class="sw-header__sep" aria-hidden="true">/</span>
+              <a class="sw-header__repo" href={`https://github.com/${state().repository}`} target="_blank" rel="noopener noreferrer">
+                <IconRepo size={14} />
+                <span class="sw-header__repotext">{state().repository}</span>
+              </a>
+              <Show when={!state().canPush}>
+                <span class="sw-readonly-badge">{t("nav.readOnly")}</span>
               </Show>
-              <span class="sw-login" title={t("nav.signedInAs", { login: me().login })}>{me().login}</span>
-              <Button variant="outline" size="sm" onClick={() => void s.signOut()}>{t("nav.signOut")}</Button>
             </>
           )}
         </Show>
+        <div class="sw-header__tools">
+          <label class="sw-lang">
+            <span class="sw-sr">{t("nav.language")}</span>
+            <IconGlobe size={16} class="sw-lang__icon" />
+            <select
+              class="sw-lang__select"
+              value={locale()}
+              aria-label={t("nav.language")}
+              onChange={(e) => setLocale(e.currentTarget.value as Locale)}
+            >
+              <For each={LOCALES}>{(l) => <option value={l} selected={l === locale()}>{l.toUpperCase()}</option>}</For>
+            </select>
+          </label>
+          <Show when={s.session()}>
+            {(me) => (
+              <>
+                <span class="sw-user" title={t("nav.signedInAs", { login: me().login })}>
+                  <Show when={me().avatarUrl}>
+                    <img class="sw-avatar" src={me().avatarUrl} alt="" width="28" height="28" />
+                  </Show>
+                  <span class="sw-login">{me().login}</span>
+                </span>
+                <IconButton label={t("nav.signOut")} onClick={() => void s.signOut()}>
+                  <IconSignOut size={18} />
+                </IconButton>
+              </>
+            )}
+          </Show>
+        </div>
       </div>
     </header>
   );
@@ -91,157 +87,20 @@ function Header(props: { store: Store }) {
 function SignedOut(props: { store: Store }) {
   return (
     <main class="sw-center">
-      <Card surface="raised" class="sw-signin">
-        <h2>{t("auth.title")}</h2>
+      <div class="sw-signin">
+        <SwitchMark size={32} />
+        <h1 class="sw-signin__title">{t("auth.heading")}</h1>
         <Show when={props.store.signInFailed()}>
-          <p class="sw-error" role="alert">{t("auth.failed")}</p>
+          <p class="sw-callout" data-tone="danger" role="alert">{t("auth.failed")}</p>
         </Show>
-        <Show when={props.store.notice()}>{(n) => <p class="sw-error" role="alert">{n().text}</p>}</Show>
-        <LinkButton href={PANEL_LOGIN_PATH} variant="solid">{t("auth.signIn")}</LinkButton>
-      </Card>
-    </main>
-  );
-}
-function FlagCard(props: {
-  store: Store;
-  state: PanelState;
-  project: string;
-  flag: string;
-  open: (d: Dialog) => void;
-}) {
-  const data = () => props.state.projects[props.project]!;
-  const info = () => data().flags[props.flag]!;
-  const can = () => props.state.canPush && !props.store.busy();
-  return (
-    <Card class="sw-flag" padding="sm">
-      <div class="sw-flag__head">
-        <h4 class="sw-flag__name">{props.flag}</h4>
-        <Show when={props.state.canPush}>
-          <div class="sw-flag__tools">
-            <Button variant="ghost" size="sm" onClick={() => props.open({ kind: "describe", project: props.project, flag: props.flag })}>{t("flag.edit")}</Button>
-            <Button variant="ghost" size="sm" accent="red" onClick={() => props.open({ kind: "delete", project: props.project, flag: props.flag })}>{t("flag.delete")}</Button>
-          </div>
-        </Show>
+        <Show when={props.store.notice()}>{(n) => <p class="sw-callout" data-tone="warning" role="alert">{n().text}</p>}</Show>
+        <LinkButton href={PANEL_LOGIN_PATH} variant="solid" class="sw-signin__button">
+          <IconGitHub size={18} />
+          {t("auth.signIn")}
+        </LinkButton>
+        <p class="sw-hint">{t("auth.note")}</p>
       </div>
-      <p class="sw-flag__desc">{info().description}</p>
-      <ul class="sw-envs">
-        <For each={data().environments}>
-          {(env) => {
-            const st = () => info().states[env]!;
-            const policy = () => props.state.environments[env]?.change ?? "pull_request";
-            return (
-              <li class="sw-env">
-                <div class="sw-env__info">
-                <div class="sw-env__who">
-                  <span class="sw-env__name">{env}</span>
-                  <span class="sw-badge" data-policy={policy()}>
-                    {policy() === "direct" ? t("env.direct") : t("env.pullRequest")}
-                  </span>
-                </div>
-                <span class="sw-env__state" data-on={st().enabled ? "true" : "false"}>
-                  {st().enabled ? t("flag.on") : t("flag.off")}
-                  <Show when={st().rollout < 100}>
-                    <small>{t("flag.rollout", { percent: st().rollout })}</small>
-                  </Show>
-                  <Show when={st().allow}>
-                    <small>{t("flag.allow", { count: st().allow! })}</small>
-                  </Show>
-                  <Show when={st().deny}>
-                    <small>{t("flag.deny", { count: st().deny! })}</small>
-                  </Show>
-                </span>
-                </div>
-                <Show when={props.state.canPush}>
-                  <div class="sw-env__controls">
-                  <SwitchButton
-                    on={st().enabled}
-                    label={`${props.flag} / ${env}: ${st().enabled ? t("flag.on") : t("flag.off")}`}
-                    disabled={!can()}
-                    onToggle={() =>
-                      props.open({ kind: "change", project: props.project, flag: props.flag, environment: env, enabled: !st().enabled })
-                    }
-                  />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={!can()}
-                    aria-label={`${t("flag.change")} ${props.flag} / ${env}`}
-                    onClick={() =>
-                      props.open({ kind: "change", project: props.project, flag: props.flag, environment: env, enabled: st().enabled })
-                    }
-                  >
-                    {t("flag.change")}
-                  </Button>
-                  </div>
-                </Show>
-              </li>
-            );
-          }}
-        </For>
-      </ul>
-    </Card>
-  );
-}
-function Projects(props: { store: Store; state: PanelState; open: (d: Dialog) => void }) {
-  const names = createMemo(() => Object.keys(props.state.projects).sort());
-  return (
-    <>
-      <Show when={!props.state.canPush}>
-        <p class="sw-banner" role="note">{t("state.readOnly")}</p>
-      </Show>
-      <For each={props.state.invalid}>
-        {(i) => <p class="sw-error" role="alert">{t("state.invalidFile", { file: i.file, problems: i.problems.join("; ") })}</p>}
-      </For>
-      <Show when={names().length === 0}>
-        <p class="sw-hint">{t("state.noProjects")}</p>
-      </Show>
-      <For each={names()}>
-        {(project) => {
-          const flags = () => Object.keys(props.state.projects[project]!.flags).sort();
-          return (
-            <section class="sw-project" aria-labelledby={`p-${project}`}>
-              <div class="sw-project__head">
-                <h3 id={`p-${project}`}>{project}</h3>
-                <span class="sw-hint">{t("project.flags", { count: flags().length })}</span>
-                <Show when={props.state.canPush}>
-                  <Button variant="outline" size="sm" disabled={props.store.busy()} onClick={() => props.open({ kind: "createFlag", project })}>
-                    {t("flag.new")}
-                  </Button>
-                </Show>
-              </div>
-              <Show when={flags().length === 0}>
-                <p class="sw-hint">{t("state.empty")}</p>
-              </Show>
-              <div class="sw-flags">
-                <For each={flags()}>
-                  {(flag) => <FlagCard store={props.store} state={props.state} project={project} flag={flag} open={props.open} />}
-                </For>
-              </div>
-            </section>
-          );
-        }}
-      </For>
-      <Show when={props.state.canPush}>
-        <div class="sw-project__new">
-          <Button variant="outline" disabled={props.store.busy()} onClick={() => props.open({ kind: "createProject" })}>{t("project.new")}</Button>
-        </div>
-      </Show>
-      <section class="sw-prs" aria-labelledby="sw-prs-title">
-        <h3 id="sw-prs-title">{t("pr.title")}</h3>
-        <Show when={props.state.pullRequests.length > 0} fallback={<p class="sw-hint">{t("pr.none")}</p>}>
-          <ul>
-            <For each={props.state.pullRequests}>
-              {(pr) => (
-                <li>
-                  <a href={pr.url} target="_blank" rel="noopener noreferrer">#{pr.number} {pr.title}</a>{" "}
-                  <span class="sw-hint">{t("pr.by", { author: pr.author })}</span>
-                </li>
-              )}
-            </For>
-          </ul>
-        </Show>
-      </section>
-    </>
+    </main>
   );
 }
 function Dialogs(props: { store: Store; state: PanelState; dialog: Dialog | undefined; close: () => void }) {
@@ -272,7 +131,7 @@ function Dialogs(props: { store: Store; state: PanelState; dialog: Dialog | unde
               )}
             </Match>
             <Match when={d().kind === "createFlag" && (d() as Extract<Dialog, { kind: "createFlag" }>)}>
-              {(c) => <CreateFlagDialog {...base()} project={c().project} data={project(c().project)} />}
+              {(c) => <CreateFlagDialog {...base()} project={c().project} projects={props.state.projects} />}
             </Match>
             <Match when={d().kind === "describe" && (d() as Extract<Dialog, { kind: "describe" }>)}>
               {(c) => <DescribeDialog {...base()} project={c().project} data={project(c().project)} flag={c().flag} />}
@@ -297,44 +156,91 @@ function Dialogs(props: { store: Store; state: PanelState; dialog: Dialog | unde
 }
 function Ready(props: { store: Store; state: PanelState }) {
   const [dialog, setDialog] = createSignal<Dialog | undefined>(undefined);
+  const [filters, setFilters] = createSignal<Filters>(NO_FILTERS);
+  const views = createMemo(() => visibleProjects(props.state, filters()));
+  const count = () => views().reduce((n, v) => n + v.flags.length, 0);
+  const projectNames = () => Object.keys(props.state.projects).sort();
+  const newFlag = () => {
+    const project = filters().project || projectNames()[0];
+    if (project) setDialog({ kind: "createFlag", project });
+  };
+  const newProject = () => setDialog({ kind: "createProject" });
   return (
-    <main class="sw-main">
-      <div class="sw-repo">
-        <span class="sw-hint">{props.state.repository}</span>
-        <Button variant="ghost" size="sm" onClick={() => void props.store.reload()}>{t("state.reload")}</Button>
+    <>
+      <main class="sw-main">
+        <div class="sw-content">
+          <h1 class="sw-sr">{t("auth.title")}</h1>
+          <Show when={!props.state.canPush}>
+            <ReadOnlyNotice />
+          </Show>
+          <Show when={props.state.invalid.length > 0}>
+            <InvalidFilesNotice items={props.state.invalid} />
+          </Show>
+          <Show when={props.store.notice()}>
+            {(n) => <ErrorNotice text={n().text} conflict={n().text === t("conflict.message")} onDismiss={() => props.store.dismissNotice()} />}
+          </Show>
+          <Show
+            when={projectNames().length > 0}
+            fallback={<EmptyProjects canPush={props.state.canPush} busy={props.store.busy()} onNew={newProject} />}
+          >
+            <Toolbar
+              filters={filters()}
+              projects={projectNames()}
+              count={count()}
+              canPush={props.state.canPush}
+              busy={props.store.busy()}
+              onChange={setFilters}
+              onNewFlag={newFlag}
+              onNewProject={newProject}
+            />
+            <Show when={views().length > 0} fallback={<NoResults onClear={() => setFilters(NO_FILTERS)} />}>
+              <For each={views()}>
+                {(view) => <ProjectSection store={props.store} state={props.state} view={view} open={setDialog} />}
+              </For>
+            </Show>
+          </Show>
+        </div>
+        <aside class="sw-aside" aria-label={t("aside.label")}>
+          <RevisionInfo
+            repository={props.state.repository}
+            revision={props.state.revision}
+            live={props.store.live()}
+            onReload={() => void props.store.reload()}
+          />
+          <PullRequestList items={props.state.pullRequests} />
+        </aside>
+      </main>
+      <div class="sw-dock">
+        <div class="sw-dock__status" role="status" aria-live="polite">
+          <Show when={props.store.status()}>
+            {(st) => <StatusCard status={st()} onDismiss={() => props.store.dismissStatus()} />}
+          </Show>
+        </div>
+        <Show when={props.state.canPush && projectNames().length > 0}>
+          <div class="sw-actionbar">
+            <ActionButtons busy={props.store.busy()} noProjects={false} onNewFlag={newFlag} onNewProject={newProject} />
+          </div>
+        </Show>
       </div>
-      <Show when={props.store.notice()}>
-        {(n) => (
-          <p class="sw-error" role="alert">
-            {n().text}{" "}
-            <Button variant="ghost" size="sm" onClick={() => props.store.dismissNotice()}>{t("status.dismiss")}</Button>
-          </p>
-        )}
-      </Show>
-      <Show when={props.store.status()}>
-        {(st) => <StatusBar status={st()} onDismiss={() => props.store.dismissStatus()} />}
-      </Show>
-      <Projects store={props.store} state={props.state} open={setDialog} />
       <Dialogs store={props.store} state={props.state} dialog={dialog()} close={() => setDialog(undefined)} />
-    </main>
+    </>
   );
 }
 export function App(props: { store: Store }) {
   const s = props.store;
   return (
-    <Theme mode="system" accent="green" shape="rounded" class="sw-app">
+    <Theme mode="system" accent="blue" shape="rounded" class="sw-app">
       <Header store={s} />
       <Switch>
         <Match when={s.phase() === "loading"}>
-          <p class="sw-center sw-hint" role="status">{t("app.loading")}</p>
+          <main class="sw-center"><LoadingState /></main>
         </Match>
         <Match when={s.phase() === "signedOut"}>
           <SignedOut store={s} />
         </Match>
         <Match when={s.phase() === "failed"}>
           <main class="sw-center">
-            <Show when={s.notice()}>{(n) => <p class="sw-error" role="alert">{n().text}</p>}</Show>
-            <Button variant="outline" onClick={() => void s.init()}>{t("state.retry")}</Button>
+            <LoadErrorState text={s.notice()?.text} onRetry={() => void s.init()} />
           </main>
         </Match>
         <Match when={s.phase() === "ready" && s.state()}>{(state) => <Ready store={s} state={state()} />}</Match>

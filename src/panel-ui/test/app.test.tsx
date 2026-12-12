@@ -20,6 +20,14 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
+const click = (el: Element) => (el as HTMLElement).click();
+const button = (root: Element, name: string) =>
+  [...root.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent ?? "").trim().startsWith(name))!;
+function type(input: HTMLInputElement, value: string) {
+  input.value = value;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 async function mount(state = makeState()) {
   setLocale("en");
   const api = fakeApi(state);
@@ -49,6 +57,136 @@ describe("App", () => {
     expect(root.querySelectorAll('[role="switch"]')).toHaveLength(0);
     expect(root.querySelector('[role="note"]')).not.toBeNull();
     expect(root.textContent).toContain("checkout");
+  });
+  it("narrows the list by search and offers to clear it", async () => {
+    const { root } = await mount();
+    const search = root.querySelector<HTMLInputElement>('input[type="search"]')!;
+    type(search, "bann");
+    await tick();
+    expect(root.querySelectorAll(".sw-flag__name")).toHaveLength(1);
+    expect(root.querySelector(".sw-flag__name")?.textContent).toBe("banner");
+    expect(root.querySelector(".sw-toolbar__count")?.textContent).toBe("1 flag");
+    expect(root.querySelector(".sw-toolbar__count")?.getAttribute("aria-live")).toBe("polite");
+    type(search, "zzz");
+    await tick();
+    expect(root.querySelector(".sw-flag__name")).toBeNull();
+    expect(root.textContent).toContain("No flags match these filters.");
+    click(button(root, "Clear filters"));
+    await tick();
+    expect(root.querySelectorAll(".sw-flag__name")).toHaveLength(2);
+  });
+  it("filters by On in prod and Partial rollout", async () => {
+    const state = makeState();
+    state.projects["shop"]!.flags["banner"]!.states["production"] = { enabled: true, rollout: 40 };
+    const { root } = await mount(state);
+    const chip = (name: string) => button(root, name);
+    expect(chip("On in prod").getAttribute("aria-pressed")).toBe("false");
+    click(chip("On in prod"));
+    await tick();
+    expect(chip("On in prod").getAttribute("aria-pressed")).toBe("true");
+    expect([...root.querySelectorAll(".sw-flag__name")].map((e) => e.textContent)).toEqual(["banner"]);
+    click(chip("Partial rollout"));
+    await tick();
+    expect([...root.querySelectorAll(".sw-flag__name")].map((e) => e.textContent)).toEqual(["banner"]);
+    click(chip("On in prod"));
+    await tick();
+    expect(root.querySelectorAll(".sw-flag__name")).toHaveLength(1);
+  });
+  it("marks the serious environment and shows allow and deny chips with titles", async () => {
+    const state = makeState();
+    state.projects["shop"]!.flags["checkout"]!.states["production"] = { enabled: true, rollout: 50, allow: 2, deny: 1 };
+    const { root } = await mount(state);
+    expect(root.querySelectorAll('.sw-env[data-serious="true"]').length).toBe(2);
+    const chips = [...root.querySelectorAll(".sw-chip")];
+    expect(chips.map((c) => c.textContent)).toEqual(["2 allow", "1 deny"]);
+    expect(chips[0]!.getAttribute("title")).toContain("always on");
+  });
+  it("opens the change dialog from the switch without changing anything", async () => {
+    const { root, api } = await mount();
+    click(root.querySelector('[role="switch"][aria-label="banner / staging: Off"]')!);
+    await tick();
+    const dialog = root.querySelector("dialog")!;
+    expect(dialog.textContent).toContain("shop/staging/banner: Off 100% → On 100%");
+    expect(api.changes).toHaveLength(0);
+    expect(dialog.querySelector('input[type="radio"][name^="state-"]:checked')?.parentElement?.textContent).toContain("On");
+  });
+  it("keeps edit and delete in an accessible menu", async () => {
+    const { root } = await mount();
+    const trigger = root.querySelector<HTMLButtonElement>('button[aria-label="Actions for banner"]')!;
+    expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(root.querySelector('[role="menu"]')).toBeNull();
+    click(trigger);
+    await tick();
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    const items = [...root.querySelectorAll('[role="menu"] [role="menuitem"]')].map((e) => e.textContent);
+    expect(items).toEqual(["Edit description", "Delete"]);
+    trigger.parentElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await tick();
+    expect(root.querySelector('[role="menu"]')).toBeNull();
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    click(trigger);
+    await tick();
+    click(root.querySelectorAll<HTMLElement>('[role="menuitem"]')[1]!);
+    await tick();
+    expect(root.querySelector("dialog")?.textContent).toContain("Delete banner");
+    expect(root.querySelector('[role="menu"]')).toBeNull();
+  });
+  it("shows the revision shown and the live one, and tolerates a missing healthz", async () => {
+    const { root } = await mount();
+    const card = root.querySelector('section[aria-label="Revision"]')!;
+    expect(card.textContent).toContain("Showing main at");
+    expect(card.textContent).toContain("bbbbbbb");
+    expect(card.textContent).toContain("(same as shown)");
+    const api = fakeApi();
+    api.next.health = async () => {
+      throw apiError(0, "network");
+    };
+    const store = createStore({ api });
+    const other = document.createElement("div");
+    document.body.append(other);
+    const stop = render(() => <App store={store} />, other);
+    await store.init();
+    await tick();
+    expect(other.querySelector('section[aria-label="Revision"]')?.textContent).toContain("Unavailable");
+    stop();
+  });
+  it("follows a direct change with a Commit, Deploy, Live stepper in a status region", async () => {
+    const { root, api } = await mount();
+    expect(root.querySelector('[role="status"][aria-live="polite"]')).not.toBeNull();
+    click(root.querySelector('[role="switch"][aria-label="banner / staging: Off"]')!);
+    await tick();
+    root.querySelector("dialog form")!.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    await tick();
+    await tick();
+    expect(api.changes).toHaveLength(1);
+    const steps = [...root.querySelectorAll(".sw-step")].map((s) => [s.querySelector(".sw-step__label")?.textContent?.trim(), s.getAttribute("data-state")]);
+    expect(steps.map((s) => s[0]?.replace(/\s*\(.*\)$/, ""))).toEqual(["Commit", "Deploy", "Live"]);
+    expect(root.querySelector(".sw-statuscard")?.textContent).toMatch(/Committed|Live|Waiting/);
+    click(button(root, "Dismiss"));
+    await tick();
+    expect(root.querySelector(".sw-statuscard")).toBeNull();
+  });
+  it("shows a pull request status without a stepper, with its link", async () => {
+    const { root, api } = await mount();
+    api.next.change = async () => ({
+      route: "pull_request",
+      file: "flags/shop.yaml",
+      sha: "f2",
+      commit: { sha: "c".repeat(40), url: "u" },
+      pullRequest: { number: 12, url: "https://github.com/a/b/pull/12", branch: "switch/x" },
+    });
+    click(root.querySelector('button[aria-label^="Change checkout / production"]')!);
+    await tick();
+    click(root.querySelector('dialog input[type="radio"][name^="state-"]:not(:checked)')!);
+    await tick();
+    root.querySelector("dialog form")!.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    await tick();
+    await tick();
+    const card = root.querySelector(".sw-statuscard")!;
+    expect(card.textContent).toContain("Pull request #12 opened.");
+    expect(card.querySelector(".sw-steps")).toBeNull();
+    expect(card.querySelector('a[href="https://github.com/a/b/pull/12"]')).not.toBeNull();
   });
   it("shows the sign-in link when signed out", async () => {
     setLocale("en");

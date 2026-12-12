@@ -19,6 +19,8 @@ export interface Store {
   notice(): Notice;
   status(): ChangeStatus | undefined;
   busy(): boolean;
+  /** Revision the Worker serves (`/healthz`); undefined until known or when the call fails. */
+  live(): string | undefined;
   /** A change that GitHub refused because main is protected, waiting for the user to accept a pull request. */
   fallback(): PanelChange | undefined;
   signInFailed(): boolean;
@@ -69,6 +71,7 @@ export function createStore(options: StoreOptions): Store {
   const [notice, setNotice] = createSignal<Notice>(undefined);
   const [status, setStatus] = createSignal<ChangeStatus | undefined>(undefined);
   const [busy, setBusy] = createSignal(false);
+  const [live, setLive] = createSignal<string | undefined>(undefined);
   const [fallback, setFallback] = createSignal<PanelChange | undefined>(undefined);
   const [signInFailed, setSignInFailed] = createSignal(options.authFailed === true);
   let generation = 0; // a new change cancels the previous deploy poll
@@ -81,11 +84,21 @@ export function createStore(options: StoreOptions): Store {
     setPhase("signedOut");
     if (expired) setNotice({ kind: "error", text: t("auth.expired") });
   };
+  /** Reads the served revision; any failure leaves it unknown, which the page shows as such. */
+  async function loadLive(): Promise<void> {
+    try {
+      const h = await api.health();
+      setLive(typeof h.revision === "string" ? h.revision : undefined);
+    } catch {
+      setLive(undefined);
+    }
+  }
   /** Loads the state; returns false when the user was signed out or the load failed. */
   async function load(): Promise<boolean> {
     try {
       setState(await api.state());
       setPhase("ready");
+      void loadLive();
       return true;
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) signedOut(true);
@@ -113,7 +126,10 @@ export function createStore(options: StoreOptions): Store {
       if (mine !== generation || stopped) return;
       try {
         const d = await api.deploys(sha);
-        if (d.live) return set({ step: "live", ...(d.run ? { runUrl: d.run.url } : {}) });
+        if (d.live) {
+          void loadLive();
+          return set({ step: "live", ...(d.run ? { runUrl: d.run.url } : {}) });
+        }
         if (!d.run) set({ step: "waitingDeploy" });
         else if (d.run.status !== "completed") set({ step: "deploying", runUrl: d.run.url });
         else if (d.run.conclusion === "success") set({ step: "propagating", runUrl: d.run.url });
@@ -164,6 +180,7 @@ export function createStore(options: StoreOptions): Store {
     notice,
     status,
     busy,
+    live,
     fallback,
     signInFailed,
     async init() {

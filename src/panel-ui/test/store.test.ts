@@ -14,6 +14,21 @@ describe("store", () => {
     expect(store.session()?.login).toBe("octo");
     store.stop();
   });
+  it("reads the served revision from /healthz without a contract change, and tolerates a failure", async () => {
+    const api = fakeApi();
+    const store = createStore({ api });
+    await store.init();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(store.live()).toBe("b".repeat(40));
+    api.next.health = async () => {
+      throw apiError(0, "network");
+    };
+    await store.reload();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(store.live()).toBeUndefined();
+    expect(store.phase()).toBe("ready");
+    store.stop();
+  });
   it("shows the sign-in view on 401 without loading the state", async () => {
     const api = fakeApi();
     api.next.session = async () => {

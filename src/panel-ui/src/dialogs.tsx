@@ -1,5 +1,5 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
-import { TextField } from "@plunz/storybook";
+import type { JSX } from "@solidjs/web";
 import {
   FLAG_RE,
   MAX_DESCRIPTION_LENGTH,
@@ -8,8 +8,9 @@ import {
   type PanelProject,
   type PanelState,
 } from "../../contract.js";
-import { DialogActions, Modal, SwitchButton } from "./components.js";
+import { DialogActions, Field, Modal, Notice, PolicyBadge, SwitchButton } from "./components.js";
 import { t } from "./i18n/index.js";
+import { IconCommit, IconPower, IconPullRequest } from "./icons.js";
 type Env = PanelState["environments"][string];
 export interface DialogProps {
   onClose: () => void;
@@ -18,6 +19,25 @@ export interface DialogProps {
   busy: boolean;
 }
 const onOff = (on: boolean) => (on ? t("flag.on") : t("flag.off"));
+function RouteOption(props: {
+  name: string;
+  checked: boolean;
+  title: string;
+  detail: string;
+  icon: JSX.Element;
+  danger?: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <label class="sw-route" data-checked={props.checked ? "true" : "false"} data-danger={props.danger ? "true" : undefined}>
+      <input type="radio" name={props.name} checked={props.checked} onChange={() => props.onSelect()} />
+      <span class="sw-route__text">
+        <span class="sw-route__title">{props.icon}{props.title}</span>
+        <span class="sw-route__detail">{props.detail}</span>
+      </span>
+    </label>
+  );
+}
 export function ChangeDialog(
   props: DialogProps & { project: string; data: PanelProject; flag: string; environment: string; policy: Env; enabled: boolean },
 ) {
@@ -37,6 +57,12 @@ export function ChangeDialog(
     !enabled() &&
     !rolloutChanged();
   const effectiveRoute = () => (route() === "emergency_off" && !emergency() ? "policy" : route());
+  const confirm = () =>
+    effectiveRoute() === "emergency_off"
+      ? t("change.confirmEmergency")
+      : effectiveRoute() === "pull_request" || props.policy.change === "pull_request"
+        ? t("change.confirmPullRequest")
+        : t("change.confirmDirect");
   const submit = async (e: Event) => {
     e.preventDefault();
     if (!changed() || !rolloutValid() || props.busy) return;
@@ -53,10 +79,20 @@ export function ChangeDialog(
     if (await props.onSubmit(change)) props.onClose();
   };
   const name = `route-${props.flag}`;
+  const stateName = `state-${props.flag}`;
   return (
-    <Modal title={t("change.title", { flag: props.flag, environment: props.environment })} onClose={props.onClose}>
+    <Modal
+      title={t("change.title", { flag: props.flag, environment: props.environment })}
+      description={
+        <span class="sw-dialog__env">
+          <span class="sw-mono">{props.environment}</span>
+          <PolicyBadge policy={props.policy.change} />
+        </span>
+      }
+      onClose={props.onClose}
+    >
       <form class="sw-form" onSubmit={submit}>
-        <p class="sw-summary">
+        <p class="sw-summary sw-mono">
           {t("change.summary", {
             project: props.project,
             environment: props.environment,
@@ -65,70 +101,114 @@ export function ChangeDialog(
             to: `${onOff(enabled())} ${rolloutValid() ? rolloutValue() : "?"}%`,
           })}
         </p>
-        <div class="sw-row">
-          <span id="sw-enabled-label">{t("change.enabled")}</span>
-          <SwitchButton on={enabled()} label={t("change.enabled")} onToggle={() => setEnabled(!enabled())} />
-        </div>
-        <TextField
+        <fieldset class="sw-fieldset">
+          <legend>{t("change.state")}</legend>
+          <div class="sw-seg">
+            <For each={[true, false]}>
+              {(v) => (
+                <label class="sw-seg__item" data-checked={enabled() === v ? "true" : "false"} data-on={v ? "true" : "false"}>
+                  <input type="radio" name={stateName} checked={enabled() === v} onChange={() => setEnabled(v)} />
+                  <span class="sw-seg__dot" aria-hidden="true" />
+                  {onOff(v)}
+                </label>
+              )}
+            </For>
+          </div>
+        </fieldset>
+        <Field
           label={t("change.rollout")}
+          hint={t("change.rolloutHint")}
+          mono
+          suffix="%"
           inputmode="numeric"
           value={rollout()}
-          onInput={(e) => setRollout(e.currentTarget.value)}
+          onInput={setRollout}
           error={rolloutValid() ? undefined : t("change.invalidRollout")}
         />
-        <fieldset class="sw-radios">
-          <legend>{t("change.route")}</legend>
-          <Show
-            when={props.policy.change === "direct"}
-            fallback={
-              <label>
-                <input type="radio" name={name} checked={effectiveRoute() === "policy"} onChange={() => setRoute("policy")} />
-                {t("change.routePullRequest")}
-              </label>
-            }
-          >
-            <label>
-              <input type="radio" name={name} checked={effectiveRoute() === "policy"} onChange={() => setRoute("policy")} />
-              {t("change.routeDirect")}
-            </label>
-            <label>
-              <input type="radio" name={name} checked={effectiveRoute() === "pull_request"} onChange={() => setRoute("pull_request")} />
-              {t("change.routePullRequest")}
-            </label>
-          </Show>
-          <Show when={emergency()}>
-            <label>
-              <input type="radio" name={name} checked={effectiveRoute() === "emergency_off"} onChange={() => setRoute("emergency_off")} />
-              {t("change.routeEmergency")}
-            </label>
-          </Show>
-        </fieldset>
-        <Show when={!changed()}>
-          <p class="sw-hint">{t("change.noChange")}</p>
+        <Show
+          when={changed()}
+          fallback={
+            <Notice title={t("change.noChange")}>{t("change.noChangeDetail")}</Notice>
+          }
+        >
+          <fieldset class="sw-fieldset">
+            <legend>{t("change.route")}</legend>
+            <div class="sw-routes">
+              <Show
+                when={props.policy.change === "direct"}
+                fallback={
+                  <RouteOption
+                    name={name}
+                    checked={effectiveRoute() === "policy"}
+                    title={t("change.routePullRequest")}
+                    detail={t("change.routePullRequestDetail")}
+                    icon={<IconPullRequest size={15} />}
+                    onSelect={() => setRoute("policy")}
+                  />
+                }
+              >
+                <RouteOption
+                  name={name}
+                  checked={effectiveRoute() === "policy"}
+                  title={t("change.routeDirect")}
+                  detail={t("change.routeDirectDetail")}
+                  icon={<IconCommit size={15} />}
+                  onSelect={() => setRoute("policy")}
+                />
+                <RouteOption
+                  name={name}
+                  checked={effectiveRoute() === "pull_request"}
+                  title={t("change.routePullRequest")}
+                  detail={t("change.routePullRequestDetail")}
+                  icon={<IconPullRequest size={15} />}
+                  onSelect={() => setRoute("pull_request")}
+                />
+              </Show>
+              <Show when={emergency()}>
+                <RouteOption
+                  name={name}
+                  danger
+                  checked={effectiveRoute() === "emergency_off"}
+                  title={t("change.routeEmergency")}
+                  detail={t("change.routeEmergencyDetail", { environment: props.environment })}
+                  icon={<IconPower size={15} />}
+                  onSelect={() => setRoute("emergency_off")}
+                />
+              </Show>
+            </div>
+          </fieldset>
         </Show>
-        <DialogActions confirm={t("change.confirm")} onCancel={props.onClose} disabled={!changed() || !rolloutValid() || props.busy} />
+        <DialogActions
+          confirm={confirm()}
+          onCancel={props.onClose}
+          danger={effectiveRoute() === "emergency_off"}
+          disabled={!changed() || !rolloutValid() || props.busy}
+        />
       </form>
     </Modal>
   );
 }
-export function CreateFlagDialog(props: DialogProps & { project: string; data: PanelProject }) {
+export function CreateFlagDialog(props: DialogProps & { project: string; projects: Record<string, PanelProject> }) {
+  const [project, setProject] = createSignal(props.project);
+  const data = () => props.projects[project()]!;
   const [name, setName] = createSignal("");
   const [description, setDescription] = createSignal("");
   const [touched, setTouched] = createSignal(false);
   const [states, setStates] = createSignal<Record<string, boolean>>({});
-  const nameOk = () => FLAG_RE.test(name()) && !(name() in props.data.flags);
+  const names = () => Object.keys(props.projects).sort();
+  const nameOk = () => FLAG_RE.test(name()) && !(name() in data().flags);
   const descOk = () => description().trim().length >= 1 && description().length <= MAX_DESCRIPTION_LENGTH;
   const submit = async (e: Event) => {
     e.preventDefault();
     setTouched(true);
     if (!nameOk() || !descOk() || props.busy) return;
     const initial = Object.fromEntries(
-      props.data.environments.filter((env) => states()[env]).map((env) => [env, { enabled: true }]),
+      data().environments.filter((env) => states()[env]).map((env) => [env, { enabled: true }]),
     );
     const ok = await props.onSubmit({
       type: "create_flag",
-      project: props.project,
-      sha: props.data.sha,
+      project: project(),
+      sha: data().sha,
       flag: name(),
       description: description().trim(),
       ...(Object.keys(initial).length ? { states: initial } : {}),
@@ -136,39 +216,47 @@ export function CreateFlagDialog(props: DialogProps & { project: string; data: P
     if (ok) props.onClose();
   };
   return (
-    <Modal title={t("create.flagTitle", { project: props.project })} onClose={props.onClose}>
+    <Modal title={t("create.flagTitle", { project: project() })} onClose={props.onClose}>
       <form class="sw-form" onSubmit={submit}>
-        <TextField
+        <Show when={names().length > 1}>
+          <div class="sw-field">
+            <label for="sw-new-flag-project" class="sw-field__label">{t("toolbar.project")}</label>
+            <select id="sw-new-flag-project" class="sw-select" value={project()} onChange={(e) => (setProject(e.currentTarget.value), setStates({}))}>
+              <For each={names()}>{(p) => <option value={p} selected={p === project()}>{p}</option>}</For>
+            </select>
+          </div>
+        </Show>
+        <Field
           label={t("create.name")}
           hint={t("create.nameHint")}
+          mono
           value={name()}
-          autocapitalize="none"
-          autocomplete="off"
-          spellcheck={false}
-          onInput={(e) => setName(e.currentTarget.value)}
+          onInput={setName}
           error={touched() && !nameOk() ? t("create.nameInvalid") : undefined}
         />
-        <TextField
+        <Field
           label={t("create.description")}
           value={description()}
           maxlength={MAX_DESCRIPTION_LENGTH}
-          onInput={(e) => setDescription(e.currentTarget.value)}
+          onInput={setDescription}
           error={touched() && !descOk() ? t("create.descriptionInvalid") : undefined}
         />
-        <fieldset class="sw-radios">
+        <fieldset class="sw-fieldset">
           <legend>{t("create.initial")}</legend>
-          <For each={props.data.environments}>
-            {(env) => (
-              <div class="sw-row">
-                <span>{env}</span>
-                <SwitchButton
-                  on={!!states()[env]}
-                  label={`${env}: ${onOff(!!states()[env])}`}
-                  onToggle={() => setStates({ ...states(), [env]: !states()[env] })}
-                />
-              </div>
-            )}
-          </For>
+          <div class="sw-initial">
+            <For each={data().environments}>
+              {(env) => (
+                <div class="sw-row">
+                  <span class="sw-mono">{env}</span>
+                  <SwitchButton
+                    on={!!states()[env]}
+                    label={`${env}: ${onOff(!!states()[env])}`}
+                    onToggle={() => setStates({ ...states(), [env]: !states()[env] })}
+                  />
+                </div>
+              )}
+            </For>
+          </div>
         </fieldset>
         <DialogActions confirm={t("create.submit")} onCancel={props.onClose} disabled={props.busy} />
       </form>
@@ -192,13 +280,17 @@ export function DescribeDialog(props: DialogProps & { project: string; data: Pan
     if (done) props.onClose();
   };
   return (
-    <Modal title={t("describe.title", { flag: props.flag })} onClose={props.onClose}>
+    <Modal
+      title={t("describe.title", { flag: props.flag })}
+      description={<span class="sw-mono">{props.project}/{props.flag}</span>}
+      onClose={props.onClose}
+    >
       <form class="sw-form" onSubmit={submit}>
-        <TextField
+        <Field
           label={t("create.description")}
           value={description()}
           maxlength={MAX_DESCRIPTION_LENGTH}
-          onInput={(e) => setDescription(e.currentTarget.value)}
+          onInput={setDescription}
           error={ok() ? undefined : t("create.descriptionInvalid")}
         />
         <DialogActions confirm={t("describe.submit")} onCancel={props.onClose} disabled={!ok() || same() || props.busy} />
@@ -216,21 +308,14 @@ export function DeleteDialog(props: DialogProps & { project: string; data: Panel
     if (done) props.onClose();
   };
   return (
-    <Modal title={t("delete.title", { flag: props.flag })} onClose={props.onClose}>
+    <Modal title={t("delete.title", { flag: props.flag })} danger onClose={props.onClose}>
       <form class="sw-form" onSubmit={submit}>
         <Show
           when={on().length === 0}
-          fallback={<p class="sw-error" role="alert">{t("delete.blocked", { environments: on().join(", ") })}</p>}
+          fallback={<p class="sw-blocked" role="alert">{t("delete.blocked", { environments: on().join(", ") })}</p>}
         >
           <p>{t("delete.warn", { project: props.project })}</p>
-          <TextField
-            label={t("delete.typeName", { flag: props.flag })}
-            value={typed()}
-            autocomplete="off"
-            autocapitalize="none"
-            spellcheck={false}
-            onInput={(e) => setTyped(e.currentTarget.value)}
-          />
+          <Field label={t("delete.typeName", { flag: props.flag })} mono value={typed()} onInput={setTyped} />
         </Show>
         <DialogActions
           confirm={t("delete.submit")}
@@ -255,14 +340,13 @@ export function CreateProjectDialog(props: DialogProps & { existing: string[] })
   return (
     <Modal title={t("create.projectTitle")} onClose={props.onClose}>
       <form class="sw-form" onSubmit={submit}>
-        <TextField
+        <Notice title={t("create.projectNotice")} icon={<IconPullRequest size={18} />} />
+        <Field
           label={t("create.projectName")}
           hint={t("create.projectHint")}
+          mono
           value={name()}
-          autocomplete="off"
-          autocapitalize="none"
-          spellcheck={false}
-          onInput={(e) => setName(e.currentTarget.value)}
+          onInput={setName}
           error={touched() && !ok() ? t("create.projectInvalid") : undefined}
         />
         <DialogActions confirm={t("create.projectSubmit")} onCancel={props.onClose} disabled={props.busy} />
@@ -281,6 +365,7 @@ export function FallbackDialog(props: { onAccept: () => void; onClose: () => voi
         }}
       >
         <p>{t("fallback.body")}</p>
+        <p class="sw-hint">{t("fallback.untouched")}</p>
         <DialogActions confirm={t("fallback.submit")} onCancel={props.onClose} />
       </form>
     </Modal>

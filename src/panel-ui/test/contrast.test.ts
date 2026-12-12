@@ -45,28 +45,47 @@ export function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-// [foreground, background, minimum ratio]. 4.5 for text, 3 for borders, controls and disabled labels.
+// [foreground, background, minimum ratio]. 4.5 for text, 3 for borders, controls, and the meter or step graphics.
 const PAIRS: [string, string, number][] = [
-  ["--plz-text", "--plz-bg", 4.5],
-  ["--plz-text", "--plz-surface", 4.5],
-  ["--plz-muted", "--plz-bg", 4.5],
-  ["--plz-muted", "--plz-surface", 4.5],
-  ["--sw-on-text", "--plz-surface", 4.5],
-  ["--sw-link", "--plz-surface", 4.5],
-  ["--sw-link", "--plz-bg", 4.5],
-  ["--sw-danger", "--plz-surface", 4.5],
-  ["--plz-on-accent", "--plz-accent", 4.5],
-  ["--sw-disabled-text", "--sw-disabled-bg", 3],
-  ["--sw-track-off", "--plz-surface", 3],
-  ["--sw-track-on", "--plz-surface", 3],
-  ["--sw-thumb-off", "--sw-track-off", 3],
-  ["--sw-thumb-on", "--sw-track-on", 3],
-  ["--sw-border", "--plz-surface", 3],
-  ["--sw-border", "--plz-bg", 3],
-  ["--sw-purple", "--plz-surface", 3],
-  ["--sw-danger", "--plz-bg", 3],
-  ["--plz-focus", "--plz-surface", 3],
-  ["--plz-subtle", "--plz-surface", 3],
+  // Body text on every surface it sits on.
+  ["--sw-fg", "--sw-bg", 4.5],
+  ["--sw-fg", "--sw-surface", 4.5],
+  ["--sw-fg", "--sw-surface-2", 4.5],
+  ["--sw-fg", "--sw-accent-subtle", 4.5],
+  ["--sw-fg", "--sw-on-subtle", 4.5],
+  ["--sw-fg", "--sw-prod-subtle", 4.5],
+  ["--sw-fg", "--sw-danger-subtle", 4.5],
+  ["--sw-fg-muted", "--sw-bg", 4.5],
+  ["--sw-fg-muted", "--sw-surface", 4.5],
+  ["--sw-fg-muted", "--sw-surface-2", 4.5],
+  ["--sw-fg-muted", "--sw-prod-subtle", 4.5],
+  ["--sw-fg-muted", "--sw-danger-subtle", 4.5],
+  // Accent: solid buttons, links and the status card links.
+  ["--sw-accent-fg", "--sw-accent", 4.5],
+  ["--sw-accent", "--sw-surface", 4.5],
+  ["--sw-accent", "--sw-bg", 4.5],
+  // On: state text, segmented On, step labels.
+  ["--sw-on-fg", "--sw-surface", 4.5],
+  ["--sw-on-fg", "--sw-bg", 4.5],
+  ["--sw-on-fg", "--sw-on-subtle", 4.5],
+  ["--sw-on-fg", "--sw-prod-subtle", 4.5],
+  // Prod (serious environments, pull request badge).
+  ["--sw-prod-fg", "--sw-prod-subtle", 4.5],
+  ["--sw-prod-fg", "--sw-surface", 4.5],
+  // Danger: delete menu item, errors, failed step, danger button.
+  ["--sw-danger-fg", "--sw-surface", 4.5],
+  ["--sw-danger-fg", "--sw-surface-2", 4.5],
+  ["--sw-danger-fg", "--sw-danger-subtle", 4.5],
+  ["--sw-on-danger", "--sw-danger", 4.5],
+  // Borders and controls: input borders, the switch, focus ring, graphics.
+  ["--sw-border-strong", "--sw-surface", 3],
+  ["--sw-border-strong", "--sw-bg", 3],
+  ["--sw-on", "--sw-surface", 3],
+  ["--sw-surface", "--sw-on", 3],
+  ["--sw-fg-muted", "--sw-surface-2", 3],
+  ["--sw-danger", "--sw-surface", 3],
+  ["--sw-focus", "--sw-surface", 3],
+  ["--sw-focus", "--sw-bg", 3],
 ];
 
 describe.each([
