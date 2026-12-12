@@ -14,6 +14,7 @@ Switch is the PLUNZ feature-flag engine. This repository holds the reusable engi
 - `src/server/panel/`: the panel (assets, GitHub sign-in, session, change engine, panel API). Fetch API and WebCrypto only; GitHub transport is injected.
 - `src/compiler/`: YAML to snapshot, token generation, CLI (`switch`). The only place that may use Node APIs.
 - `.github/workflows/instance-*.yml`: reusable workflows for instances (`workflow_call`), pinned by tag by callers. Same rules as any workflow: actions pinned by SHA, minimal `permissions`, untrusted values only through `env:`.
+- `python/`: the Python SDK (`plunz-switch`, import `plunz_switch`), standard library only at runtime, with its own tests in `python/tests/` that run `test/vectors.json`. Commands in `python/README.md`; CI runs ruff, mypy strict and pytest on 3.11 to 3.14.
 - `schema/flags.schema.json`, `schema/config.schema.json`: YAML structure schemas (flags files, `switch.config.yaml`).
 - `dist/`: generated bundles and declarations, committed.
 - `test/`: Vitest suites and shared vectors.

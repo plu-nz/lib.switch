@@ -25,6 +25,7 @@ Status: 0.3.0-rc.1, the kit plus the panel (a web editor for the flags), see [do
 - **Cloudflare Worker** (`@plunz/switch/cloudflare`): `createSwitchWorker(snapshot)` wires the server to the Worker `env`. `@plunz/switch/worker` is a deprecated alias.
 - **Backend SDK** (`@plunz/switch/backend`): `createSwitchBackend({ project, environment, defaults, source })` with `fromGitHub` (snapshot branch, token or read-only App) or `fromServer` (`/v1/rules`) answers `isEnabled` synchronously, polls with conditional requests, and falls back to the last good rules, then the defaults.
 - **Node server** (`@plunz/switch/node`): `createSwitchNodeServer({ source })` serves the same API on Node from a snapshot file or the GitHub snapshot branch, polls it with ETag and keeps the last good snapshot when a fetch fails. `switch serve` runs it, and the image `ghcr.io/plu-nz/switch` packages it. See [docs/adopting.md](docs/adopting.md#run-your-own-server-runtime-node).
+- **Python SDK** ([python/](python/README.md), `plunz-switch`): `Backend`, `AsyncBackend`, `Client` and `AsyncClient`, standard library only; the same sources as the backend SDK.
 - **SDK** (`@plunz/switch/client`): `createSwitchClient({ url, defaults, token, ... })` (`url` is required) returns a client with `get`, `subscribe`, `ready`, `refresh`, and `close`. Local defaults are mandatory and used when offline or without a token.
 - **Schemas**: `@plunz/switch/schema/flags.schema.json` and `@plunz/switch/schema/config.schema.json` (for `switch.config.yaml`).
 
@@ -44,6 +45,7 @@ See [docs/adopting.md](docs/adopting.md) for the whole path from `switch init` t
 - [docs/](docs/README.md): the [contract](docs/contract.md).
 - [schema/](schema/README.md): JSON Schemas for flags files and `switch.config.yaml`.
 - [src/](src/README.md): contract types, rollout helpers, SDK, server, runtime adapters, compiler.
+- [python/](python/README.md): the Python SDK.
 - [test/](test/README.md): tests and shared vectors.
 - [scripts/](scripts/README.md): build tooling.
 - [dist/](dist/README.md): committed build output.

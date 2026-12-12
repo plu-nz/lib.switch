@@ -9,6 +9,15 @@ Switch 0.4, part 2: the TypeScript backend SDK.
 - `bucketSync` and `isEnabledSync` in the shared evaluation, tested against the same vectors.
 - `switch github-app --backend` prints the registration URL of the read-only backend App.
 
+Switch 0.4, part 3: the Python SDK.
+### Added
+- `python/`: the package `plunz-switch` (import `plunz_switch`), Python 3.11 or later, standard library only at runtime. `Backend` and `AsyncBackend` evaluate locally from `from_server` (`/v1/rules`, server token) or `from_github` (the snapshot branch through the contents API, with a token or a function, or a read-only backend App); `Client` and `AsyncClient` call `/v1/flags` with a client token. Conditional polling (60 s default, 15 s minimum), exponential backoff to 5 minutes with jitter, `Retry-After`, `X-RateLimit-Reset` and `X-Poll-Interval` honoured, a minute for a secondary limit, fail-safe defaults, and a document for another project or environment ignored. asyncio runs the blocking `urllib` calls in `asyncio.to_thread`.
+- The extra `plunz-switch[github-app]` adds `cryptography` for the App JWT (RS256); the installation token is scoped to the one repository with `contents: read`, cached until 5 minutes before it expires and minted again once after a 401.
+- `plunz_switch.bucket`, `is_enabled` and `evaluate`, tested against `test/vectors.json` (list cases included), and `parse_rules`.
+- CI: a Python job (ruff, mypy strict and pytest on 3.11 to 3.14, `python -m build`, and a check that the version equals `package.json`).
+### Not yet
+- The wheel, the sdist and the Pages index belong to the release workstream; adopters install from a checkout until then.
+
 Switch 0.4, part 1: key lists, the rules document, the snapshot branch and runtimes (contract and core).
 Switch 0.4, part 1: key lists, the rules document, the snapshot branch and runtimes (contract and core).
 ### Added
