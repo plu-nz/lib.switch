@@ -81,6 +81,16 @@ function harness(cf: FakeCloudflare, extra: Partial<CliIo> = {}, env: Record<str
 }
 
 describe("switch provision (mocked Cloudflare API)", () => {
+  it("prints the GitHub setup hints unless --no-github is given", async () => {
+    const without = harness(new FakeCloudflare());
+    expect(await run(["provision"], without.io(instance()))).toBe(0);
+    expect(without.text()).toContain("GitHub setup for the deploy workflow");
+    const withFlag = harness(new FakeCloudflare());
+    expect(await run(["provision", "--no-github"], withFlag.io(instance()))).toBe(0);
+    expect(withFlag.text()).not.toMatch(/GitHub setup|gh secret set|gh variable set/);
+    expect(withFlag.text()).toContain("zone ");
+  });
+
   it("sets one hash secret per project and environment and prints the tokens once", async () => {
     const dir = instance();
     const cf = new FakeCloudflare();
@@ -159,7 +169,8 @@ describe("switch provision (mocked Cloudflare API)", () => {
     expect(h.errText()).toContain('Worker "acme-switch" does not exist yet');
     expect(h.errText()).toContain("Push to main");
     expect(cf.calls.some((c) => c.startsWith("PUT"))).toBe(false);
-    expect(h.text()).toContain("gh secret set CLOUDFLARE_API_TOKEN --repo acme/flags");
+    expect(h.errText()).toContain("docs/adopting.md");
+    expect(h.text()).not.toContain("gh secret set");
   });
 
   it("needs the API token and account ID, and never takes the token as an argument", async () => {

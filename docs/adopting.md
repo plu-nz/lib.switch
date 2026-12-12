@@ -139,7 +139,7 @@ Polling is every 60 s by default (minimum 15 s) with conditional requests; the c
 ```toml
 # pyproject.toml (uv)
 [project]
-dependencies = ["plunz-switch[github-app]==0.4.0rc1"]
+dependencies = ["plunz-switch[github-app]==0.4.0"]
 
 [[tool.uv.index]]
 name = "plunz-switch"
@@ -158,16 +158,16 @@ url = "https://plu-nz.github.io/lib.switch/simple/"
 priority = "explicit"
 
 [tool.poetry.dependencies]
-plunz-switch = { version = "0.4.0rc1", source = "plunz-switch", extras = ["github-app"] }
+plunz-switch = { version = "0.4.0", source = "plunz-switch", extras = ["github-app"] }
 ```
 
 ```text
 # requirements.txt (pip); the hash is the content of the release's .sha256 file
-plunz-switch[github-app] @ https://github.com/plu-nz/lib.switch/releases/download/v0.4.0-rc.1/plunz_switch-0.4.0rc1-py3-none-any.whl \
+plunz-switch[github-app] @ https://github.com/plu-nz/lib.switch/releases/download/v0.4.0/plunz_switch-0.4.0-py3-none-any.whl \
     --hash=sha256:<sha256 of the wheel>
 ```
 
-Install the last one with `pip install --require-hashes -r requirements.txt`; `--require-hashes` also needs a hash for every dependency, which `uv pip compile --generate-hashes` or `pip-compile --generate-hashes` writes. A release candidate needs the exact version (`==0.4.0rc1`), or `--pre`.
+Install the last one with `pip install --require-hashes -r requirements.txt`; `--require-hashes` also needs a hash for every dependency, which `uv pip compile --generate-hashes` or `pip-compile --generate-hashes` writes.
 
 The index is explicit on purpose: never use `--extra-index-url`, because a package of the same name on another index would win. Verify a download with `gh attestation verify <file> -R plu-nz/lib.switch`.
 

@@ -437,14 +437,14 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
           if (a.status !== 0 || b.status !== 0) throw new CompileError(["gh could not set the secret or variable"]);
           io.stdout(`set secret CLOUDFLARE_API_TOKEN and variable ${cloudflare.account_id_var} on ${cfg.repository}\n`);
           io.stdout("note: the secret holds the token used for this run; use a token that may deploy the Worker and its custom domain\n");
-        } else {
+        } else if (!parsed.options.has("no-github")) {
           io.stdout(
             `GitHub setup for the deploy workflow (the secret needs a token that may deploy the Worker and its custom domain; see docs/adopting.md):\n  ${secretCmd}\n  ${varCmd}\n`,
           );
         }
         if (result.workerMissing) {
           io.stderr(
-            `error: Worker "${cloudflare.worker_name}" does not exist yet, so no secret was set.\nPush to main so the deploy workflow creates it (it needs the GitHub secret and variable above), then run \`switch provision\` again.\n`,
+            `error: Worker "${cloudflare.worker_name}" does not exist yet, so no secret was set.\nPush to main so the deploy workflow creates it (it needs the GitHub secret and variable; see docs/adopting.md), then run \`switch provision\` again.\n`,
           );
           return 1;
         }
