@@ -4,6 +4,7 @@ All notable changes are recorded here. Versions follow the policy in [docs/contr
 
 ## Unreleased
 ### Changed
+- The `deploy.yml` caller that `switch init` writes now has a `check` job (`instance-check.yml`) and `publish` needs it, so a push to `main` runs the CI checks before it publishes or deploys. Existing instances add the job by hand, see Upgrading in `docs/adopting.md`.
 - Docs: how to give the GitHub App key to the container image (uid 65532 must be able to read a mounted key file).
 
 ## 0.4.1 - 2026-12-12
