@@ -16,6 +16,8 @@ export interface CliIo {
         status: number | null;
         stdout: string;
     };
+    /** Stops `serve` (SIGINT and SIGTERM in the bin); without it `serve` runs until the process ends. */
+    signal?: AbortSignal;
 }
 /** Files of the snapshot branch: the snapshot, the instance data when known, and one rules document per project and environment. */
 export declare function branchLayout(snapshot: Snapshot, instance: string | undefined): Record<string, string>;
