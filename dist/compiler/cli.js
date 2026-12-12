@@ -15622,8 +15622,8 @@ function githubAppNextSteps(repository, backend = false) {
   if (backend) {
     return `Next steps:
   1. Open the URL above, check the form (Contents: read, Metadata: read, no webhook), and register the App.
-  2. On the App page, note the App ID, then "Generate a private key". The .pem file is shown once; keep it as a secret of the backend, never in a repository.
-  3. "Install App" on ${repo} only (choose "Only select repositories"), and note the installation ID from the URL.
+  2. On the App page, note the App ID (the Client ID, Iv..., works as appId too), then "Generate a private key". The .pem file is shown once; keep it as a secret of the backend, never in a repository.
+  3. "Install App" on ${repo} only (choose "Only select repositories"). This step is required: without an installation the backend serves its defaults. The installation ID (in the URL) is optional; without it the SDK looks it up.
   4. In the backend: createSwitchBackend({ ..., source: fromGitHub({ repository, app: { appId, privateKey, installationId } }) }).
 `;
   }

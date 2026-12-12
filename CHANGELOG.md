@@ -2,6 +2,10 @@
 
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
+## Unreleased
+### Changed
+- Docs and `switch github-app --backend` next steps: the backend App must be installed on the instance repository, `appId` may be the Client ID, the `github-app` extra needs the explicit uv index (a plain `--index-url` cannot resolve `cryptography`), and what to check when `revision()` stays undefined.
+
 ## 0.4.0 - 2026-12-12
 
 Backends: key lists, the rules document and the snapshot branch, the TypeScript and Python backend SDKs, the Node server and image, and a package index. Against 0.3.0-rc.2 it is the 0.4.0-rc.1 content plus the fixes listed under Fixed; validated on the PLUNZ instance (ops.switch).

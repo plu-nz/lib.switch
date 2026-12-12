@@ -41,7 +41,7 @@ plunz-switch[github-app] @ https://github.com/plu-nz/lib.switch/releases/downloa
 
 Install the last one with `pip install --require-hashes -r requirements.txt`; `--require-hashes` also needs a hash for every dependency, which `uv pip compile --generate-hashes` or `pip-compile --generate-hashes` writes.
 
-The index is explicit on purpose: never use `--extra-index-url`, because a package of the same name on another index would win. Verify a download with `gh attestation verify <file> -R plu-nz/lib.switch`.
+The index is explicit on purpose: never use `--extra-index-url`, because a package of the same name on another index would win. Verify a download with `gh attestation verify <file> -R plu-nz/lib.switch`. A plain `--index-url` of this index cannot resolve the `github-app` extra, because `cryptography` is not on it ("cryptography was not found in the package registry"); the explicit-index setup above keeps PyPI as the default index for every other package.
 
 From a checkout: `pip install "./python[github-app]"`.
 

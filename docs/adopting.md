@@ -127,7 +127,7 @@ if (flags.isEnabled("opening_csv", user.id)) { /* ... */ }
 ```
 
 Two sources:
-- **GitHub** (`fromGitHub`) reads the snapshot branch (`snapshot_branch`, published by `instance-publish.yml`). Give it a fine-grained token with read-only Contents on the instance repository (`token`), or a read-only backend App (`app`). Register the App with `pnpm exec switch github-app --org <org> --backend`: Contents (read) and Metadata (read) only, no webhook. Keep the private key as a secret of the backend and install the App on the instance repository only.
+- **GitHub** (`fromGitHub`) reads the snapshot branch (`snapshot_branch`, published by `instance-publish.yml`). Give it a fine-grained token with read-only Contents on the instance repository (`token`), or a read-only backend App (`app`). Register the App with `pnpm exec switch github-app --org <org> --backend`: Contents (read) and Metadata (read) only, no webhook. Keep the private key as a secret of the backend and install the App on the instance repository only (required: without an installation the backend serves its defaults). `appId` is the App ID or the Client ID, and `installationId` is optional. If `revision()` never becomes defined, check the installation first. The installation must be limited to the instance repository ("Only select repositories"); it then holds Contents (read) and Metadata (read) only. Measured on a dev toggle with a 15 s poll (median of three): the main commit lands about 19 s after the dispatch, the `switch-snapshot` commit about 43 s, and the backend serves it about 56 s. Refreshes use `If-None-Match`, so an unchanged snapshot answers 304 and does not use the rate limit.
 - **Server** (`fromServer({ url, token })`) reads `/v1/rules` with a server token from `pnpm exec switch token <project> <env> --server` (or `switch provision --server <p/e>`). It needs the Worker, but no GitHub credential.
 
 Polling is every 60 s by default (minimum 15 s) with conditional requests; the change reaches a backend after the snapshot branch is published plus one poll. Pass `initial` (a bundled rules file) so a cold start without the network still has rules.
@@ -169,7 +169,7 @@ plunz-switch[github-app] @ https://github.com/plu-nz/lib.switch/releases/downloa
 
 Install the last one with `pip install --require-hashes -r requirements.txt`; `--require-hashes` also needs a hash for every dependency, which `uv pip compile --generate-hashes` or `pip-compile --generate-hashes` writes.
 
-The index is explicit on purpose: never use `--extra-index-url`, because a package of the same name on another index would win. Verify a download with `gh attestation verify <file> -R plu-nz/lib.switch`.
+The index is explicit on purpose: never use `--extra-index-url`, because a package of the same name on another index would win. Verify a download with `gh attestation verify <file> -R plu-nz/lib.switch`. A plain `--index-url` of this index cannot resolve the `github-app` extra, because `cryptography` is not on it ("cryptography was not found in the package registry"); the explicit-index setup above keeps PyPI as the default index for every other package.
 
 ```python
 from plunz_switch import Backend, GitHubApp, from_github
