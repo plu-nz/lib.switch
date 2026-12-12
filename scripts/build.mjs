@@ -38,7 +38,7 @@ export async function buildDist(outdir) {
 
   await build({
     ...common,
-    entryPoints: ["src/client/index.ts", "src/server/index.ts", "src/runtimes/cloudflare/index.ts"],
+    entryPoints: ["src/client/index.ts", "src/backend/index.ts", "src/server/index.ts", "src/runtimes/cloudflare/index.ts"],
     outdir,
     platform: "neutral",
   });

@@ -15481,6 +15481,10 @@ var APP_PERMISSIONS = {
   metadata: "read",
   pull_requests: "write"
 };
+var BACKEND_APP_PERMISSIONS = {
+  contents: "read",
+  metadata: "read"
+};
 var ORG_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37})$/;
 var NAME_MAX = 34;
 function githubAppUrl(input) {
@@ -15494,11 +15498,18 @@ function githubAppUrl(input) {
     problems.push(`address "${input.address}" must be an https origin such as https://flags.example.com`);
   }
   if (input.org !== void 0 && !ORG_RE.test(input.org)) problems.push(`invalid organization "${input.org}"`);
-  const name = (input.name ?? `Switch ${origin?.host ?? ""}`).trim();
+  const name = (input.name ?? `Switch ${input.backend ? "backend " : ""}${origin?.host ?? ""}`).trim();
   if (name === "" || name.length > NAME_MAX) problems.push(`--name must be 1 to ${NAME_MAX} characters`);
   if (problems.length > 0 || !origin) throw new CompileError(problems);
   const base = origin.origin;
-  const params = [
+  const params = input.backend ? [
+    ["name", name],
+    ["description", "Switch backend: reads the flags of this instance from its snapshot branch, read only."],
+    ["url", base],
+    ["public", "false"],
+    ["webhook_active", "false"],
+    ...Object.entries(BACKEND_APP_PERMISSIONS)
+  ] : [
     ["name", name],
     ["description", "Switch panel: edits the feature flags of this instance as the signed-in user."],
     ["url", base],
@@ -15512,8 +15523,16 @@ function githubAppUrl(input) {
   const root = input.org === void 0 ? "https://github.com/settings/apps/new" : `https://github.com/organizations/${input.org}/settings/apps/new`;
   return { url: `${root}?${query}`, name };
 }
-function githubAppNextSteps(repository) {
+function githubAppNextSteps(repository, backend = false) {
   const repo = repository ?? "the instance repository";
+  if (backend) {
+    return `Next steps:
+  1. Open the URL above, check the form (Contents: read, Metadata: read, no webhook), and register the App.
+  2. On the App page, note the App ID, then "Generate a private key". The .pem file is shown once; keep it as a secret of the backend, never in a repository.
+  3. "Install App" on ${repo} only (choose "Only select repositories"), and note the installation ID from the URL.
+  4. In the backend: createSwitchBackend({ ..., source: fromGitHub({ repository, app: { appId, privateKey, installationId } }) }).
+`;
+  }
   return `Next steps:
   1. Open the URL above, check the form, and register the App.
   2. On the App page, keep "Expire user authorization tokens" enabled (there is no URL parameter for it) and leave webhooks off.
@@ -15539,6 +15558,74 @@ function buildInstance(config) {
 function serializeInstance(instance) {
   return JSON.stringify(instance, null, 2);
 }
+
+// src/client/sha256.ts
+var SHA256_K = new Uint32Array([
+  1116352408,
+  1899447441,
+  3049323471,
+  3921009573,
+  961987163,
+  1508970993,
+  2453635748,
+  2870763221,
+  3624381080,
+  310598401,
+  607225278,
+  1426881987,
+  1925078388,
+  2162078206,
+  2614888103,
+  3248222580,
+  3835390401,
+  4022224774,
+  264347078,
+  604807628,
+  770255983,
+  1249150122,
+  1555081692,
+  1996064986,
+  2554220882,
+  2821834349,
+  2952996808,
+  3210313671,
+  3336571891,
+  3584528711,
+  113926993,
+  338241895,
+  666307205,
+  773529912,
+  1294757372,
+  1396182291,
+  1695183700,
+  1986661051,
+  2177026350,
+  2456956037,
+  2730485921,
+  2820302411,
+  3259730800,
+  3345764771,
+  3516065817,
+  3600352804,
+  4094571909,
+  275423344,
+  430227734,
+  506948616,
+  659060556,
+  883997877,
+  958139571,
+  1322822218,
+  1537002063,
+  1747873779,
+  1955562222,
+  2024104815,
+  2227730452,
+  2361852424,
+  2428436474,
+  2756734187,
+  3204031479,
+  3329325298
+]);
 
 // src/rollout.ts
 var encoder = new TextEncoder();
@@ -15782,7 +15869,7 @@ var USAGE = `Usage:
   switch provision [<dir>] [--account-id <id>] [--rotate <project/env>[,...]] [--github | --no-github]
                    [--panel [--client-id <id>] [--rotate-panel]]
                    [--server <project/env>[,...]] [--rotate-server <project/env>[,...]]
-  switch github-app (--org <org> | --user) [--address <https-origin>] [--name <name>] [--config <file>]
+  switch github-app (--org <org> | --user) [--backend] [--address <https-origin>] [--name <name>] [--config <file>]
   switch token <project> <env> [--server]
   switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
 `;
@@ -16000,7 +16087,7 @@ Next: pnpm install, commit pnpm-lock.yaml, then see README.md.
         return 0;
       }
       case "github-app": {
-        const parsed = parseArgs(rest, ["org", "address", "name", "config"], ["user"]);
+        const parsed = parseArgs(rest, ["org", "address", "name", "config"], ["user", "backend"]);
         if (parsed.positional.length > 0) throw new UsageError("expected no arguments");
         const org = parsed.options.get("org");
         const user = parsed.options.has("user");
@@ -16022,10 +16109,11 @@ Next: pnpm install, commit pnpm-lock.yaml, then see README.md.
           throw new CompileError([`${configFlag}: not found`]);
         }
         if (address === void 0) throw new UsageError(`--address is required when there is no ${CONFIG_FILE}`);
-        const { url } = githubAppUrl({ org, address, name: parsed.options.get("name") });
+        const backend = parsed.options.has("backend");
+        const { url } = githubAppUrl({ org, address, name: parsed.options.get("name"), backend });
         io.stdout(`${url}
 
-${githubAppNextSteps(repository)}`);
+${githubAppNextSteps(repository, backend)}`);
         return 0;
       }
       case "provision": {
