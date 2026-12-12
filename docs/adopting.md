@@ -130,3 +130,8 @@ It replaces that secret and prints the new token. Update the application, since 
 Change the tarball URL in `package.json` and the tag in the three `uses:` lines of `.github/workflows/` to the same new version, run `pnpm install`, commit the lockfile, and read the [changelog](../CHANGELOG.md) first (0.x minor versions may break). Verify the new tarball with `gh attestation verify` as above.
 
 Parent: [../README.md](../README.md)
+
+## Upgrading to 0.4
+- Key lists (`allow`, `deny`) are edited in the flags file; the panel shows their counts and keeps them.
+- Set `snapshot_branch: switch-snapshot` in `switch.config.yaml` and let the `deploy.yml` and `toggle.yml` callers run `instance-publish.yml` first (it needs `contents: write` on that job). Backends read the branch or `/v1/rules` with a server token (`switch token <p> <e> --server`, or `switch provision --server <p/e>`).
+- For a Node or no-runtime instance set `runtime: node` or `none` and drop the `cloudflare` block; deploy does nothing and there is no panel.

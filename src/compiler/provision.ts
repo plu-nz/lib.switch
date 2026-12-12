@@ -1,6 +1,6 @@
 import { CompileError } from "./compile.js";
-import { SECRET_GITHUB_CLIENT_ID, SECRET_GITHUB_CLIENT_SECRET, SECRET_SESSION_KEY, tokenSecretName } from "../contract.js";
-import { generateToken } from "./token.js";
+import { SECRET_GITHUB_CLIENT_ID, SECRET_GITHUB_CLIENT_SECRET, SECRET_SESSION_KEY, serverTokenSecretName, tokenSecretName } from "../contract.js";
+import { generateServerToken, generateToken } from "./token.js";
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -16,6 +16,10 @@ export interface ProvisionInput {
   pairs: readonly { project: string; environment: string }[];
   /** `project/env` pairs whose token is replaced. */
   rotate: readonly string[];
+  /** Pairs that also get a server token (`/v1/rules`); opt-in. Existing secrets are skipped. */
+  serverPairs?: readonly { project: string; environment: string }[];
+  /** `project/env` pairs whose server token is replaced. */
+  rotateServer?: readonly string[];
   /**
    * Also set the panel's three Worker secrets. The GitHub App values are asked for only when a secret
    * has to be written, so a repeated run needs no input. `rotate` replaces all three (and so signs everyone out).
@@ -32,7 +36,7 @@ export interface ProvisionResult {
   /** True when the Worker does not exist yet, so no secret was touched. */
   workerMissing: boolean;
   zone?: string;
-  created: { secretName: string; project: string; environment: string; token: string }[];
+  created: { secretName: string; project: string; environment: string; token: string; kind: "client" | "server" }[];
   skipped: string[];
   /** Panel secrets written and skipped (names only; values are never returned). */
   panel?: { created: string[]; skipped: string[] };
@@ -162,7 +166,21 @@ export async function provision(input: ProvisionInput): Promise<ProvisionResult>
       text: t.hash,
       type: "secret_text",
     });
-    result.created.push({ secretName, project, environment, token: t.token });
+    result.created.push({ secretName, project, environment, token: t.token, kind: "client" });
+  }
+  for (const { project, environment } of input.serverPairs ?? []) {
+    const secretName = serverTokenSecretName(project, environment);
+    if (existing.has(secretName) && !(input.rotateServer ?? []).includes(`${project}/${environment}`)) {
+      result.skipped.push(secretName);
+      continue;
+    }
+    const t = await generateServerToken(project, environment);
+    await call(input, "PUT", `/accounts/${account}/workers/scripts/${script}/secrets`, {
+      name: secretName,
+      text: t.hash,
+      type: "secret_text",
+    });
+    result.created.push({ secretName, project, environment, token: t.token, kind: "server" });
   }
   return result;
 }

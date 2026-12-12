@@ -32,6 +32,7 @@ export const CONFIG_KEYS = [
   "address",
   "panel_address",
   "runtime",
+  "snapshot_branch",
   "worker_name",
   "account_id_var",
   "environments",
@@ -46,9 +47,9 @@ export function isConfigKey(value: string): value is ConfigKey {
 export function configValue(config: SwitchConfig, key: ConfigKey): string | undefined {
   switch (key) {
     case "worker_name":
-      return config.cloudflare.worker_name;
+      return config.cloudflare?.worker_name;
     case "account_id_var":
-      return config.cloudflare.account_id_var;
+      return config.cloudflare?.account_id_var;
     case "environments":
       return Object.keys(config.environments).join("\n");
     default:

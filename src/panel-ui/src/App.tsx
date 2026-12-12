@@ -143,6 +143,12 @@ function FlagCard(props: {
                   <Show when={st().rollout < 100}>
                     <small>{t("flag.rollout", { percent: st().rollout })}</small>
                   </Show>
+                  <Show when={st().allow}>
+                    <small>{t("flag.allow", { count: st().allow! })}</small>
+                  </Show>
+                  <Show when={st().deny}>
+                    <small>{t("flag.deny", { count: st().deny! })}</small>
+                  </Show>
                 </span>
                 </div>
                 <Show when={props.state.canPush}>

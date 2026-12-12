@@ -6,7 +6,8 @@ name: Instance deploy
 #     CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 # The Cloudflare account ID is read from the repository variable named by
 # `cloudflare.account_id_var` in switch.config.yaml. Address and Worker name come from the
-# same file.
+# same file. For `runtime: node` or `none` it does nothing: the adopter runs the server, or
+# there is none.
 on:
   workflow_call:
     inputs:
@@ -17,8 +18,8 @@ on:
         default: ''
     secrets:
       CLOUDFLARE_API_TOKEN:
-        description: Cloudflare API token that may deploy the Worker and its custom domain.
-        required: true
+        description: Cloudflare API token that may deploy the Worker and its custom domain. Not needed for runtime node or none.
+        required: false
 
 permissions:
   contents: read
@@ -57,6 +58,12 @@ jobs:
         run: |
           set -euo pipefail
           # Assign first: a failing `config get` inside `$(...)` would not stop a bare `echo`.
+          runtime=$(pnpm exec switch config get runtime)
+          echo "runtime=$runtime" >> "$GITHUB_OUTPUT"
+          if [ "$runtime" != "cloudflare" ]; then
+            echo "runtime is $runtime: nothing to deploy."
+            exit 0
+          fi
           address=$(pnpm exec switch config get address)
           worker_name=$(pnpm exec switch config get worker_name)
           account_id_var=$(pnpm exec switch config get account_id_var)
@@ -74,6 +81,7 @@ jobs:
       # Stamps the deployed SHA: GITHUB_SHA is the triggering commit, which is stale when a
       # toggle workflow calls this one.
       - name: Validate and compile
+        if: steps.cfg.outputs.runtime == 'cloudflare'
         env:
           DEPLOY_SHA: ${{ steps.rev.outputs.sha }}
         run: |
@@ -81,12 +89,14 @@ jobs:
           pnpm exec switch compile flags --out .switch/snapshot.json --revision "$DEPLOY_SHA"
           pnpm exec tsc --noEmit
       - name: Deploy
+        if: steps.cfg.outputs.runtime == 'cloudflare'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars[steps.cfg.outputs.account_id_var] }}
           WORKER_NAME: ${{ steps.cfg.outputs.worker_name }}
         run: pnpm exec wrangler deploy --name "$WORKER_NAME"
       - name: Measure propagation
+        if: steps.cfg.outputs.runtime == 'cloudflare'
         env:
           ADDRESS: ${{ steps.cfg.outputs.address }}
           DEPLOY_SHA: ${{ steps.rev.outputs.sha }}

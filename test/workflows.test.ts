@@ -58,8 +58,8 @@ describe("workflow scanner", () => {
 });
 
 describe("reusable workflows", () => {
-  it("are the three documented ones", () => {
-    expect(reusable).toEqual(["instance-check.yml", "instance-deploy.yml", "instance-toggle.yml"]);
+  it("are the four documented ones", () => {
+    expect(reusable).toEqual(["instance-check.yml", "instance-deploy.yml", "instance-publish.yml", "instance-toggle.yml"]);
   });
 
   it.each(reusable)("%s is workflow_call only, with minimal permissions and no environment", (file) => {
@@ -95,7 +95,7 @@ describe("reusable workflows", () => {
     expect(text).toContain("vars[steps.cfg.outputs.account_id_var]");
     expect(text).toContain('pnpm exec wrangler deploy --name "$WORKER_NAME"');
     expect(text).toContain('--revision "$DEPLOY_SHA"');
-    expect(text).toMatch(/CLOUDFLARE_API_TOKEN:\n\s+description:[^\n]*\n\s+required: true/);
+    expect(text).toMatch(/CLOUDFLARE_API_TOKEN:\n\s+description:[^\n]*\n\s+required: false/);
   });
 
   it("deploy polls /healthz for 120 s and writes the job summary", () => {
@@ -132,6 +132,22 @@ describe("reusable workflows", () => {
     expect(text).toContain('switch set flags "${args[@]}"');
   });
 
+  it("deploy does nothing unless the runtime is cloudflare", () => {
+    const text = read("instance-deploy.yml");
+    expect(text).toContain('runtime=$(pnpm exec switch config get runtime)');
+    expect(text).toContain('if [ "$runtime" != "cloudflare" ]');
+    for (const step of ["Validate and compile", "Deploy", "Measure propagation"]) {
+      expect(text, step).toMatch(new RegExp(`- name: ${step}\\n {8}if: steps\\.cfg\\.outputs\\.runtime == 'cloudflare'`));
+    }
+  });
+
+  it("check typechecks and tests only for the cloudflare runtime", () => {
+    const text = read("instance-check.yml");
+    for (const step of ["Typecheck", "Test"]) {
+      expect(text, step).toMatch(new RegExp(`- name: ${step}\\n {8}if: steps\\.cfg\\.outputs\\.runtime == 'cloudflare'`));
+    }
+  });
+
   it("check runs switch check, compile, typecheck, and tests", () => {
     const text = read("instance-check.yml");
     for (const step of [
@@ -142,6 +158,53 @@ describe("reusable workflows", () => {
     ]) {
       expect(text).toContain(step);
     }
+  });
+});
+
+describe("instance-publish.yml", () => {
+  const text = read("instance-publish.yml");
+  const script = runLines(text).join("\n");
+
+  it("shares the switch-deploy group, never cancels, and warns callers off the group", () => {
+    expect(text).toMatch(/\nconcurrency:\n {2}group: switch-deploy\n {2}cancel-in-progress: false/);
+    expect(text).toContain("Do not set the same group in a calling workflow");
+  });
+
+  it("writes only through the one job that has contents: write, and never keeps the token in git config", () => {
+    expect(text.match(/\bcontents: write\b/g)).toHaveLength(1);
+    expect(text).toMatch(/\n {4}permissions:\n {6}contents: write\n/);
+    expect(text).toContain("persist-credentials: false");
+    expect(text).not.toContain("persist-credentials: true");
+    expect(text).toContain("http.https://github.com/.extraheader=");
+    expect(text).toContain('echo "::add-mask::$auth"');
+    expect(text).not.toMatch(/\$\{\{\s*(secrets\.|github\.token)[^}]*\}\}[^\n]*\n[^\n]*run:/);
+    expect(runLines(text).filter((l) => /\$\{\{/.test(l))).toEqual([]);
+  });
+
+  it("commits on top of the branch head and never force-pushes", () => {
+    expect(script).not.toMatch(/--force|--force-with-lease|push\s+(-\w*f|\+)|\+HEAD:|reset --hard|--delete/);
+    expect(script).toContain('git worktree add --detach "$RUNNER_TEMP/branch" "origin/$BRANCH"');
+    expect(script).toContain('push origin "HEAD:refs/heads/$BRANCH"');
+    expect(script).toContain('commit -q -m "snapshot $SHA"');
+  });
+
+  it("skips the commit when nothing changed", () => {
+    expect(script).toContain("diff --cached --quiet");
+    expect(script).toContain("Snapshot branch is already up to date.");
+  });
+
+  it("refuses a revision that does not descend from the published one, and a branch that is not a snapshot branch", () => {
+    expect(script).toContain('git merge-base --is-ancestor "$published" "$SHA"');
+    expect(script).toContain("refusing to roll the branch back");
+    expect(script).toContain("refusing to overwrite it");
+    expect(text).toContain("fetch-depth: 0");
+  });
+
+  it("does nothing without snapshot_branch, and validates before it publishes", () => {
+    expect(script).toContain("pnpm exec switch config get snapshot_branch || true");
+    expect((text.match(/if: steps\.cfg\.outputs\.branch != ''/g) ?? []).length).toBe(2);
+    expect(text.indexOf("switch check flags")).toBeLessThan(text.indexOf("--branch-dir"));
+    expect(script).toContain('--revision "$sha" --branch-dir "$RUNNER_TEMP/layout"');
   });
 });
 
@@ -231,7 +294,7 @@ describe("caller workflows emitted by switch init", () => {
     expect(refs.length).toBeGreaterThan(0);
     for (const ref of refs) {
       expect(ref).toMatch(
-        new RegExp(`^plu-nz/lib\\.switch/\\.github/workflows/instance-(check|deploy|toggle)\\.yml@v${version.replaceAll(".", "\\.")}$`),
+        new RegExp(`^plu-nz/lib\\.switch/\\.github/workflows/instance-(check|deploy|publish|toggle)\\.yml@v${version.replaceAll(".", "\\.")}$`),
       );
     }
   });
@@ -253,6 +316,20 @@ describe("caller workflows emitted by switch init", () => {
     for (const name of ["deploy.yml", "toggle.yml"]) {
       expect(callers[name]).toContain("CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}");
     }
+  });
+
+  it("deploy publishes the snapshot, then deploys", () => {
+    const text = callers["deploy.yml"] as string;
+    expect(text).toMatch(/publish:\n {4}permissions:\n {6}contents: write\n {4}uses: [^\n]*instance-publish\.yml@/);
+    expect(text).toMatch(/deploy:\n {4}needs: publish\n {4}permissions:\n {6}contents: read\n {4}uses: [^\n]*instance-deploy\.yml@/);
+  });
+
+  it("toggle toggles, publishes the toggled commit, then deploys it", () => {
+    const text = callers["toggle.yml"] as string;
+    expect(text).toMatch(/publish:\n {4}needs: toggle\n {4}permissions:\n {6}contents: write\n {4}uses: [^\n]*instance-publish\.yml@[^\n]*\n {4}with:\n {6}ref: \$\{\{ needs\.toggle\.outputs\.sha \}\}/);
+    expect(text).toMatch(/deploy:\n {4}needs: \[toggle, publish\]\n/);
+    expect(text.indexOf("instance-toggle.yml")).toBeLessThan(text.indexOf("instance-publish.yml"));
+    expect(text.indexOf("instance-publish.yml")).toBeLessThan(text.indexOf("instance-deploy.yml"));
   });
 
   it("toggle offers enabled as unchanged/true/false, then deploys the toggled commit", () => {

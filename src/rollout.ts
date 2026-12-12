@@ -35,13 +35,21 @@ export async function bucket(flag: string, key: string): Promise<number> {
   return view.getUint32(0, false) % 100;
 }
 
-/** True iff enabled and (rollout is 100, or a key is present and bucket < rollout). */
+/**
+ * Evaluation, shared by the server and every SDK: a disabled flag is false; a key in `deny` is false;
+ * a key in `allow` is true; otherwise true iff rollout is 100, or a key is present and bucket < rollout.
+ * Without a key the lists do not apply.
+ */
 export async function isEnabled(
   flag: string,
-  state: FlagState,
+  state: Pick<FlagState, "enabled" | "rollout" | "allow" | "deny">,
   key?: string,
 ): Promise<boolean> {
   if (!state.enabled) return false;
+  if (key !== undefined) {
+    if (state.deny?.includes(key)) return false;
+    if (state.allow?.includes(key)) return true;
+  }
   if (state.rollout === 100) return true;
   if (key === undefined) return false;
   return (await bucket(flag, key)) < state.rollout;

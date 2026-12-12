@@ -26,6 +26,8 @@ export const pt: Catalog = {
   "flag.on": "Ligada",
   "flag.off": "Desligada",
   "flag.rollout": "{percent}% dos usuários",
+  "flag.allow": "{count} sempre ligados (editar no YAML)",
+  "flag.deny": "{count} sempre desligados (editar no YAML)",
   "flag.change": "Alterar",
   "env.direct": "Commit direto",
   "env.pullRequest": "Pull request",

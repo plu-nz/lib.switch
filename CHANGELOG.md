@@ -2,6 +2,21 @@
 
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
+## Unreleased
+Switch 0.4, part 1: key lists, the rules document, the snapshot branch and runtimes (contract and core).
+### Added
+- Key lists: `allow` and `deny` (at most 500 keys each) on a flag state. Deny wins, then allow, then the rollout; lists do not apply without a key. `/v1/flags` applies them and never reveals them. The panel shows the counts read-only and keeps the lists on every edit.
+- Snapshot `schemaVersion` 2 (lists only when non-empty, sorted). Servers accept 1 and 2.
+- The rules document and `schema/rules.schema.json` (exported), the branch layout, and `switch compile --branch-dir`.
+- `GET /v1/rules` with server tokens (`sws_`, secrets `SWITCH_SERVER_TOKEN_<P>_<E>`): ETag and 304, `Cache-Control: private, no-cache`, no CORS. `switch token --server`, `switch provision --server <p/e>[,...]` and `--rotate-server`.
+- `instance-publish.yml`: commits the branch layout to `snapshot_branch` on top of its head, never force-pushes, skips unchanged snapshots, refuses non-descendant revisions. Init caller templates: deploy publishes then deploys; toggle toggles, publishes, then deploys.
+- Config: optional `snapshot_branch` (`switch init` writes `switch-snapshot`), and `runtime: cloudflare|node|none` (`switch init --runtime`); the Cloudflare settings are required only for `cloudflare`. For `node` and `none`, `instance-deploy` is a no-op and the panel is unavailable.
+### Changed
+- The compiler always writes snapshot `schemaVersion` 2. `/v1/rules` is no longer a reserved 404 path.
+- `/v1/flags` bodies and ETags are unchanged for a snapshot without lists (tested).
+### Not yet
+- The backend SDK, Python, the Node runtime and image, and the release are later parts of 0.4.
+
 ## 0.3.0-rc.2 - 2026-12-11
 Fixes the panel failing to load right after sign-in. Prerelease.
 ### Fixed

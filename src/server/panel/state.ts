@@ -6,6 +6,7 @@ import {
   PR_LABEL,
   type InstanceData,
   type PanelDeploys,
+  type PanelFlag,
   type PanelProject,
   type PanelState,
 } from "../../contract.js";
@@ -32,10 +33,13 @@ export async function loadState(api: RepoApi, instance: InstanceData): Promise<P
     const data = checked.data;
     const flags: PanelProject["flags"] = {};
     for (const [flag, body] of Object.entries(data.flags)) {
-      const states: Record<string, { enabled: boolean; rollout: number }> = {};
+      const states: PanelFlag["states"] = {};
       for (const env of data.environments) {
-        const s = body[env] as { enabled: boolean; rollout?: number };
+        const s = body[env] as { enabled: boolean; rollout?: number; allow?: string[]; deny?: string[] };
         states[env] = { enabled: s.enabled, rollout: s.rollout ?? 100 };
+        // The lists are shown as counts only and are edited in YAML, never through the panel.
+        if (s.allow && s.allow.length > 0) states[env].allow = s.allow.length;
+        if (s.deny && s.deny.length > 0) states[env].deny = s.deny.length;
       }
       flags[flag] = { description: String(body["description"]), states };
     }

@@ -4,9 +4,16 @@
   "title": "Switch flags file",
   "type": "object",
   "additionalProperties": false,
-  "required": ["project", "environments", "flags"],
+  "required": [
+    "project",
+    "environments",
+    "flags"
+  ],
   "properties": {
-    "project": { "type": "string", "pattern": "^[a-z][a-z0-9]{0,30}$" },
+    "project": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{0,30}$"
+    },
     "environments": {
       "type": "array",
       "minItems": 1,
@@ -14,35 +21,73 @@
       "items": {
         "type": "string",
         "pattern": "^[a-z][a-z0-9]{0,30}$",
-        "not": { "const": "description" }
+        "not": {
+          "const": "description"
+        }
       }
     },
     "flags": {
       "type": "object",
       "maxProperties": 200,
-      "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,62}$" },
-      "additionalProperties": { "$ref": "#/$defs/flag" }
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{0,62}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/flag"
+      }
     }
   },
   "$defs": {
     "flag": {
       "type": "object",
-      "required": ["description"],
+      "required": [
+        "description"
+      ],
       "properties": {
-        "description": { "type": "string", "minLength": 1, "maxLength": 300 }
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
       },
       "patternProperties": {
-        "^(?!description$)[a-z][a-z0-9]{0,30}$": { "$ref": "#/$defs/state" }
+        "^(?!description$)[a-z][a-z0-9]{0,30}$": {
+          "$ref": "#/$defs/state"
+        }
       },
       "additionalProperties": false
     },
     "state": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["enabled"],
+      "required": [
+        "enabled"
+      ],
       "properties": {
-        "enabled": { "type": "boolean" },
-        "rollout": { "type": "integer", "minimum": 0, "maximum": 100, "default": 100 }
+        "enabled": {
+          "type": "boolean"
+        },
+        "rollout": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 100
+        },
+        "allow": {
+          "$ref": "#/$defs/keys"
+        },
+        "deny": {
+          "$ref": "#/$defs/keys"
+        }
+      }
+    },
+    "keys": {
+      "type": "array",
+      "maxItems": 500,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[\\x21-\\x3F\\x41-\\x7E]{1,128}$"
       }
     }
   }

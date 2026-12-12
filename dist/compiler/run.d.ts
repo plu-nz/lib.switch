@@ -1,3 +1,4 @@
+import type { Snapshot } from "../contract.js";
 import { type Fetch } from "./provision.js";
 export interface CliIo {
     stdout(text: string): void;
@@ -16,5 +17,7 @@ export interface CliIo {
         stdout: string;
     };
 }
+/** Files of the snapshot branch: the snapshot, the instance data when known, and one rules document per project and environment. */
+export declare function branchLayout(snapshot: Snapshot, instance: string | undefined): Record<string, string>;
 /** Runs the CLI and returns the exit code: 0 ok, 1 failure, 2 usage error. */
 export declare function run(argv: readonly string[], io: CliIo): Promise<number>;

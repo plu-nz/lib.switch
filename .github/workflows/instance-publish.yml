@@ -1,0 +1,107 @@
+name: Instance publish
+
+# Reusable workflow for Switch instances. Call it from the instance repository, pinned to a
+# release tag of plu-nz/lib.switch, from a job with write access to repository contents, before the
+# deploy job. It compiles the flags of `ref` and commits the branch layout (snapshot.json,
+# instance.json, and <project>/<env>.json rules documents) to the branch named by
+# `snapshot_branch` in switch.config.yaml, on top of the branch head. It never force-pushes,
+# commits nothing when the layout is unchanged, and refuses a revision that does not descend
+# from the one already published, so rerunning an old run cannot roll the branch back.
+# Without `snapshot_branch` it does nothing.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit SHA to publish. Defaults to the commit of the calling workflow.
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+# Do not set the same group in a calling workflow: it would block this one.
+concurrency:
+  group: switch-deploy
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Read the instance configuration
+        id: cfg
+        run: |
+          set -euo pipefail
+          # Assign first: a failing `config get` inside `$(...)` would not stop a bare `echo`.
+          branch=$(pnpm exec switch config get snapshot_branch || true)
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          if [ -z "$branch" ]; then
+            echo "snapshot_branch is not set in switch.config.yaml: nothing to publish."
+          fi
+      - name: Check and compile the branch layout
+        if: steps.cfg.outputs.branch != ''
+        id: layout
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          pnpm exec switch check flags
+          pnpm exec switch compile flags --out .switch/snapshot.json --revision "$sha" --branch-dir "$RUNNER_TEMP/layout"
+      - name: Commit and push the snapshot branch
+        if: steps.cfg.outputs.branch != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.cfg.outputs.branch }}
+          SHA: ${{ steps.layout.outputs.sha }}
+        run: |
+          set -euo pipefail
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          push() {
+            git -C "$RUNNER_TEMP/branch" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "HEAD:refs/heads/$BRANCH"
+          }
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git rev-parse --verify -q "refs/remotes/origin/$BRANCH" > /dev/null; then
+            published=$(git show "origin/$BRANCH:snapshot.json" | jq -r '.revision // empty')
+            if ! [[ "$published" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::branch $BRANCH has no published snapshot revision; refusing to overwrite it"
+              exit 1
+            fi
+            if [ "$published" != "$SHA" ] && ! git merge-base --is-ancestor "$published" "$SHA"; then
+              echo "::error::$SHA does not descend from the published revision $published; refusing to roll the branch back"
+              exit 1
+            fi
+            git worktree add --detach "$RUNNER_TEMP/branch" "origin/$BRANCH"
+            find "$RUNNER_TEMP/branch" -mindepth 1 -maxdepth 1 -not -name .git -exec rm -rf {} +
+          else
+            git worktree add --detach "$RUNNER_TEMP/branch" HEAD
+            git -C "$RUNNER_TEMP/branch" checkout -q --orphan "$BRANCH"
+            git -C "$RUNNER_TEMP/branch" rm -rfq .
+          fi
+          cp -R "$RUNNER_TEMP/layout/." "$RUNNER_TEMP/branch/"
+          git -C "$RUNNER_TEMP/branch" add -A
+          if git -C "$RUNNER_TEMP/branch" diff --cached --quiet && git -C "$RUNNER_TEMP/branch" rev-parse --verify -q HEAD > /dev/null; then
+            echo "Snapshot branch is already up to date."
+            exit 0
+          fi
+          git -C "$RUNNER_TEMP/branch" commit -q -m "snapshot $SHA"
+          push
+          echo "Published $SHA to $BRANCH." >> "$GITHUB_STEP_SUMMARY"

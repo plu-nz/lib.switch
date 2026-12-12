@@ -14,6 +14,13 @@ export interface ProvisionInput {
     }[];
     /** `project/env` pairs whose token is replaced. */
     rotate: readonly string[];
+    /** Pairs that also get a server token (`/v1/rules`); opt-in. Existing secrets are skipped. */
+    serverPairs?: readonly {
+        project: string;
+        environment: string;
+    }[];
+    /** `project/env` pairs whose server token is replaced. */
+    rotateServer?: readonly string[];
     /**
      * Also set the panel's three Worker secrets. The GitHub App values are asked for only when a secret
      * has to be written, so a repeated run needs no input. `rotate` replaces all three (and so signs everyone out).
@@ -34,6 +41,7 @@ export interface ProvisionResult {
         project: string;
         environment: string;
         token: string;
+        kind: "client" | "server";
     }[];
     skipped: string[];
     /** Panel secrets written and skipped (names only; values are never returned). */

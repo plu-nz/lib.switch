@@ -1,10 +1,10 @@
 /// <reference types="node" />
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { CONFIG_FILE } from "../contract.js";
+import { CONFIG_FILE, CONFIG_RUNTIMES } from "../contract.js";
 import { CompileError } from "./compile.js";
 import { parseConfigText } from "./config.js";
-import { renderInstance, type InstanceAnswers } from "./templates.js";
+import { renderInstance, type InstanceAnswers, type InstanceRuntime } from "./templates.js";
 import { parseFlagsText } from "./validate.js";
 
 /** Raw answers, as typed or passed by flag. `undefined` means not answered. */
@@ -16,6 +16,7 @@ export interface RawAnswers {
   project?: string | undefined;
   environments?: string | undefined;
   owner?: string | undefined;
+  runtime?: string | undefined;
 }
 
 export const INIT_DEFAULTS = {
@@ -39,7 +40,9 @@ export function packageVersion(): string {
 export function resolveAnswers(raw: RawAnswers): { answers?: InstanceAnswers; problems: string[] } {
   const repository = (raw.repository ?? "").trim();
   const owner = (raw.owner ?? "").trim();
+  const runtime = (raw.runtime ?? "cloudflare").trim();
   const answers: InstanceAnswers = {
+    runtime: runtime as InstanceRuntime,
     repository,
     address: (raw.address ?? "").trim().replace(/\/+$/, ""),
     workerName: (raw.workerName ?? INIT_DEFAULTS.workerName).trim(),
@@ -51,6 +54,7 @@ export function resolveAnswers(raw: RawAnswers): { answers?: InstanceAnswers; pr
     owner,
   };
   const problems: string[] = [];
+  if (!CONFIG_RUNTIMES.includes(runtime)) problems.push(`runtime: "${runtime}" must be one of ${CONFIG_RUNTIMES.join(", ")}`);
   if (raw.owner === undefined) {
     problems.push("owner: required; pass --owner <@user or @org/team> (CODEOWNERS rejects a bare organization)");
   } else if (!OWNER_RE.test(answers.owner)) {

@@ -72,6 +72,11 @@ export function parseFlagsTextWith(validate: SchemaValidator, text: string): Par
       if (!expected.includes(env)) {
         problems.push(`/flags/${name}: environment "${env}" is not listed in environments`);
       }
+      const { allow, deny } = flag[env] as { allow?: string[]; deny?: string[] };
+      if (allow && deny) {
+        const denied = new Set(deny);
+        if (allow.some((k) => denied.has(k))) problems.push(`/flags/${name}/${env}: a key is in both allow and deny`);
+      }
     }
   }
   return problems.length > 0 ? { problems } : { data: file, problems };

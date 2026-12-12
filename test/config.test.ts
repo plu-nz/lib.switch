@@ -64,7 +64,7 @@ describe("parseConfigText", () => {
     ["bad repository", VALID.replace("plu-nz/ops.switch", "ops.switch"), "/repository"],
     ["http address", VALID.replace("https://switch.plu.nz", "http://switch.plu.nz"), "/address"],
     ["address with path", VALID.replace("https://switch.plu.nz", "https://switch.plu.nz/x"), "/address"],
-    ["unknown runtime", VALID.replace("runtime: cloudflare", "runtime: node"), "/runtime"],
+    ["unknown runtime", VALID.replace("runtime: cloudflare", "runtime: deno"), "/runtime"],
     ["bad worker name", VALID.replace("worker_name: switch", "worker_name: Switch_1"), "/cloudflare/worker_name"],
     ["bad variable", VALID.replace("CLOUDFLARE_ACCOUNT_ID", "1-ID"), "/cloudflare/account_id_var"],
     ["bad change", VALID.replace("change: direct", "change: push"), "/environments/dev/change"],

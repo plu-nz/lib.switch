@@ -12,14 +12,18 @@ import {
   PANEL_PREFIX,
   PROJECT_RE,
   REVISION_RE,
-  SNAPSHOT_SCHEMA_VERSION,
+  SERVER_TOKEN_RE,
+  RULES_PATH,
+  SUPPORTED_SNAPSHOT_VERSIONS,
   TOKEN_RE,
+  serverTokenSecretName,
   VARY,
   tokenSecretName,
   type EnvironmentFlags,
   type Snapshot,
   type SwitchEnv,
 } from "../contract.js";
+import { buildRules, serializeRules, stateProblems } from "../rules.js";
 import { etagFor, evaluate, ifNoneMatchMatches, serializeBody, sha256Hex } from "../rollout.js";
 import { baseHeaders, errorResponse, safePath, timingSafeEqual, withCors } from "./http.js";
 import { createPanel, type PanelOptions } from "./panel/index.js";
@@ -52,12 +56,13 @@ function authenticate(
   snapshot: Snapshot,
   readSecret: (name: string) => string | undefined,
   hash: string,
+  secretName: (project: string, environment: string) => string = tokenSecretName,
 ): Target | undefined {
   let found: Target | undefined;
   let matches = 0;
   for (const [project, p] of Object.entries(snapshot.projects)) {
     for (const [environment, flags] of Object.entries(p.environments)) {
-      const secret = normalizeSecret(readSecret(tokenSecretName(project, environment)));
+      const secret = normalizeSecret(readSecret(secretName(project, environment)));
       if (secret === undefined) continue;
       if (timingSafeEqual(secret, hash)) {
         matches++;
@@ -78,8 +83,8 @@ export function parseSnapshot(value: unknown): Snapshot {
     throw new Error(`invalid snapshot: ${what}`);
   };
   if (!isRecord(value)) return fail("not an object");
-  if (value["schemaVersion"] !== SNAPSHOT_SCHEMA_VERSION) {
-    return fail(`unsupported schemaVersion; expected ${SNAPSHOT_SCHEMA_VERSION}`);
+  if (typeof value["schemaVersion"] !== "number" || !SUPPORTED_SNAPSHOT_VERSIONS.includes(value["schemaVersion"])) {
+    return fail(`unsupported schemaVersion; expected ${SUPPORTED_SNAPSHOT_VERSIONS.join(" or ")}`);
   }
   if (typeof value["revision"] !== "string" || !REVISION_RE.test(value["revision"])) {
     return fail(`revision; expected a 40-character lowercase hex commit or "local"`);
@@ -94,15 +99,8 @@ export function parseSnapshot(value: unknown): Snapshot {
       if (!isRecord(flags)) return fail(`flags of "${project}/${environment}"`);
       for (const [name, state] of Object.entries(flags)) {
         if (!FLAG_RE.test(name)) return fail(`flag name "${name}"`);
-        if (
-          !isRecord(state) ||
-          typeof state["enabled"] !== "boolean" ||
-          !Number.isInteger(state["rollout"]) ||
-          (state["rollout"] as number) < 0 ||
-          (state["rollout"] as number) > 100
-        ) {
-          return fail(`state of "${project}/${environment}/${name}"`);
-        }
+        const problems = stateProblems(state);
+        if (problems.length > 0) return fail(`state of "${project}/${environment}/${name}": ${problems.join("; ")}`);
       }
     }
   }
@@ -154,6 +152,7 @@ export function createSwitchApp(input: unknown, options: SwitchAppOptions): Hono
       });
     }
 
+    if (path === RULES_PATH) return rules(c, snapshot, options, path, method);
     if (path !== FLAGS_PATH) return errorResponse("not_found", path);
 
     if (method === "OPTIONS") {
@@ -191,4 +190,31 @@ export function createSwitchApp(input: unknown, options: SwitchAppOptions): Hono
   });
 
   return app;
+}
+
+/**
+ * `GET /v1/rules`: the rules document of the project and environment of a server token. For
+ * backends only: no CORS headers, and a client token (or no token) is a 401, as a server token is
+ * on `/v1/flags`.
+ */
+async function rules(
+  c: Context,
+  snapshot: Snapshot,
+  options: SwitchAppOptions,
+  path: string,
+  method: string,
+): Promise<Response> {
+  const request = c.req.raw;
+  if (method !== "GET" && method !== "HEAD") return errorResponse("method_not_allowed", path, { Allow: "GET, HEAD" });
+  const bearer = BEARER_RE.exec(request.headers.get("Authorization") ?? "")?.[1];
+  if (bearer === undefined || !SERVER_TOKEN_RE.test(bearer)) return errorResponse("unauthorized", path, CHALLENGE);
+  const target = authenticate(snapshot, (name) => options.secret(name, c), await sha256Hex(bearer), serverTokenSecretName);
+  if (!target) return errorResponse("unauthorized", path, CHALLENGE);
+  const body = serializeRules(buildRules(snapshot, target.project, target.environment));
+  const etag = await etagFor(body);
+  const headers = baseHeaders(CACHE_CONTROL_OK);
+  headers.set("ETag", etag);
+  headers.set("Vary", "Authorization");
+  if (ifNoneMatchMatches(request.headers.get("If-None-Match"), etag)) return new Response(null, { status: 304, headers });
+  return new Response(body, { status: 200, headers });
 }

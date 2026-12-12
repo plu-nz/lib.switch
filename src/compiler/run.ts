@@ -21,6 +21,8 @@ import {
   serializeSnapshot,
   type SourceFile,
 } from "./compile.js";
+import { buildRules, serializeRules } from "../rules.js";
+import type { Snapshot } from "../contract.js";
 import { configValue, crossCheckConfig, isConfigKey, CONFIG_KEYS, parseConfigText } from "./config.js";
 import { packageVersion, resolveAnswers, writeInstance, INIT_DEFAULTS, type RawAnswers } from "./init.js";
 import { githubAppNextSteps, githubAppUrl } from "./github-app.js";
@@ -28,7 +30,7 @@ import { buildInstance, serializeInstance } from "./instance.js";
 import { provision, type Fetch } from "./provision.js";
 import { renderInstance } from "./templates.js";
 import { setFlag } from "./set.js";
-import { generateToken } from "./token.js";
+import { generateServerToken, generateToken } from "./token.js";
 
 export interface CliIo {
   stdout(text: string): void;
@@ -47,14 +49,16 @@ export interface CliIo {
 
 const USAGE = `Usage:
   switch check <dir> [--config <file>]
-  switch compile <dir> --out <file> [--revision <sha>] [--config <file>]
+  switch compile <dir> --out <file> [--revision <sha>] [--config <file>] [--branch-dir <dir>]
   switch config get <key> [--config <file>]
   switch init <dir> [--repository <owner/name>] [--address <https-origin>] [--worker-name <name>]
               [--project <name>] [--environments <a,b>] [--owner <@user>] [--account-id-var <NAME>]
+              [--runtime cloudflare|node|none]
   switch provision [<dir>] [--account-id <id>] [--rotate <project/env>[,...]] [--github | --no-github]
                    [--panel [--client-id <id>] [--rotate-panel]]
+                   [--server <project/env>[,...]] [--rotate-server <project/env>[,...]]
   switch github-app (--org <org> | --user) [--address <https-origin>] [--name <name>] [--config <file>]
-  switch token <project> <env>
+  switch token <project> <env> [--server]
   switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
 `;
 
@@ -104,6 +108,18 @@ function exactPositional(parsed: Parsed, count: number): string[] {
     throw new UsageError(`expected ${count} argument${count === 1 ? "" : "s"}`);
   }
   return parsed.positional;
+}
+
+/** Files of the snapshot branch: the snapshot, the instance data when known, and one rules document per project and environment. */
+export function branchLayout(snapshot: Snapshot, instance: string | undefined): Record<string, string> {
+  const files: Record<string, string> = { "snapshot.json": serializeSnapshot(snapshot) + "\n" };
+  if (instance !== undefined) files["instance.json"] = instance;
+  for (const [project, p] of Object.entries(snapshot.projects)) {
+    for (const environment of Object.keys(p.environments)) {
+      files[`${project}/${environment}.json`] = serializeRules(buildRules(snapshot, project, environment)) + "\n";
+    }
+  }
+  return files;
 }
 
 function readDir(dir: string): SourceFile[] {
@@ -164,7 +180,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         return 0;
       }
       case "compile": {
-        const parsed = parseArgs(rest, ["out", "revision", "config"]);
+        const parsed = parseArgs(rest, ["out", "revision", "config", "branch-dir"]);
         const [dir] = exactPositional(parsed, 1) as [string];
         const out = resolve(io.cwd, need(parsed, "out"));
         const revisionFlag = parsed.options.get("revision");
@@ -204,6 +220,17 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
           writeFileSync(instancePath, instance);
           tail = `; wrote ${instancePath}`;
         }
+        // Branch layout for `snapshot_branch`: snapshot.json, instance.json, and one rules document
+        // per project and environment, at <dir>/<project>/<env>.json. The directory is created, never emptied.
+        const branchDir = parsed.options.get("branch-dir");
+        if (branchDir !== undefined) {
+          const base = resolve(io.cwd, branchDir);
+          for (const [name, text] of Object.entries(branchLayout(snapshot, instance))) {
+            mkdirSync(dirname(join(base, name)), { recursive: true });
+            writeFileSync(join(base, name), text);
+          }
+          tail += `; wrote branch layout to ${base}`;
+        }
         io.stdout(`wrote ${out} (revision ${revision})${tail}\n`);
         return 0;
       }
@@ -229,6 +256,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
           "environments",
           "owner",
           "account-id-var",
+          "runtime",
         ]);
         const [dir] = exactPositional(parsed, 1) as [string];
         const o = parsed.options;
@@ -240,6 +268,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
           project: o.get("project"),
           environments: o.get("environments"),
           owner: o.get("owner"),
+          runtime: o.get("runtime"),
         };
         const ask = async (key: keyof RawAnswers, question: string, fallback?: string): Promise<void> => {
           if (raw[key] !== undefined || io.prompt === undefined) return;
@@ -299,7 +328,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       case "provision": {
         const parsed = parseArgs(
           rest,
-          ["account-id", "rotate", "client-id"],
+          ["account-id", "rotate", "client-id", "server", "rotate-server"],
           ["github", "no-github", "panel", "rotate-panel"],
         );
         if (!parsed.options.has("panel")) {
@@ -325,12 +354,25 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         }
         if (problems.length > 0 || !config.data) throw new CompileError(problems);
         const cfg = config.data;
+        const cloudflare = cfg.cloudflare;
+        if (cfg.runtime !== "cloudflare" || !cloudflare) {
+          throw new CompileError([`${CONFIG_FILE}: runtime is "${cfg.runtime}"; provision sets Cloudflare Worker secrets and applies to "cloudflare" only`]);
+        }
         const pairs = flags.flatMap((f) => f.environments.map((environment) => ({ project: f.project, environment })));
         for (const r of rotate) {
           if (!pairs.some((p) => `${p.project}/${p.environment}` === r)) {
             throw new UsageError(`--rotate ${r}: not a project/environment of this instance`);
           }
         }
+        const pairOf = (flag: string, r: string): { project: string; environment: string } => {
+          const found = pairs.find((p) => `${p.project}/${p.environment}` === r);
+          if (!found) throw new UsageError(`--${flag} ${r}: not a project/environment of this instance`);
+          return found;
+        };
+        const listOf = (flag: string): string[] => (parsed.options.get(flag) ?? "").split(",").filter((r) => r !== "");
+        const serverPairs = listOf("server").map((r) => pairOf("server", r));
+        const rotateServer = listOf("rotate-server");
+        for (const r of rotateServer) pairOf("rotate-server", r);
         const doFetch: Fetch = io.fetch ?? ((url, init) => globalThis.fetch(url, init));
         // GitHub App values for --panel: flag or environment, else a prompt (the secret is never echoed,
         // never a flag, never written anywhere). Asked only when a secret must be written.
@@ -361,17 +403,19 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         const result = await provision({
           apiToken,
           accountId,
-          workerName: cfg.cloudflare.worker_name,
+          workerName: cloudflare.worker_name,
           address: cfg.address,
           pairs,
           rotate,
+          serverPairs,
+          rotateServer,
           ...(panel ? { panel } : {}),
           fetch: doFetch,
         });
         io.stdout(`zone ${result.zone ?? "?"} found in account ${accountId}\n`);
         // GitHub: the deploy workflow needs a secret and a variable.
         const secretCmd = `gh secret set CLOUDFLARE_API_TOKEN --repo ${cfg.repository}`;
-        const varCmd = `gh variable set ${cfg.cloudflare.account_id_var} --repo ${cfg.repository} --body ${accountId}`;
+        const varCmd = `gh variable set ${cloudflare.account_id_var} --repo ${cfg.repository} --body ${accountId}`;
         const exec = io.exec;
         const ghReady = exec !== undefined && exec("gh", ["auth", "status"]).status === 0;
         let setGithub = false;
@@ -383,9 +427,9 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         }
         if (setGithub && exec) {
           const a = exec("gh", ["secret", "set", "CLOUDFLARE_API_TOKEN", "--repo", cfg.repository], apiToken);
-          const b = exec("gh", ["variable", "set", cfg.cloudflare.account_id_var, "--repo", cfg.repository, "--body", accountId]);
+          const b = exec("gh", ["variable", "set", cloudflare.account_id_var, "--repo", cfg.repository, "--body", accountId]);
           if (a.status !== 0 || b.status !== 0) throw new CompileError(["gh could not set the secret or variable"]);
-          io.stdout(`set secret CLOUDFLARE_API_TOKEN and variable ${cfg.cloudflare.account_id_var} on ${cfg.repository}\n`);
+          io.stdout(`set secret CLOUDFLARE_API_TOKEN and variable ${cloudflare.account_id_var} on ${cfg.repository}\n`);
           io.stdout("note: the secret holds the token used for this run; use a token that may deploy the Worker and its custom domain\n");
         } else {
           io.stdout(
@@ -394,7 +438,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         }
         if (result.workerMissing) {
           io.stderr(
-            `error: Worker "${cfg.cloudflare.worker_name}" does not exist yet, so no secret was set.\nPush to main so the deploy workflow creates it (it needs the GitHub secret and variable above), then run \`switch provision\` again.\n`,
+            `error: Worker "${cloudflare.worker_name}" does not exist yet, so no secret was set.\nPush to main so the deploy workflow creates it (it needs the GitHub secret and variable above), then run \`switch provision\` again.\n`,
           );
           return 1;
         }
@@ -410,7 +454,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         if (result.created.length > 0) {
           io.stdout("Tokens (shown once; store them now, only their hashes are kept):\n");
           for (const t of result.created) {
-            io.stdout(`  ${t.project}/${t.environment}  ${t.secretName}  ${t.token}\n`);
+            io.stdout(`  ${t.project}/${t.environment}  ${t.secretName}  ${t.token}${t.kind === "server" ? "  (server token, for /v1/rules)" : ""}\n`);
           }
         } else {
           io.stdout("Nothing to do: every token secret exists. Use --rotate <project>/<env> to replace one.\n");
@@ -418,12 +462,13 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         return 0;
       }
       case "token": {
-        const [project, env] = exactPositional(parseArgs(rest, []), 2) as [string, string];
+        const parsedToken = parseArgs(rest, [], ["server"]);
+        const [project, env] = exactPositional(parsedToken, 2) as [string, string];
         if (!PROJECT_RE.test(project)) throw new UsageError(`invalid project "${project}"`);
         if (!ENVIRONMENT_RE.test(env) || env === "description") {
           throw new UsageError(`invalid environment "${env}"`);
         }
-        const t = await generateToken(project, env);
+        const t = await (parsedToken.options.has("server") ? generateServerToken : generateToken)(project, env);
         io.stdout(`token:  ${t.token}\nhash:   ${t.hash}\nsecret: ${t.secretName}\n`);
         return 0;
       }

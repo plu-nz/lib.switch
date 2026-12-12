@@ -34,6 +34,7 @@
     },
     "./schema/flags.schema.json": "./schema/flags.schema.json",
     "./schema/config.schema.json": "./schema/config.schema.json",
+    "./schema/rules.schema.json": "./schema/rules.schema.json",
     "./package.json": "./package.json"
   },
   "files": [
