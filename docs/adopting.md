@@ -139,7 +139,7 @@ Polling is every 60 s by default (minimum 15 s) with conditional requests; the c
 ```toml
 # pyproject.toml (uv)
 [project]
-dependencies = ["plunz-switch[github-app]==0.4.2"]
+dependencies = ["plunz-switch[github-app]==0.5.0"]
 
 [[tool.uv.index]]
 name = "plunz-switch"
@@ -158,12 +158,12 @@ url = "https://plu-nz.github.io/lib.switch/simple/"
 priority = "explicit"
 
 [tool.poetry.dependencies]
-plunz-switch = { version = "0.4.2", source = "plunz-switch", extras = ["github-app"] }
+plunz-switch = { version = "0.5.0", source = "plunz-switch", extras = ["github-app"] }
 ```
 
 ```text
 # requirements.txt (pip); the hash is the content of the release's .sha256 file
-plunz-switch[github-app] @ https://github.com/plu-nz/lib.switch/releases/download/v0.4.2/plunz_switch-0.4.2-py3-none-any.whl \
+plunz-switch[github-app] @ https://github.com/plu-nz/lib.switch/releases/download/v0.5.0/plunz_switch-0.5.0-py3-none-any.whl \
     --hash=sha256:<sha256 of the wheel>
 ```
 
@@ -248,6 +248,6 @@ switch serve --github <owner>/<name> --port 8787 --host 0.0.0.0
 - `--snapshot <file>` reads a file from `switch compile` instead; the file is re-read at every poll.
 - `--poll <seconds>` sets the poll period (default 30; 0 turns polling off). An unchanged branch costs a 304, and a rate limit or an error from GitHub makes the next poll wait longer (up to five minutes, or as long as GitHub asked). When a fetch fails or the snapshot is invalid the server keeps the last good snapshot and writes one line on stderr.
 - The panel is optional: add `--panel` and the three panel secrets (`SWITCH_GITHUB_CLIENT_ID`, `SWITCH_GITHUB_CLIENT_SECRET`, `SWITCH_SESSION_KEY`) as in [The panel](#the-panel). It reads `instance.json` from the branch (or `--instance <file>`). Put the server behind HTTPS at the address in the config.
-- The image runs the same command as a non-root user: `docker run -p 8787:8787 -e SWITCH_GITHUB_REPOSITORY=<owner>/<name> -e SWITCH_GITHUB_TOKEN -e SWITCH_TOKEN_STOCK_PROD ghcr.io/plu-nz/switch:<version>`, or mount a snapshot and set `SWITCH_SNAPSHOT_FILE`. Probe `GET /healthz`; the image has no shell. The tag is the package version without the `v` (for example `0.4.2-rc.1`); `latest` exists only for stable releases, so pin the version.
+- The image runs the same command as a non-root user: `docker run -p 8787:8787 -e SWITCH_GITHUB_REPOSITORY=<owner>/<name> -e SWITCH_GITHUB_TOKEN -e SWITCH_TOKEN_STOCK_PROD ghcr.io/plu-nz/switch:<version>`, or mount a snapshot and set `SWITCH_SNAPSHOT_FILE`. Probe `GET /healthz`; the image has no shell. The tag is the package version without the `v` (for example `0.5.0-rc.1`); `latest` exists only for stable releases, so pin the version.
 - With a GitHub App in the image, pass the key in `SWITCH_GITHUB_APP_PRIVATE_KEY` (`-e SWITCH_GITHUB_APP_PRIVATE_KEY="$(cat key.pem)"`), or mount it for `SWITCH_GITHUB_APP_PRIVATE_KEY_FILE` readable by the image user (uid 65532): a key file of mode 600 owned by you cannot be read from inside the container.
 - As a library: `createSwitchNodeServer({ source: { github: { repository } } })` from `@plunz/switch/node`.
