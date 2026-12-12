@@ -123,6 +123,10 @@ async function signIn(page: Page, signInLabel = "Sign in with GitHub"): Promise<
 
 const main = () => gh.branches["main"]?.["flags/stock.yaml"] as string;
 const dialog = (page: Page) => page.getByRole("dialog");
+async function openMenuItem(page: Page, flag: string, item: string): Promise<void> {
+  await page.getByRole("button", { name: `Actions for ${flag}` }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
 async function openChange(page: Page, name: string): Promise<void> {
   await page.getByRole("switch", { name }).click();
   await dialog(page).waitFor();
@@ -166,8 +170,8 @@ describe.skipIf(!browser)("panel in a browser", () => {
 
   it("toggles a flag in a direct environment", async () => {
     await openChange(page, "new_scanner / dev: Off");
-    await dialog(page).getByRole("button", { name: "Confirm" }).click();
-    await page.getByRole("status").getByText(/Waiting for the deploy|Deploying|Committed/).waitFor();
+    await dialog(page).getByRole("button", { name: "Commit to main" }).click();
+    await page.getByRole("status").getByText(/Waiting for the deploy|Deploying|Committed/).first().waitFor();
     expect(main()).toMatch(/new_scanner:[\s\S]*?dev: \{ enabled: true/);
     await page.getByRole("switch", { name: "new_scanner / dev: On" }).waitFor();
     expect(gh.pulls).toHaveLength(0);
@@ -176,9 +180,9 @@ describe.skipIf(!browser)("panel in a browser", () => {
   it("opens a pull request for a change in a pull request environment", async () => {
     await page.getByRole("button", { name: "Change new_scanner / prod" }).click();
     await dialog(page).waitFor();
-    expect(await dialog(page).getByRole("radio").count()).toBe(1);
-    await dialog(page).getByRole("switch", { name: "Enabled" }).click();
-    await dialog(page).getByRole("button", { name: "Confirm" }).click();
+    await dialog(page).getByRole("radio", { name: "On" }).check();
+    expect(await dialog(page).getByRole("group", { name: "How to apply this change" }).getByRole("radio").count()).toBe(1);
+    await dialog(page).getByRole("button", { name: "Open pull request" }).click();
     await page.getByText("Pull request #").first().waitFor();
     expect(gh.pulls).toHaveLength(1);
     expect(main()).toMatch(/new_scanner:[\s\S]*?prod: \{ enabled: false/);
@@ -188,7 +192,7 @@ describe.skipIf(!browser)("panel in a browser", () => {
     await openChange(page, "opening_csv / prod: On"); // the switch opens the dialog already set to "off"
     const emergency = dialog(page).getByRole("radio", { name: /Emergency off/ });
     await emergency.check();
-    await dialog(page).getByRole("button", { name: "Confirm" }).click();
+    await dialog(page).getByRole("button", { name: "Turn off now" }).click();
     await page.getByRole("switch", { name: "opening_csv / prod: Off" }).waitFor();
     expect(main()).toMatch(/opening_csv:[\s\S]*?prod: \{ enabled: false/);
   });
@@ -196,14 +200,14 @@ describe.skipIf(!browser)("panel in a browser", () => {
   it("reloads and explains a conflict when the file changed underneath", async () => {
     await openChange(page, "opening_csv / dev: On");
     gh.branches["main"]!["flags/stock.yaml"] = main().replace('"Scanner v2"', '"Scanner v2 (edited elsewhere)"');
-    await dialog(page).getByRole("button", { name: "Confirm" }).click();
+    await dialog(page).getByRole("button", { name: "Commit to main" }).click();
     await page.getByText(/changed since you opened the page/).waitFor();
     await page.getByText("Scanner v2 (edited elsewhere)").waitFor();
     expect(main()).toMatch(/opening_csv:[\s\S]*?dev: \{ enabled: true/);
   });
 
   it("blocks deleting a flag that is on", async () => {
-    await page.getByRole("button", { name: "Delete" }).first().click(); // new_scanner is on in dev
+    await openMenuItem(page, "new_scanner", "Delete"); // new_scanner is on in dev
     await dialog(page).waitFor();
     await dialog(page).getByRole("alert").getByText(/is on in/).waitFor();
     expect(await dialog(page).getByRole("button", { name: "Delete flag" }).isDisabled()).toBe(true);
@@ -212,8 +216,7 @@ describe.skipIf(!browser)("panel in a browser", () => {
   });
 
   it("deletes a flag only after its name is typed", async () => {
-    const card = page.locator(".sw-flag", { hasText: "old_flag" });
-    await card.getByRole("button", { name: "Delete" }).click();
+    await openMenuItem(page, "old_flag", "Delete");
     const confirm = dialog(page).getByRole("button", { name: "Delete flag" });
     expect(await confirm.isDisabled()).toBe(true);
     await dialog(page).getByLabel("Type old_flag to confirm").fill("old_fla");
@@ -291,7 +294,7 @@ describe.skipIf(!browser)("panel accessibility", () => {
       await dialog(page).waitFor();
       expect(await axeViolations(page)).toEqual([]);
       await dialog(page).getByRole("button", { name: "Cancel" }).click();
-      await page.getByRole("button", { name: "Delete" }).first().click();
+      await openMenuItem(page, "new_scanner", "Delete");
       await dialog(page).waitFor();
       expect(await axeViolations(page)).toEqual([]);
       await context.close();
@@ -324,6 +327,76 @@ describe.skipIf(!browser || !shots)("panel screenshots", () => {
         await page.getByRole("button", { name: text.change }).click();
         await dialog(page).waitFor();
         await page.screenshot({ path: `${shots}/confirm-${locale}-${scheme}.png` });
+        await context.close();
+      });
+    }
+  }
+});
+
+const WIDTHS = [375, 768, 1280] as const;
+const SHOTS_STOCK = `project: stock
+environments: [dev, prod]
+flags:
+  opening_csv:
+    description: "Export the opening stock as CSV"
+    dev: { enabled: true }
+    prod: { enabled: true, rollout: 100 }
+  new_scanner:
+    description: "Barcode scanner v2, rolled out gradually to the stores"
+    dev: { enabled: true }
+    prod: { enabled: true, rollout: 25, allow: [store_12, store_40], deny: [store_7] }
+  old_flag:
+    description: "To be removed"
+    dev: { enabled: false }
+    prod: { enabled: false }
+`;
+const SHOTS_BILLING = `project: billing
+environments: [dev, prod]
+flags:
+  invoice_pdf:
+    description: "Render invoices as PDF"
+    dev: { enabled: true }
+    prod: { enabled: false }
+`;
+
+describe.skipIf(!browser || !shots)("panel screenshots by width", () => {
+  for (const scheme of SCHEMES) {
+    for (const width of WIDTHS) {
+      it(`captures ${width}px ${scheme}`, async () => {
+        mkdirSync(shots as string, { recursive: true });
+        freshWorker();
+        gh.branches["main"] = { "flags/stock.yaml": SHOTS_STOCK, "flags/billing.yaml": SHOTS_BILLING };
+        const context = await newContext(browser as Browser, {
+          colorScheme: scheme,
+          viewport: { width, height: width < 700 ? 800 : 900 },
+          deviceScaleFactor: 1,
+          isMobile: width < 700,
+          hasTouch: width < 700,
+        });
+        const page = await context.newPage();
+        const name = (what: string) => `${shots}/${what}-${width}-${scheme}.png`;
+        await page.goto(`${ORIGIN}/`);
+        await page.getByRole("link", { name: "Sign in with GitHub" }).waitFor();
+        await page.screenshot({ path: name("signin") });
+        await page.getByRole("link", { name: "Sign in with GitHub" }).click();
+        await page.waitForURL(`${ORIGIN}/`);
+        await page.getByRole("heading", { name: "stock" }).waitFor();
+        await page.screenshot({ path: name("list"), fullPage: true });
+        await page.getByRole("button", { name: "Actions for new_scanner" }).click();
+        await page.screenshot({ path: name("menu") });
+        await page.keyboard.press("Escape");
+        await page.getByRole("button", { name: "Change new_scanner / prod" }).click();
+        await dialog(page).waitFor();
+        await dialog(page).getByRole("radio", { name: "Off" }).check();
+        await page.screenshot({ path: name("change-pr") });
+        await dialog(page).getByRole("button", { name: "Cancel" }).click();
+        await openChange(page, "new_scanner / dev: On");
+        await page.screenshot({ path: name("change") });
+        await dialog(page).getByRole("button", { name: "Commit to main" }).click();
+        await page.getByRole("status").getByText(/Waiting for the deploy|Deploying/).first().waitFor();
+        await page.screenshot({ path: name("status") });
+        await page.getByLabel("Search flags").fill("scanner");
+        await page.screenshot({ path: name("search") });
         await context.close();
       });
     }

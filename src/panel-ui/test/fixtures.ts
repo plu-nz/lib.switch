@@ -35,7 +35,7 @@ export function makeState(over: Partial<PanelState> = {}): PanelState {
 export interface FakeApi extends Api {
   calls: string[];
   changes: PanelChange[];
-  next: { session?: () => Promise<PanelSession>; state?: () => Promise<PanelState>; change?: (c: PanelChange) => Promise<PanelChangeResult>; deploys?: () => Promise<PanelDeploys> };
+  next: { session?: () => Promise<PanelSession>; state?: () => Promise<PanelState>; change?: (c: PanelChange) => Promise<PanelChangeResult>; deploys?: () => Promise<PanelDeploys>; health?: () => Promise<{ revision: string }> };
 }
 
 export function fakeApi(state: PanelState = makeState()): FakeApi {
@@ -53,6 +53,8 @@ export function fakeApi(state: PanelState = makeState()): FakeApi {
     },
     deploys: async () => (api.calls.push("deploys"), api.next.deploys ? api.next.deploys() : { sha: SHA, live: true, run: null }),
     logout: async () => void api.calls.push("logout"),
+    // Not recorded in `calls`: it is a best-effort read that tests of the other calls should not depend on.
+    health: async () => (api.next.health ? api.next.health() : { revision: state.revision }),
   };
   return api;
 }

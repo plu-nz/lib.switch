@@ -1,4 +1,5 @@
 import {
+  HEALTH_PATH,
   PANEL_CHANGES_PATH,
   PANEL_DEPLOYS_PATH,
   PANEL_HEADER,
@@ -29,6 +30,8 @@ export interface Api {
   change(change: PanelChange): Promise<PanelChangeResult>;
   deploys(sha: string): Promise<PanelDeploys>;
   logout(): Promise<void>;
+  /** The revision the Worker serves, from the same-origin `/healthz`. */
+  health(): Promise<{ revision: string }>;
 }
 /**
  * The panel API client. Calls run one at a time: a refresh token is single use, so two requests
@@ -73,6 +76,7 @@ export function createApi(fetchImpl: typeof fetch = (input, init) => fetch(input
     state: () => send("GET", PANEL_STATE_PATH),
     change: (change) => send("POST", PANEL_CHANGES_PATH, change),
     deploys: (sha) => send("GET", `${PANEL_DEPLOYS_PATH}?sha=${encodeURIComponent(sha)}`),
+    health: () => send("GET", HEALTH_PATH),
     logout: async () => {
       await send("POST", PANEL_LOGOUT_PATH, {});
     },
