@@ -4,6 +4,13 @@ All notable changes are recorded here. Versions follow the policy in [docs/contr
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-12
+
+### Changed
+
+- The panel is redesigned: a restyled and re-laid-out UI with a header, client-side search and filters, a flag table on desktop and cards on mobile, a side column with the revision and the open pull requests, a Commit/Deploy/Live status card and bottom-sheet dialogs. Styling now uses `--sw-*` tokens on the design system, in light and dark.
+- The panel reads the same-origin `/healthz` to show the live revision. There are no API or contract changes.
+
 ## 0.4.2 - 2026-12-12
 ### Changed
 - The `deploy.yml` caller that `switch init` writes now has a `check` job (`instance-check.yml`) and `publish` needs it, so a push to `main` runs the CI checks before it publishes or deploys. Existing instances add the job by hand, see Upgrading in `docs/adopting.md`.

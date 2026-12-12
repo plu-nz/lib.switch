@@ -1,6 +1,6 @@
 {
   "name": "@plunz/switch",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "description": "Switch: GitOps feature flags engine (SDK, schema, compiler, Cloudflare Worker factory) for PLUNZ products.",
   "license": "MIT",
   "type": "module",
