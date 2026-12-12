@@ -15277,7 +15277,7 @@ export default createSwitchWorker(snapshot, { instance });
     include: ["src", "test"]
   });
   files[".gitignore"] = "node_modules/\n.switch/\n.dev.vars\n.wrangler/\n*.log\n";
-  files[".github/CODEOWNERS"] = `# Replace the owner if needed. Flags and workflows change what production serves.
+  files[".github/CODEOWNERS"] = `# Flags and workflows change what production serves.
 * ${a.owner}
 /flags/ ${a.owner}
 /switch.config.yaml ${a.owner}
@@ -15354,7 +15354,7 @@ function packageVersion() {
 }
 function resolveAnswers(raw) {
   const repository = (raw.repository ?? "").trim();
-  const owner = (raw.owner ?? `@${repository.split("/")[0] ?? ""}`).trim();
+  const owner = (raw.owner ?? "").trim();
   const answers = {
     repository,
     address: (raw.address ?? "").trim().replace(/\/+$/, ""),
@@ -15365,8 +15365,10 @@ function resolveAnswers(raw) {
     owner
   };
   const problems = [];
-  if (!OWNER_RE.test(answers.owner)) {
-    problems.push(`owner: "${answers.owner}" must look like @user or @org/team`);
+  if (raw.owner === void 0) {
+    problems.push("owner: required; pass --owner <@user or @org/team> (CODEOWNERS rejects a bare organization)");
+  } else if (!OWNER_RE.test(answers.owner)) {
+    problems.push(`owner: "${answers.owner}" must look like @user or @org/team (a bare organization is not a valid owner)`);
   }
   let files = {};
   try {
@@ -15758,6 +15760,10 @@ function gitHead(cwd) {
 async function run(argv, io) {
   const [command, ...rest] = argv;
   try {
+    if (command !== void 0 && (command === "-h" || rest.includes("--help") || rest.includes("-h"))) {
+      io.stdout(USAGE);
+      return 0;
+    }
     switch (command) {
       case "check": {
         const parsed = parseArgs(rest, ["config"]);
@@ -15867,7 +15873,7 @@ async function run(argv, io) {
         await ask("workerName", "Worker name", INIT_DEFAULTS.workerName);
         await ask("project", "First project", INIT_DEFAULTS.project);
         await ask("environments", "Environments (comma separated)", INIT_DEFAULTS.environments);
-        await ask("owner", "CODEOWNERS owner (@user or @org/team)", `@${(raw.repository ?? "").split("/")[0] ?? ""}`);
+        await ask("owner", "CODEOWNERS owner (@user or @org/team)");
         const { answers, problems } = resolveAnswers(raw);
         if (!answers) {
           const missing = [
@@ -16085,6 +16091,7 @@ secret: ${t.secretName}
       case void 0:
       case "help":
       case "--help":
+      case "-h":
         io.stdout(USAGE);
         return command === void 0 ? 2 : 0;
       default:

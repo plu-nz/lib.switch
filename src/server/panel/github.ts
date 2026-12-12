@@ -190,11 +190,13 @@ export function repoApi(gh: Github, repository: string): RepoApi {
       await gh.json("POST", `${base}/issues/${number}/labels`, { labels: [label] });
     },
     async openPullRequestsWithLabel(label) {
+      // The pulls endpoint needs only pull_requests:read; /issues would need issues:read, which the App lacks.
       const r = await gh.json<
-        { number: number; title: string; html_url: string; created_at: string; user?: { login: string }; pull_request?: unknown }[]
-      >("GET", `${base}/issues?labels=${encodeURIComponent(label)}&state=open&per_page=50`);
+        { number: number; title: string; html_url: string; created_at: string; user?: { login: string }; labels?: { name: string }[] }[]
+      >("GET", `${base}/pulls?state=open&per_page=100`);
       return r
-        .filter((i) => i.pull_request !== undefined)
+        .filter((i) => (i.labels ?? []).some((l) => l.name === label))
+        .slice(0, 50)
         .map((i) => ({
           number: i.number,
           title: i.title,

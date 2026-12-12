@@ -1,4 +1,36 @@
+import { APP_PERMISSIONS } from "../src/compiler/github-app.js";
+
 /** An in-memory GitHub (REST and OAuth) for the panel tests, served through an injectable fetch. */
+
+/**
+ * Repository endpoints the panel may call, with the fine-grained permissions GitHub accepts for each
+ * (any of them, `<permission>:<level>`). Copied from github/docs, src/github-apps/data/fpt-2022-11-28/
+ * fine-grained-pat-permissions.json (verb, requestPath, access). Anything not listed answers 403 like GitHub.
+ */
+export const ENDPOINT_PERMISSIONS: readonly { method: string; pattern: RegExp; any: readonly string[] }[] = [
+  { method: "GET", pattern: /^$/, any: ["metadata:read"] },
+  { method: "GET", pattern: /^\/git\/ref\/.+$/, any: ["contents:read"] },
+  { method: "GET", pattern: /^\/contents\/.+$/, any: ["contents:read"] },
+  { method: "PUT", pattern: /^\/contents\/.+$/, any: ["contents:write"] },
+  { method: "POST", pattern: /^\/git\/refs$/, any: ["contents:write"] },
+  { method: "POST", pattern: /^\/pulls$/, any: ["pull_requests:write"] },
+  { method: "GET", pattern: /^\/pulls$/, any: ["pull_requests:read"] },
+  { method: "POST", pattern: /^\/labels$/, any: ["issues:write", "pull_requests:write"] },
+  { method: "POST", pattern: /^\/issues\/\d+\/labels$/, any: ["issues:write", "pull_requests:write"] },
+  { method: "GET", pattern: /^\/issues$/, any: ["issues:read"] },
+  { method: "GET", pattern: /^\/actions\/workflows\/[^/]+\/runs$/, any: ["actions:read"] },
+];
+
+/** Whether an App holding `granted` may call the endpoint (write includes read). */
+export function appMayCall(method: string, rest: string, granted: Readonly<Record<string, string>>): boolean {
+  const entry = ENDPOINT_PERMISSIONS.find((e) => e.method === method && e.pattern.test(rest));
+  if (!entry) return false;
+  return entry.any.some((need) => {
+    const [name = "", level = ""] = need.split(":");
+    const have = granted[name];
+    return have === "write" || have === level;
+  });
+}
 export interface MockPull {
   number: number;
   title: string;
@@ -34,6 +66,8 @@ function unb64(content: string): string {
 export class GithubMock {
   login = "ana";
   push = true;
+  /** The permissions of the registered GitHub App; the same table `switch github-app` registers. */
+  appPermissions: Record<string, string> = { ...APP_PERMISSIONS };
   /** Branch name to files (path to text). `main` always exists. */
   branches: Record<string, Record<string, string>> = { main: {} };
   heads: Record<string, string> = { main: "a".repeat(40) };
@@ -97,6 +131,9 @@ export class GithubMock {
     const m = /^\/repos\/([^/]+\/[^/]+)(\/.*)?$/.exec(path);
     if (!m || m[1] !== "plu-nz/ops.switch") return this.json(404, { message: "Not Found" });
     const rest = m[2] ?? "";
+    if (!appMayCall(method, rest, this.appPermissions)) {
+      return this.json(403, { message: "Resource not accessible by integration" });
+    }
     if (rest === "") return this.json(200, { permissions: { push: this.push, pull: true } });
     let r: RegExpExecArray | null;
     if ((r = /^\/git\/ref\/heads\/(.+)$/.exec(rest))) {
@@ -177,19 +214,16 @@ export class GithubMock {
       pull.labels.push(...(body?.["labels"] as string[]));
       return this.json(200, []);
     }
-    if (method === "GET" && rest === "/issues") {
-      const label = url.searchParams.get("labels");
+    if (method === "GET" && rest === "/pulls") {
       return this.json(
         200,
-        this.pulls
-          .filter((p) => label === null || p.labels.includes(label))
-          .map((p) => ({
+        this.pulls.map((p) => ({
             number: p.number,
             title: p.title,
             html_url: `https://github.com/plu-nz/ops.switch/pull/${p.number}`,
             created_at: "2026-01-01T00:00:00Z",
             user: { login: p.author },
-            pull_request: {},
+            labels: p.labels.map((name) => ({ name })),
           })),
       );
     }

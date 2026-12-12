@@ -22,7 +22,7 @@ it("an initialised instance checks, compiles (snapshot and instance.json), and t
     env: {},
     cwd: dir,
   };
-  const args = ["--repository", "acme/flags", "--address", "https://flags.acme.dev", "--project", "web"];
+  const args = ["--repository", "acme/flags", "--address", "https://flags.acme.dev", "--project", "web", "--owner", "@acme"];
   expect(await run(["init", "site", ...args], io), err.join("")).toBe(0);
   expect(await run(["check", "site/flags"], io), err.join("")).toBe(0);
   expect(

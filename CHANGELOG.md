@@ -2,6 +2,18 @@
 
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
+## 0.3.0-rc.2 - 2026-12-11
+Fixes the panel failing to load right after sign-in. Prerelease.
+### Fixed
+- The panel state call listed open pull requests through `GET /issues?labels=switch`, which GitHub allows only with the Issues permission the App does not have, so it answered 403 ("you are not allowed to do this"). It now lists `GET /pulls?state=open` and filters the label in code. No App permission was added.
+- `switch <command> --help` and `-h` print the usage and exit 0 instead of failing with "unknown option".
+### Changed
+- `switch init` no longer derives the CODEOWNERS owner from the repository owner (a bare organization is not a valid code owner). `--owner <@user|@org/team>` is required, or asked for on a terminal.
+### Tests
+- The in-memory GitHub enforces the permissions of the registered App (`test/github-mock.ts`) and answers 403 for anything else, so a call that needs a permission the App lacks fails the suite.
+### Upgrading from 0.3.0-rc.1
+- Bump the pin; nothing else changes.
+
 ## 0.3.0-rc.1 - 2026-12-11
 The panel: a web editor for the flags, served by the same Worker. Prerelease.
 ### Added

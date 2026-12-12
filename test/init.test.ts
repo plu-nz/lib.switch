@@ -135,6 +135,7 @@ describe("switch init", () => {
     const answers: Record<string, string> = {
       "Instance repository (owner/name)": "acme/flags",
       "Public address (https://host)": "https://flags.acme.dev/",
+      "CODEOWNERS owner (@user or @org/team)": "@acme/platform",
     };
     const c = capture({
       prompt: async (q) => (asked.push(q), answers[q] ?? ""),
@@ -143,8 +144,17 @@ describe("switch init", () => {
     expect(asked).toHaveLength(6);
     expect(read(dir, "wrangler.jsonc")).toContain('"name": "switch"');
     expect(read(dir, "flags/example.yaml")).toContain("project: example");
-    expect(read(dir, ".github/CODEOWNERS")).toContain("* @acme");
+    expect(read(dir, ".github/CODEOWNERS")).toContain("* @acme/platform");
     expect(read(dir, "switch.config.yaml")).toContain("address: https://flags.acme.dev\n");
+  });
+
+  it("prints the usage and exits 0 for --help and -h on every command", async () => {
+    for (const argv of [["init", "--help"], ["check", "x", "-h"], ["provision", "--help"], ["github-app", "--help"], ["set", "--help"], ["-h"]]) {
+      const c = capture();
+      expect(await run(argv, c.io(tmp())), argv.join(" ")).toBe(0);
+      expect(c.out.join("")).toContain("Usage:");
+      expect(c.err.join("")).toBe("");
+    }
   });
 
   it("does not prompt for answers given by flag", async () => {
@@ -158,6 +168,7 @@ describe("switch init", () => {
     const c = capture();
     expect(await run(["init", "site"], c.io(tmp()))).toBe(1);
     expect(c.err.join("")).toContain("--repository and --address required");
+    expect(c.err.join("")).toContain("owner: required");
     for (const [flag, value] of [
       ["--address", "http://flags.acme.dev"],
       ["--repository", "acme"],

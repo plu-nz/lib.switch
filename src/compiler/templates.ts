@@ -224,7 +224,7 @@ export default createSwitchWorker(snapshot, { instance });
     include: ["src", "test"],
   });
   files[".gitignore"] = "node_modules/\n.switch/\n.dev.vars\n.wrangler/\n*.log\n";
-  files[".github/CODEOWNERS"] = `# Replace the owner if needed. Flags and workflows change what production serves.
+  files[".github/CODEOWNERS"] = `# Flags and workflows change what production serves.
 * ${a.owner}
 /flags/ ${a.owner}
 /switch.config.yaml ${a.owner}

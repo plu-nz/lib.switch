@@ -38,7 +38,7 @@ export function packageVersion(): string {
 /** Fills the defaults, validates every answer, and returns the answers or the problems. */
 export function resolveAnswers(raw: RawAnswers): { answers?: InstanceAnswers; problems: string[] } {
   const repository = (raw.repository ?? "").trim();
-  const owner = (raw.owner ?? `@${repository.split("/")[0] ?? ""}`).trim();
+  const owner = (raw.owner ?? "").trim();
   const answers: InstanceAnswers = {
     repository,
     address: (raw.address ?? "").trim().replace(/\/+$/, ""),
@@ -51,8 +51,10 @@ export function resolveAnswers(raw: RawAnswers): { answers?: InstanceAnswers; pr
     owner,
   };
   const problems: string[] = [];
-  if (!OWNER_RE.test(answers.owner)) {
-    problems.push(`owner: "${answers.owner}" must look like @user or @org/team`);
+  if (raw.owner === undefined) {
+    problems.push("owner: required; pass --owner <@user or @org/team> (CODEOWNERS rejects a bare organization)");
+  } else if (!OWNER_RE.test(answers.owner)) {
+    problems.push(`owner: "${answers.owner}" must look like @user or @org/team (a bare organization is not a valid owner)`);
   }
   // Render the files of the answers and validate them with the same schemas `switch check` uses.
   let files: Record<string, string> = {};

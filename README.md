@@ -12,7 +12,7 @@ Status: 0.3.0-rc.1, the kit plus the panel (a web editor for the flags), see [do
   switch check <dir> [--config <file>]
   switch compile <dir> --out <file> [--revision <sha>]
   switch config get <key>
-  switch init <dir> --repository <owner/name> --address <https-origin>
+  switch init <dir> --repository <owner/name> --address <https-origin> --owner <@user|@org/team>
   switch provision [<dir>] [--panel]
   switch github-app (--org <org> | --user) [--address <https-origin>]
   switch token <project> <env>
