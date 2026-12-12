@@ -69,3 +69,11 @@ Zero runtime dependencies. Everything below is a devDependency, exact-pinned (no
 ## Completion checks
 
 Before finishing any change: `pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build`, and `dist/` committed and fresh (`pnpm check` proves it). Do not push, tag, or publish: shipping requires the maintainer's approval. Release tags are annotated `vX.Y.Z` on `main`, match `package.json`, and are never moved.
+
+## Release checklist
+
+1. On a branch from `main`: set the version in `package.json` and `python/pyproject.toml` (`0.4.0-rc.1` is `0.4.0rc1`; CI checks they agree), and replace the Unreleased part of `CHANGELOG.md` by a `## <version> - <date>` section (the release fails without it).
+2. `pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build`; in `python/`, `ruff check .`, `ruff format --check .`, `mypy` and `pytest`. Merge the pull request after review.
+3. Once per repository: enable GitHub Pages with the source "GitHub Actions" (`gh api -X POST repos/plu-nz/lib.switch/pages -f build_type=workflow`). The `pages` job of `release.yml` fails with a message when it is not enabled and never enables it.
+4. The maintainer tags the merge commit: `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`. `release.yml` publishes the tarball, wheel and sdist with `.sha256` files and attestations, and the Pages index; `image.yml` pushes `ghcr.io/plu-nz/switch:<version>` (`latest` only for stable tags).
+5. Verify: the release assets, `gh attestation verify <file> -R plu-nz/lib.switch`, the index at `https://plu-nz.github.io/lib.switch/simple/plunz-switch/`, and `docker pull ghcr.io/plu-nz/switch:<version>`.

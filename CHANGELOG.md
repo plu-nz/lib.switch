@@ -2,40 +2,35 @@
 
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
-## Unreleased
-Switch 0.4, part 2: the TypeScript backend SDK.
+## 0.4.0-rc.1 - 2026-12-12
+Switch 0.4, backends: key lists, the rules document and the snapshot branch, the TypeScript and Python backend SDKs, the Node server and image, and a package index. Prerelease.
 ### Added
 - `@plunz/switch/backend`: `createSwitchBackend` (synchronous `isEnabled`, `ready`, `revision`, `subscribe`, `refresh`, `close`), with `fromServer` (`/v1/rules`, server token) and `fromGitHub` (contents API on the snapshot branch; token, or a read-only App with an RS256 JWT through WebCrypto and a cached installation token). Fail-safe (last good rules, then defaults), conditional polling with exponential backoff, `retry-after`, `x-ratelimit-reset` and `x-poll-interval`. Runs on Workers, Node, Bun and Deno without Node APIs.
 - `bucketSync` and `isEnabledSync` in the shared evaluation, tested against the same vectors.
 - `switch github-app --backend` prints the registration URL of the read-only backend App.
-
-Switch 0.4, part 3: the Python SDK.
-### Added
 - `python/`: the package `plunz-switch` (import `plunz_switch`), Python 3.11 or later, standard library only at runtime. `Backend` and `AsyncBackend` evaluate locally from `from_server` (`/v1/rules`, server token) or `from_github` (the snapshot branch through the contents API, with a token or a function, or a read-only backend App); `Client` and `AsyncClient` call `/v1/flags` with a client token. Conditional polling (60 s default, 15 s minimum), exponential backoff to 5 minutes with jitter, `Retry-After`, `X-RateLimit-Reset` and `X-Poll-Interval` honoured, a minute for a secondary limit, fail-safe defaults, and a document for another project or environment ignored. asyncio runs the blocking `urllib` calls in `asyncio.to_thread`.
 - The extra `plunz-switch[github-app]` adds `cryptography` for the App JWT (RS256); the installation token is scoped to the one repository with `contents: read`, cached until 5 minutes before it expires and minted again once after a 401.
 - `plunz_switch.bucket`, `is_enabled` and `evaluate`, tested against `test/vectors.json` (list cases included), and `parse_rules`.
 - CI: a Python job (ruff, mypy strict and pytest on 3.11 to 3.14, `python -m build`, and a check that the version equals `package.json`).
-### Not yet
-- The wheel, the sdist and the Pages index belong to the release workstream; adopters install from a checkout until then.
-
-Switch 0.4, part 1: key lists, the rules document, the snapshot branch and runtimes (contract and core).
-Switch 0.4, part 1: key lists, the rules document, the snapshot branch and runtimes (contract and core).
-### Added
 - Key lists: `allow` and `deny` (at most 500 keys each) on a flag state. Deny wins, then allow, then the rollout; lists do not apply without a key. `/v1/flags` applies them and never reveals them. The panel shows the counts read-only and keeps the lists on every edit.
 - Snapshot `schemaVersion` 2 (lists only when non-empty, sorted). Servers accept 1 and 2.
 - The rules document and `schema/rules.schema.json` (exported), the branch layout, and `switch compile --branch-dir`.
 - `GET /v1/rules` with server tokens (`sws_`, secrets `SWITCH_SERVER_TOKEN_<P>_<E>`): ETag and 304, `Cache-Control: private, no-cache`, no CORS. `switch token --server`, `switch provision --server <p/e>[,...]` and `--rotate-server`.
 - `instance-publish.yml`: commits the branch layout to `snapshot_branch` on top of its head, never force-pushes, skips unchanged snapshots, refuses non-descendant revisions. Init caller templates: deploy publishes then deploys; toggle toggles, publishes, then deploys.
 - Config: optional `snapshot_branch` (`switch init` writes `switch-snapshot`), and `runtime: cloudflare|node|none` (`switch init --runtime`); the Cloudflare settings are required only for `cloudflare`. For `node` and `none`, `instance-deploy` is a no-op and the panel is unavailable.
-### Changed
-- The compiler always writes snapshot `schemaVersion` 2. `/v1/rules` is no longer a reserved 404 path.
-- `/v1/flags` bodies and ETags are unchanged for a snapshot without lists (tested).
 - The Node runtime, `@plunz/switch/node`: `createSwitchNodeServer` on `@hono/node-server`, with secrets from `process.env`, an optional panel, and a snapshot read from a file or the GitHub snapshot branch. The branch is polled with ETag, a change goes live without a redeploy, and the last good snapshot is kept when a fetch fails.
 - `switch serve (--snapshot <file> | --github <owner/name>)`, with `--branch`, `--port`, `--host`, `--poll`, `--panel` and `--instance`, each also read from `SWITCH_*` environment variables.
 - A `Dockerfile` (distroless Node 24 pinned by digest, non-root, linux/amd64 and linux/arm64) and `.github/workflows/image.yml`, which builds on pull requests without pushing and pushes `ghcr.io/plu-nz/switch:<version>` with attestation on tags. The release steps come with the release workflow.
 - The conformance suite also runs against the Node server, with and without the panel.
-### Not yet
-- The backend SDK, Python and the release are later parts of 0.4.
+- Release: the workflow also builds the Python wheel and sdist once, attaches them with `.sha256` files and attests them with the same action as the tarball, and checks that `python/pyproject.toml` has the version of `package.json` (`0.4.0rc1` for `0.4.0-rc.1`).
+- A PEP 503 package index on GitHub Pages, `https://plu-nz.github.io/lib.switch/simple/plunz-switch/`, rebuilt from every release with `#sha256=` fragments (`scripts/pages-index.mjs`). The job fails with a message when Pages is not enabled; it never enables it.
+- Install commands for the Python package: uv (`[[tool.uv.index]]` with `explicit = true`), Poetry (`priority = "explicit"`) and pip (the wheel URL with `--hash`); never `--extra-index-url`.
+- The image: `ghcr.io/plu-nz/switch:<version>` (`0.4.0-rc.1` for this release); `latest` goes to stable tags only.
+### Changed
+- The compiler always writes snapshot `schemaVersion` 2. `/v1/rules` is no longer a reserved 404 path.
+- `/v1/flags` bodies and ETags are unchanged for a snapshot without lists (tested).
+### Upgrading from 0.3.0-rc.2
+- Bump the pin and run `switch init` again in a scratch directory to compare the callers: `deploy.yml` now publishes the snapshot branch before it deploys, and `toggle.yml` toggles, publishes, then deploys. Set `snapshot_branch: switch-snapshot` in `switch.config.yaml`. See [docs/adopting.md](docs/adopting.md#upgrading-to-04).
 
 ## 0.3.0-rc.2 - 2026-12-11
 Fixes the panel failing to load right after sign-in. Prerelease.

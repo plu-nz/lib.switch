@@ -237,14 +237,17 @@ describe("config get inside scripts", () => {
 
 describe("release.yml", () => {
   const text = read("release.yml");
+  const releaseJob = text.slice(text.indexOf("\n  release:\n"), text.indexOf("\n  pages:\n"));
+  const pagesJob = text.slice(text.indexOf("\n  pages:\n"));
 
   it("runs only on version tags, with read-only defaults and write rights on the one job", () => {
     expect(text).toMatch(/\non:\n {2}push:\n {4}tags: \['v\*'\]\n/);
     expect(text).not.toMatch(/\n {2}(pull_request|workflow_dispatch|schedule|workflow_call):/);
     expect(text).toMatch(/\npermissions:\n {2}contents: read\n/);
-    expect(text).toMatch(/\n {4}permissions:\n {6}contents: write\n {6}id-token: write\n {6}attestations: write\n/);
+    expect(releaseJob).toMatch(/\n {4}permissions:\n {6}contents: write\n {6}id-token: write\n {6}attestations: write\n/);
     expect(text.match(/\bcontents: write\b/g)).toHaveLength(1);
-    expect(text).not.toMatch(/^ {4}environment:/m);
+    expect(releaseJob).not.toMatch(/^ {4}environment:/m);
+    expect(releaseJob).not.toMatch(/pages: write/);
   });
 
   it("pins every action by commit SHA, including the attestation action", () => {
@@ -266,11 +269,41 @@ describe("release.yml", () => {
     expect(text).toContain("git status --porcelain");
     expect(text).toContain("pnpm pack");
     expect(text).toContain('sha256sum "$TARBALL"');
-    expect(text).toContain("subject-path: ${{ steps.tag.outputs.tarball }}");
-    expect(text).toContain('gh release create "$TAG" "$TARBALL" "$TARBALL.sha256"');
+    expect(text).toMatch(/subject-path: \|\n\s+\$\{\{ steps\.tag\.outputs\.tarball \}\}\n\s+pydist\/\*\.whl\n\s+pydist\/\*\.tar\.gz\n/);
+    expect(text).toContain('gh release create "$TAG" "$TARBALL" "$TARBALL.sha256" pydist/*.whl pydist/*.tar.gz pydist/*.sha256');
     expect(text).toContain("--notes-file notes.md");
     expect(text).toContain("--prerelease");
     expect(text).not.toMatch(/softprops|ncipollo|action-gh-release/);
+  });
+
+  it("checks the Python version against package.json and builds the distributions exactly once", () => {
+    expect(text).toContain("python/pyproject.toml version $pyversion does not match package.json version $version");
+    expect(text).toContain("sed -E 's/-(a|b|rc)\\.?([0-9]+)$/\\1\\2/'");
+    expect(text.match(/python -m build/g)).toHaveLength(1);
+    expect(text).toContain("python -m build --outdir pydist python");
+    expect(text).toContain('test -f "pydist/plunz_switch-$PYVERSION-py3-none-any.whl"');
+    expect(text).toContain('sha256sum "$f" > "$f.sha256"');
+    // the hashes, the attestation and the release all read pydist/, which nothing rebuilds
+    expect(text.indexOf("python -m build")).toBeLessThan(text.indexOf("attest-build-provenance"));
+    expect(text.indexOf("python -m build")).toBeLessThan(text.indexOf("gh release create"));
+    expect(text).toContain("python -m pip install build==1.6.1");
+  });
+
+  it("has a pages job with the only Pages rights, after the release, that never enables Pages", () => {
+    expect(pagesJob).toMatch(/\n {4}needs: release\n/);
+    expect(pagesJob).toMatch(/\n {4}permissions:\n {6}contents: read\n {6}pages: write\n {6}id-token: write\n/);
+    expect(text.match(/\bpages: write\b/g)).toHaveLength(1);
+    expect(text.match(/\bid-token: write\b/g)).toHaveLength(2);
+    expect(pagesJob).toMatch(/environment:\n {6}name: github-pages\n/);
+    expect(pagesJob).toMatch(/concurrency:\n {6}group: pages\n {6}cancel-in-progress: false/);
+    expect(pagesJob).toMatch(/actions\/upload-pages-artifact@[0-9a-f]{40}/);
+    expect(pagesJob).toMatch(/actions\/deploy-pages@[0-9a-f]{40}/);
+    expect(pagesJob).toContain("GitHub Pages is not enabled for $REPO");
+    expect(pagesJob).toContain("never changes repository settings");
+    // enabling is documented in a message only: no write call to the Pages API runs
+    expect(runLines(pagesJob).filter((l) => /gh api[^\n]*(-X|--method)\s+(POST|PUT|PATCH|DELETE)/.test(l) && !/echo/.test(l))).toEqual([]);
+    expect(pagesJob).toContain("gh api --paginate --slurp");
+    expect(pagesJob).toContain("node scripts/pages-index.mjs releases.json site");
   });
 
   it("orders the checks before the attestation and the release", () => {
@@ -279,6 +312,24 @@ describe("release.yml", () => {
     expect(at("git status --porcelain")).toBeLessThan(at("pnpm pack"));
     expect(at("pnpm pack")).toBeLessThan(at("attest-build-provenance"));
     expect(at("attest-build-provenance")).toBeLessThan(at("gh release create"));
+  });
+});
+
+describe("image.yml", () => {
+  const text = read("image.yml");
+  it("tags a version tag with the bare version, and gives latest to stable tags only", () => {
+    expect(text).toContain("tags: type=semver,pattern={{version}}");
+    expect(text).toContain("flavor: latest=auto");
+    expect(text).not.toMatch(/type=raw,value=latest|latest=true/);
+    for (const ref of usesOf(text)) expect(ref, ref).toMatch(/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/);
+    expect(text).toMatch(/push: \$\{\{ startsWith\(github\.ref, 'refs\/tags\/v'\) \}\}/);
+  });
+});
+
+describe("package versions", () => {
+  it("python/pyproject.toml has the version of package.json in PEP 440 form", () => {
+    const py = /^version = "([^"]+)"/m.exec(readFileSync(new URL("../python/pyproject.toml", import.meta.url), "utf8"))?.[1];
+    expect(py).toBe(version.replace(/-(a|b|rc)\.?(\d+)$/, "$1$2"));
   });
 });
 
