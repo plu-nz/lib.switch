@@ -29,12 +29,12 @@ pnpm add -D "https://github.com/plu-nz/lib.switch/releases/download/v$VERSION/pl
 
 ```bash
 pnpm dlx "https://github.com/plu-nz/lib.switch/releases/download/v$VERSION/plunz-switch-$VERSION.tgz" \
-  init my-instance --repository <owner>/<name> --address https://switch.example.com
+  init my-instance --repository <owner>/<name> --address https://switch.example.com --owner @you
 cd my-instance
 pnpm install          # creates pnpm-lock.yaml; commit it
 ```
 
-`init` asks for anything you leave out of the flags and never overwrites files. It writes the config, a first flags file, the Worker entry, `wrangler.jsonc`, `CODEOWNERS` (check the owner), and three small workflows that call the reusable ones in `plu-nz/lib.switch` at the same tag. Then create the repository and push:
+`init` asks for anything you leave out of the flags (the CODEOWNERS owner, `@user` or `@org/team`, has no default: GitHub rejects a bare organization) and never overwrites files. It writes the config, a first flags file, the Worker entry, `wrangler.jsonc`, `CODEOWNERS` (check the owner), and three small workflows that call the reusable ones in `plu-nz/lib.switch` at the same tag. Then create the repository and push:
 
 ```bash
 git init -b main && git add -A && git commit -m "feat: start the Switch instance"
@@ -85,7 +85,11 @@ The Worker also serves a web app at your address (`https://<host>/`): people sig
    ```
    It sets `SWITCH_GITHUB_CLIENT_ID`, `SWITCH_GITHUB_CLIENT_SECRET`, and a freshly generated `SWITCH_SESSION_KEY` as Worker secrets. Existing ones are skipped. `--rotate-panel` replaces all three and signs everyone out of the panel (the session key seals the cookie).
 5. **Deploy** (push to `main`) so the Worker has the panel entry, then open the address and sign in. Until the secrets exist the panel answers `503 not_configured`.
-`switch init` already generates the entry that enables the panel: `createSwitchWorker(snapshot, { instance })` with `.switch/instance.json`, which `switch compile` writes and the CI and deploy workflows run. An instance created with 0.2 needs that one change in `src/index.ts` (import `../.switch/instance.json` and pass `{ instance }`) after the upgrade.
+`switch init` already generates the entry that enables the panel: `createSwitchWorker(snapshot, { instance })` with `.switch/instance.json`, which `switch compile` writes and the CI and deploy workflows run. An instance created with 0.2 needs these changes after the upgrade:
+- `src/index.ts`: import `../.switch/instance.json` and pass `{ instance }`.
+- `.github/CODEOWNERS`: add it as `switch init` writes it (`*`, `/flags/`, `/switch.config.yaml`, and `/.github/` owned by a user or team such as `@user` or `@org/team`; a bare organization is not a valid owner).
+- The `switch` label: the panel creates it when it opens its first pull request and it is missing; you can also create it by hand (Issues, Labels).
+- `tsconfig.json` needs `resolveJsonModule: true`, and `.gitignore` needs `.switch/` (both are in the 0.2 template).
 **Policies.** Each environment in `switch.config.yaml` is `change: direct` (the panel commits to `main`) or `change: pull_request` (it opens a pull request labelled `switch` from a `switch/<login>/<time>` branch). Deleting a flag or creating a file goes through a pull request when any environment of the file requires one. Users without push permission see the panel read-only.
 **Branch protection and CODEOWNERS.** For `pull_request` environments, protect `main`: require a pull request and a review from code owners, and keep `.github/CODEOWNERS` as generated (`/flags/` belongs to your owner). The panel then cannot bypass review, because it acts with the user's own token; if `main` is protected and a direct commit is refused, the panel offers a pull request instead.
 **Emergency off.** With `emergency_off: true` on a `pull_request` environment, turning a flag off can be committed directly to `main` (the panel offers it as a separate choice), so an incident does not wait for review. Turning on, rollout changes, and everything else still need the pull request. Protect `main` so that the direct commit is allowed for this purpose only by the people who may push.

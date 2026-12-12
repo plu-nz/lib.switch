@@ -9147,8 +9147,8 @@ function repoApi(gh, repository) {
       await gh.json("POST", `${base}/issues/${number}/labels`, { labels: [label] });
     },
     async openPullRequestsWithLabel(label) {
-      const r = await gh.json("GET", `${base}/issues?labels=${encodeURIComponent(label)}&state=open&per_page=50`);
-      return r.filter((i) => i.pull_request !== void 0).map((i) => ({
+      const r = await gh.json("GET", `${base}/pulls?state=open&per_page=100`);
+      return r.filter((i) => (i.labels ?? []).some((l) => l.name === label)).slice(0, 50).map((i) => ({
         number: i.number,
         title: i.title,
         url: i.html_url,

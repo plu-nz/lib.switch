@@ -136,6 +136,10 @@ function gitHead(cwd: string): string | undefined {
 export async function run(argv: readonly string[], io: CliIo): Promise<number> {
   const [command, ...rest] = argv;
   try {
+    if (command !== undefined && (command === "-h" || rest.includes("--help") || rest.includes("-h"))) {
+      io.stdout(USAGE);
+      return 0;
+    }
     switch (command) {
       case "check": {
         const parsed = parseArgs(rest, ["config"]);
@@ -247,7 +251,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         await ask("workerName", "Worker name", INIT_DEFAULTS.workerName);
         await ask("project", "First project", INIT_DEFAULTS.project);
         await ask("environments", "Environments (comma separated)", INIT_DEFAULTS.environments);
-        await ask("owner", "CODEOWNERS owner (@user or @org/team)", `@${(raw.repository ?? "").split("/")[0] ?? ""}`);
+        await ask("owner", "CODEOWNERS owner (@user or @org/team)");
         const { answers, problems } = resolveAnswers(raw);
         if (!answers) {
           const missing = [
@@ -457,6 +461,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
       case undefined:
       case "help":
       case "--help":
+      case "-h":
         io.stdout(USAGE);
         return command === undefined ? 2 : 0;
       default:
