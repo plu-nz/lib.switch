@@ -58,7 +58,7 @@ describe("switch init", () => {
       "tsconfig.json",
       ".gitignore",
       ".github/CODEOWNERS",
-      ".github/workflows/ci.yml",
+      ".github/workflows/integration.yml",
       ".github/workflows/deploy.yml",
       ".github/workflows/toggle.yml",
       ".github/workflows/cleanup.yml",
@@ -84,7 +84,7 @@ describe("switch init", () => {
       `https://github.com/plu-nz/lib.switch/releases/download/v${v}/plunz-switch-${v}.tgz`,
     );
     expect(tarballUrl(v)).toBe(pkg.devDependencies["@plunz/switch"]);
-    for (const f of ["ci", "deploy", "toggle", "cleanup"]) {
+    for (const f of ["integration", "deploy", "toggle", "cleanup"]) {
       expect(read(dir, `.github/workflows/${f}.yml`)).toMatch(
         new RegExp(`uses: plu-nz/lib\\.switch/\\.github/workflows/instance-\\w+\\.yml@v${v.replaceAll(".", "\\.")}\\n`),
       );

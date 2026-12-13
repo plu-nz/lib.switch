@@ -15231,8 +15231,8 @@ function environmentsYaml(environments) {
 `;
   }).join("");
 }
-function callerCi(version) {
-  return `name: CI
+function callerIntegration(version) {
+  return `name: Integration
 
 on:
   push:
@@ -15259,7 +15259,7 @@ permissions:
 
 # Do not set a concurrency group here: the reusable workflows set their own.
 jobs:
-  # Same checks as CI (flags, compile, typecheck, tests): nothing is published or deployed when they fail.
+  # Same checks as Integration (flags, compile, typecheck, tests): nothing is published or deployed when they fail.
   check:
     uses: ${reusable("instance-check.yml", version)}
   publish:
@@ -15359,7 +15359,7 @@ jobs:
 }
 function callerWorkflows(version) {
   return {
-    "ci.yml": callerCi(version),
+    "integration.yml": callerIntegration(version),
     "deploy.yml": callerDeploy(version),
     "toggle.yml": callerToggle(version),
     "cleanup.yml": callerCleanup(version)

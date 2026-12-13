@@ -51,8 +51,8 @@ function environmentsYaml(environments: readonly string[]): string {
     .join("");
 }
 
-function callerCi(version: string): string {
-  return `name: CI
+function callerIntegration(version: string): string {
+  return `name: Integration
 
 on:
   push:
@@ -80,7 +80,7 @@ permissions:
 
 # Do not set a concurrency group here: the reusable workflows set their own.
 jobs:
-  # Same checks as CI (flags, compile, typecheck, tests): nothing is published or deployed when they fail.
+  # Same checks as Integration (flags, compile, typecheck, tests): nothing is published or deployed when they fail.
   check:
     uses: ${reusable("instance-check.yml", version)}
   publish:
@@ -184,7 +184,7 @@ jobs:
 /** The four caller workflows, keyed by file name. Exported for the workflow policy test. */
 export function callerWorkflows(version: string): Record<string, string> {
   return {
-    "ci.yml": callerCi(version),
+    "integration.yml": callerIntegration(version),
     "deploy.yml": callerDeploy(version),
     "toggle.yml": callerToggle(version),
     "cleanup.yml": callerCleanup(version),

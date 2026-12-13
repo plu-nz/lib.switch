@@ -357,7 +357,7 @@ describe("caller workflows emitted by switch init", () => {
   const names = Object.keys(callers).sort();
 
   it("are ci, cleanup, deploy, and toggle", () => {
-    expect(names).toEqual(["ci.yml", "cleanup.yml", "deploy.yml", "toggle.yml"]);
+    expect(names).toEqual(["cleanup.yml", "deploy.yml", "integration.yml", "toggle.yml"]);
   });
 
   it.each(names)("%s pins the reusable workflows at the package version and nothing else", (name) => {

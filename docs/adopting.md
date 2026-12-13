@@ -41,7 +41,7 @@ git init -b main && git add -A && git commit -m "feat: start the Switch instance
 gh repo create <owner>/<name> --private --source . --push
 ```
 
-CI runs `instance-check.yml` on the first push; fix anything it reports before continuing.
+The Integration workflow (`integration.yml`) runs `instance-check.yml` on the first push; fix anything it reports before continuing.
 
 ## Cloudflare API tokens
 
