@@ -1,7 +1,9 @@
 /** Files that `switch init` writes, rendered from answers. Bundled into the CLI; nothing is read from disk. */
 import { CONFIG_FILE, DEFAULT_SNAPSHOT_BRANCH } from "../contract.js";
 
-export const ENGINE_REPOSITORY = "plu-nz/lib.switch";
+import { ENGINE_REPOSITORY } from "../flags/engine.js";
+import { renderToggleWorkflow } from "../flags/toggle-workflow.js";
+export { ENGINE_REPOSITORY };
 export const WORKFLOW_PATH = ".github/workflows";
 /** Same compatibility date and pins as the reference instance. */
 export const COMPATIBILITY_DATE = "2026-12-07";
@@ -99,70 +101,6 @@ jobs:
 `;
 }
 
-function callerToggle(version: string): string {
-  return `name: Toggle flag
-
-on:
-  workflow_dispatch:
-    inputs:
-      project:
-        description: Project (for example stock)
-        type: string
-        required: true
-      environment:
-        description: Environment (for example dev or prod)
-        type: string
-        required: true
-      flag:
-        description: Flag name
-        type: string
-        required: true
-      enabled:
-        description: Set the flag on or off, or leave it unchanged
-        type: choice
-        options: [unchanged, 'true', 'false']
-        default: unchanged
-        required: true
-      rollout:
-        description: Rollout percentage, 0 to 100. Leave empty to keep the current rollout.
-        type: string
-        required: false
-
-permissions:
-  contents: read
-
-jobs:
-  toggle:
-    permissions:
-      contents: write
-    uses: ${reusable("instance-toggle.yml", version)}
-    with:
-      project: \${{ inputs.project }}
-      environment: \${{ inputs.environment }}
-      flag: \${{ inputs.flag }}
-      enabled: \${{ inputs.enabled }}
-      rollout: \${{ inputs.rollout }}
-
-  publish:
-    needs: toggle
-    permissions:
-      contents: write
-    uses: ${reusable("instance-publish.yml", version)}
-    with:
-      ref: \${{ needs.toggle.outputs.sha }}
-
-  deploy:
-    needs: [toggle, publish]
-    permissions:
-      contents: read
-    uses: ${reusable("instance-deploy.yml", version)}
-    with:
-      ref: \${{ needs.toggle.outputs.sha }}
-    secrets:
-      CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-`;
-}
-
 function callerCleanup(version: string): string {
   return `name: Clean up Switch branches
 
@@ -181,16 +119,23 @@ jobs:
 `;
 }
 
+/** What the generated toggle workflow lists: `<project>/<flag>` options and the environments. */
+export interface ToggleOptions {
+  flags: readonly string[];
+  environments: readonly string[];
+}
 /** The four caller workflows, keyed by file name. Exported for the workflow policy test. */
-export function callerWorkflows(version: string): Record<string, string> {
+export function callerWorkflows(
+  version: string,
+  toggle: ToggleOptions = { flags: [], environments: ["dev", "prod"] },
+): Record<string, string> {
   return {
     "integration.yml": callerIntegration(version),
     "deploy.yml": callerDeploy(version),
-    "toggle.yml": callerToggle(version),
+    "toggle.yml": renderToggleWorkflow({ ref: `v${version}`, ...toggle }),
     "cleanup.yml": callerCleanup(version),
   };
 }
-
 /** Every file of a new instance, keyed by path relative to the instance root. */
 export function renderInstance(a: InstanceAnswers, version: string): Record<string, string> {
   const host = new URL(a.address).host;
@@ -277,7 +222,8 @@ export default createSwitchWorker(snapshot, { instance });
 /switch.config.yaml ${a.owner}
 /.github/ ${a.owner}
 `;
-  for (const [name, text] of Object.entries(callerWorkflows(version))) {
+  const toggle = { flags: [`${a.project}/example_flag`], environments: a.environments };
+  for (const [name, text] of Object.entries(callerWorkflows(version, toggle))) {
     files[`${WORKFLOW_PATH}/${name}`] = text;
   }
   const name = a.repository.split("/")[1];

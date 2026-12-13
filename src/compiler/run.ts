@@ -29,6 +29,8 @@ import { githubAppNextSteps, githubAppUrl } from "./github-app.js";
 import { buildInstance, serializeInstance } from "./instance.js";
 import { provision, type Fetch } from "./provision.js";
 import { renderInstance } from "./templates.js";
+import { TOGGLE_WORKFLOW_PATH } from "../flags/toggle-workflow.js";
+import { inspectToggle, writeToggle } from "./toggle.js";
 import { setFlag } from "./set.js";
 import { createSwitchNodeServer, fetchBranchFile, githubAuthFromEnv, type SnapshotSource } from "../runtimes/node/index.js";
 import { generateServerToken, generateToken } from "./token.js";
@@ -64,6 +66,7 @@ const USAGE = `Usage:
   switch token <project> <env> [--server]
   switch serve (--snapshot <file> | --github <owner/name> [--branch <name>]) [--port <n>] [--host <addr>]
                [--poll <seconds>] [--panel [--instance <file>]]
+  switch workflows toggle [<root>] [--write | --check]
   switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
 `;
 
@@ -180,6 +183,17 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
           }
         }
         if (problems.length > 0) throw new CompileError(problems);
+        if (checkConfig) {
+          // A stale generated toggle workflow is a warning, never a failure: it must not block a deploy.
+          try {
+            const toggle = inspectToggle(dirname(root), readDir(root), packageVersion());
+            if (toggle.status === "stale") {
+              io.stderr(`warning: ${TOGGLE_WORKFLOW_PATH} is out of date; run "switch workflows toggle --write"\n`);
+            }
+          } catch {
+            // Problems were reported above; nothing to add here.
+          }
+        }
         const tail = checkConfig ? `; ${CONFIG_FILE} ok` : "";
         io.stdout(`ok: ${data.length} project${data.length === 1 ? "" : "s"} (${data.map((d) => d.project).join(", ")})${tail}\n`);
         return 0;
@@ -300,6 +314,39 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         const root = resolve(io.cwd, dir);
         const written = writeInstance(root, renderInstance(answers, packageVersion()));
         io.stdout(`wrote ${written.length} files to ${root}\nNext: pnpm install, commit pnpm-lock.yaml, then see README.md.\n`);
+        return 0;
+      }
+      case "workflows": {
+        const parsed = parseArgs(rest, [], ["write", "check"]);
+        const [what, rootArg] = parsed.positional;
+        if (what !== "toggle" || parsed.positional.length > 2) throw new UsageError('expected "workflows toggle [<root>]"');
+        const write = parsed.options.has("write");
+        const check = parsed.options.has("check");
+        if (write && check) throw new UsageError("--write and --check exclude each other");
+        const root = resolve(io.cwd, rootArg ?? ".");
+        const toggle = inspectToggle(root, readDir(join(root, "flags")), packageVersion());
+        if (toggle.status === "custom") {
+          io.stderr(`${TOGGLE_WORKFLOW_PATH}: customized (no generated marker), left unchanged\n`);
+          return 0;
+        }
+        if (check) {
+          if (toggle.status === "current") {
+            io.stdout(`${TOGGLE_WORKFLOW_PATH} is up to date\n`);
+            return 0;
+          }
+          io.stderr(`${TOGGLE_WORKFLOW_PATH} is ${toggle.status === "missing" ? "missing" : "out of date"}; run "switch workflows toggle --write"\n`);
+          return 1;
+        }
+        if (write) {
+          if (toggle.status === "current") {
+            io.stdout(`${TOGGLE_WORKFLOW_PATH} is already up to date\n`);
+          } else {
+            writeToggle(toggle);
+            io.stdout(`wrote ${toggle.path}\n`);
+          }
+          return 0;
+        }
+        io.stdout(toggle.text);
         return 0;
       }
       case "github-app": {

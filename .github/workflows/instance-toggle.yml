@@ -2,25 +2,35 @@ name: Instance toggle
 
 # Reusable workflow for Switch instances. Call it from the instance repository, pinned to a
 # release tag of plu-nz/lib.switch, from a `workflow_dispatch` workflow, with
-# `permissions: contents: write` on the calling job. It edits a flag, validates the result,
+# `permissions: contents: write` on the calling job. Name the flag with `target`
+# (`<project>/<flag>`), or, as older callers do, with `project` and `flag`; give exactly one form.
+# `rollout` is a string: a number input of the caller arrives as text, and empty keeps the current
+# rollout. It edits a flag, validates the result,
 # and commits and pushes to `main` as the dispatching user. It does not deploy: a push made
 # with GITHUB_TOKEN triggers no workflow, so the caller runs `instance-deploy.yml` next,
 # with `ref` set to this workflow's `sha` output.
 on:
   workflow_call:
     inputs:
-      project:
-        description: Project (for example stock)
+      target:
+        description: Flag as <project>/<flag> (for example stock/new_checkout). Use this or project and flag.
         type: string
-        required: true
+        required: false
+        default: ''
+      project:
+        description: Project (for example stock); with flag, instead of target
+        type: string
+        required: false
+        default: ''
       environment:
         description: Environment; it must be listed in switch.config.yaml
         type: string
         required: true
       flag:
-        description: Flag name
+        description: Flag name; with project, instead of target
         type: string
-        required: true
+        required: false
+        default: ''
       enabled:
         description: "unchanged, 'true', or 'false'"
         type: string
@@ -64,18 +74,36 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Edit, check, commit, push
-        id: push
+      - name: Validate inputs
+        id: inputs
         env:
+          TARGET: ${{ inputs.target }}
           PROJECT: ${{ inputs.project }}
-          ENVIRONMENT: ${{ inputs.environment }}
           FLAG: ${{ inputs.flag }}
+          ENVIRONMENT: ${{ inputs.environment }}
           FLAG_ENABLED: ${{ inputs.enabled }}
           ROLLOUT: ${{ inputs.rollout }}
-          ACTOR: ${{ github.actor }}
-          ACTOR_ID: ${{ github.actor_id }}
         run: |
           set -euo pipefail
+          if [ -n "$TARGET" ]; then
+            if [ -n "$PROJECT" ] || [ -n "$FLAG" ]; then
+              echo "::error::give target, or project and flag, not both"
+              exit 1
+            fi
+            if [ "$TARGET" = "(no flags)" ]; then
+              echo "::error::this repository has no flags yet: create one before toggling"
+              exit 1
+            fi
+            if ! [[ "$TARGET" =~ ^([a-z][a-z0-9]{0,30})/([a-z][a-z0-9_]{0,62})$ ]]; then
+              echo "::error::target must be <project>/<flag>"
+              exit 1
+            fi
+            PROJECT="${BASH_REMATCH[1]}"
+            FLAG="${BASH_REMATCH[2]}"
+          elif [ -z "$PROJECT" ] || [ -z "$FLAG" ]; then
+            echo "::error::give target (<project>/<flag>), or both project and flag"
+            exit 1
+          fi
           environments=$(pnpm exec switch config get environments)
           if ! printf '%s\n' "$environments" | grep -Fxq -- "$ENVIRONMENT"; then
             echo "::error::environment is not listed in switch.config.yaml"
@@ -93,6 +121,22 @@ jobs:
             echo "::error::nothing to change: choose enabled true or false, or set a rollout"
             exit 1
           fi
+          {
+            echo "project=$PROJECT"
+            echo "flag=$FLAG"
+          } >> "$GITHUB_OUTPUT"
+      - name: Edit, check, commit, push
+        id: push
+        env:
+          PROJECT: ${{ steps.inputs.outputs.project }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          FLAG: ${{ steps.inputs.outputs.flag }}
+          FLAG_ENABLED: ${{ inputs.enabled }}
+          ROLLOUT: ${{ inputs.rollout }}
+          ACTOR: ${{ github.actor }}
+          ACTOR_ID: ${{ github.actor_id }}
+        run: |
+          set -euo pipefail
           args=(--project "$PROJECT" --env "$ENVIRONMENT" --flag "$FLAG")
           summary=""
           if [ "$FLAG_ENABLED" != "unchanged" ]; then

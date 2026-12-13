@@ -1,4 +1,5 @@
-export declare const ENGINE_REPOSITORY = "plu-nz/lib.switch";
+import { ENGINE_REPOSITORY } from "../flags/engine.js";
+export { ENGINE_REPOSITORY };
 export declare const WORKFLOW_PATH = ".github/workflows";
 /** Same compatibility date and pins as the reference instance. */
 export declare const COMPATIBILITY_DATE = "2026-12-07";
@@ -21,7 +22,12 @@ export interface InstanceAnswers {
 export declare function tarballUrl(version: string): string;
 /** Reusable workflow reference, pinned to the release tag. */
 export declare function reusable(file: string, version: string): string;
+/** What the generated toggle workflow lists: `<project>/<flag>` options and the environments. */
+export interface ToggleOptions {
+    flags: readonly string[];
+    environments: readonly string[];
+}
 /** The four caller workflows, keyed by file name. Exported for the workflow policy test. */
-export declare function callerWorkflows(version: string): Record<string, string>;
+export declare function callerWorkflows(version: string, toggle?: ToggleOptions): Record<string, string>;
 /** Every file of a new instance, keyed by path relative to the instance root. */
 export declare function renderInstance(a: InstanceAnswers, version: string): Record<string, string>;

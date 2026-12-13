@@ -2,6 +2,15 @@
 
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
+## Unreleased
+**Upgrading an instance.** Pin the new version, then run `pnpm exec switch workflows toggle --write` and commit `.github/workflows/toggle.yml`.
+### Changed
+- The generated `toggle.yml` uses dropdowns: `flag` is a `choice` of `<project>/<flag>` and `environment` a `choice` of the configured environments; `rollout` is a `number` input. GitHub fixes `choice` options in the file, so the file is generated (first line `# switch:generated toggle-workflow`) and `switch workflows toggle --write` rewrites it. A file without that line is never touched. `switch init` writes it with the same generator.
+- `instance-toggle.yml` takes a `target` input (`<project>/<flag>`). `project` and `flag` still work for existing callers; give exactly one form. `rollout` stays text: empty keeps the current rollout, and only integers from 0 to 100 are accepted.
+### Added
+- `switch workflows toggle [<root>] [--write | --check]`, and a warning from `switch check` when the generated file is out of date (never a failure).
+- Note on blank rollout: GitHub documents neither what an empty optional `number` dispatch input yields nor a limit on the number of `choice` options. The caller converts the input with `format('{0}', inputs.rollout)`, so a blank that arrives empty or absent keeps the rollout. Before relying on it, run the workflow once on a dev flag with `enabled` true and `rollout` blank and confirm the commit message has no `rollout=`.
+
 ## 0.6.0 - 2026-12-13
 **Upgrading an instance.** In the instance repository:
 - Pin `@v0.6.0` in every caller workflow (and `@plunz/switch` to the 0.6.0 tarball).

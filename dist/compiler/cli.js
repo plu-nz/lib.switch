@@ -1424,7 +1424,7 @@ var require_stringify = __commonJS({
     var identity = require_identity();
     var stringifyComment = require_stringifyComment();
     var stringifyString = require_stringifyString();
-    function createStringifyContext(doc, options) {
+    function createStringifyContext(doc, options2) {
       const opt = Object.assign({
         blockQuote: true,
         commentString: stringifyComment.stringifyComment,
@@ -1444,7 +1444,7 @@ var require_stringify = __commonJS({
         trailingComma: false,
         trueStr: "true",
         verifyAliasOrder: true
-      }, doc.schema.toStringOptions, options);
+      }, doc.schema.toStringOptions, options2);
       let inFlow;
       switch (opt.collectionStyle) {
         case "block":
@@ -1866,10 +1866,10 @@ var require_stringifyCollection = __commonJS({
     var identity = require_identity();
     var stringify = require_stringify();
     var stringifyComment = require_stringifyComment();
-    function stringifyCollection(collection, ctx, options) {
+    function stringifyCollection(collection, ctx, options2) {
       const flow = ctx.inFlow ?? collection.flow;
       const stringify2 = flow ? stringifyFlowCollection : stringifyBlockCollection;
-      return stringify2(collection, ctx, options);
+      return stringify2(collection, ctx, options2);
     }
     function stringifyBlockCollection({ comment, items }, ctx, { blockItemPrefix, flowChars, itemIndent, onChompKeep, onComment }) {
       const { indent, options: { commentString } } = ctx;
@@ -3324,10 +3324,10 @@ var require_stringifyDocument = __commonJS({
     var identity = require_identity();
     var stringify = require_stringify();
     var stringifyComment = require_stringifyComment();
-    function stringifyDocument(doc, options) {
+    function stringifyDocument(doc, options2) {
       const lines = [];
-      let hasDirectives = options.directives === true;
-      if (options.directives !== false && doc.directives) {
+      let hasDirectives = options2.directives === true;
+      if (options2.directives !== false && doc.directives) {
         const dir = doc.directives.toString(doc);
         if (dir) {
           lines.push(dir);
@@ -3337,7 +3337,7 @@ var require_stringifyDocument = __commonJS({
       }
       if (hasDirectives)
         lines.push("---");
-      const ctx = stringify.createStringifyContext(doc, options);
+      const ctx = stringify.createStringifyContext(doc, options2);
       const { commentString } = ctx.options;
       if (doc.commentBefore) {
         if (lines.length !== 1)
@@ -3413,7 +3413,7 @@ var require_Document = __commonJS({
     var createNode = require_createNode();
     var directives = require_directives();
     var Document = class _Document {
-      constructor(value, replacer, options) {
+      constructor(value, replacer, options2) {
         this.commentBefore = null;
         this.comment = null;
         this.errors = [];
@@ -3422,8 +3422,8 @@ var require_Document = __commonJS({
         let _replacer = null;
         if (typeof replacer === "function" || Array.isArray(replacer)) {
           _replacer = replacer;
-        } else if (options === void 0 && replacer) {
-          options = replacer;
+        } else if (options2 === void 0 && replacer) {
+          options2 = replacer;
           replacer = void 0;
         }
         const opt = Object.assign({
@@ -3435,17 +3435,17 @@ var require_Document = __commonJS({
           stringKeys: false,
           uniqueKeys: true,
           version: "1.2"
-        }, options);
+        }, options2);
         this.options = opt;
         let { version } = opt;
-        if (options?._directives) {
-          this.directives = options._directives.atDocument();
+        if (options2?._directives) {
+          this.directives = options2._directives.atDocument();
           if (this.directives.yaml.explicit)
             version = this.directives.yaml.version;
         } else
           this.directives = new directives.Directives({ version });
-        this.setSchema(version, options);
-        this.contents = value === void 0 ? null : this.createNode(value, _replacer, options);
+        this.setSchema(version, options2);
+        this.contents = value === void 0 ? null : this.createNode(value, _replacer, options2);
       }
       /**
        * Create a deep copy of this Document and its contents.
@@ -3496,7 +3496,7 @@ var require_Document = __commonJS({
         }
         return new Alias.Alias(node.anchor);
       }
-      createNode(value, replacer, options) {
+      createNode(value, replacer, options2) {
         let _replacer = void 0;
         if (typeof replacer === "function") {
           value = replacer.call({ "": value }, "", value);
@@ -3507,11 +3507,11 @@ var require_Document = __commonJS({
           if (asStr.length > 0)
             replacer = replacer.concat(asStr);
           _replacer = replacer;
-        } else if (options === void 0 && replacer) {
-          options = replacer;
+        } else if (options2 === void 0 && replacer) {
+          options2 = replacer;
           replacer = void 0;
         }
-        const { aliasDuplicateObjects, anchorPrefix, flow, keepUndefined, onTagObj, tag } = options ?? {};
+        const { aliasDuplicateObjects, anchorPrefix, flow, keepUndefined, onTagObj, tag } = options2 ?? {};
         const { onAnchor, setAnchors, sourceObjects } = anchors.createNodeAnchors(
           this,
           // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
@@ -3536,9 +3536,9 @@ var require_Document = __commonJS({
        * Convert a key and a value into a `Pair` using the current schema,
        * recursively wrapping all values as `Scalar` or `Collection` nodes.
        */
-      createPair(key, value, options = {}) {
-        const k = this.createNode(key, null, options);
-        const v = this.createNode(value, null, options);
+      createPair(key, value, options2 = {}) {
+        const k = this.createNode(key, null, options2);
+        const v = this.createNode(value, null, options2);
         return new Pair.Pair(k, v);
       }
       /**
@@ -3624,7 +3624,7 @@ var require_Document = __commonJS({
        *
        * Overrides all previously set schema options.
        */
-      setSchema(version, options = {}) {
+      setSchema(version, options2 = {}) {
         if (typeof version === "number")
           version = String(version);
         let opt;
@@ -3654,10 +3654,10 @@ var require_Document = __commonJS({
             throw new Error(`Expected '1.1', '1.2' or null as first argument, but found: ${sv}`);
           }
         }
-        if (options.schema instanceof Object)
-          this.schema = options.schema;
+        if (options2.schema instanceof Object)
+          this.schema = options2.schema;
         else if (opt)
-          this.schema = new Schema.Schema(Object.assign(opt, options));
+          this.schema = new Schema.Schema(Object.assign(opt, options2));
         else
           throw new Error(`With a null YAML version, the { schema: Schema } option is required`);
       }
@@ -3687,14 +3687,14 @@ var require_Document = __commonJS({
         return this.toJS({ json: true, jsonArg, mapAsMap: false, onAnchor });
       }
       /** A YAML representation of the document. */
-      toString(options = {}) {
+      toString(options2 = {}) {
         if (this.errors.length > 0)
           throw new Error("Document with errors cannot be stringified");
-        if ("indent" in options && (!Number.isInteger(options.indent) || Number(options.indent) <= 0)) {
-          const s = JSON.stringify(options.indent);
+        if ("indent" in options2 && (!Number.isInteger(options2.indent) || Number(options2.indent) <= 0)) {
+          const s = JSON.stringify(options2.indent);
           throw new Error(`"indent" option must be a positive integer, not ${s}`);
         }
-        return stringifyDocument.stringifyDocument(this, options);
+        return stringifyDocument.stringifyDocument(this, options2);
       }
     };
     function assertCollection(contents) {
@@ -5045,14 +5045,14 @@ var require_compose_node = __commonJS({
       }
       return node;
     }
-    function composeAlias({ options }, { offset, source, end }, onError) {
+    function composeAlias({ options: options2 }, { offset, source, end }, onError) {
       const alias = new Alias.Alias(source.substring(1));
       if (alias.source === "")
         onError(offset, "BAD_ALIAS", "Alias cannot be an empty string");
       if (alias.source.endsWith(":"))
         onError(offset + source.length - 1, "BAD_ALIAS", "Alias ending in : is ambiguous", true);
       const valueEnd = offset + source.length;
-      const re = resolveEnd.resolveEnd(end, valueEnd, options.strict, onError);
+      const re = resolveEnd.resolveEnd(end, valueEnd, options2.strict, onError);
       alias.range = [offset, valueEnd, re.offset];
       if (re.comment)
         alias.comment = re.comment;
@@ -5071,8 +5071,8 @@ var require_compose_doc = __commonJS({
     var composeNode = require_compose_node();
     var resolveEnd = require_resolve_end();
     var resolveProps = require_resolve_props();
-    function composeDoc(options, directives, { offset, start, value, end }, onError) {
-      const opts = Object.assign({ _directives: directives }, options);
+    function composeDoc(options2, directives, { offset, start, value, end }, onError) {
+      const opts = Object.assign({ _directives: directives }, options2);
       const doc = new Document.Document(void 0, opts);
       const ctx = {
         atKey: false,
@@ -5151,7 +5151,7 @@ var require_composer = __commonJS({
       return { comment, afterEmptyLine };
     }
     var Composer = class {
-      constructor(options = {}) {
+      constructor(options2 = {}) {
         this.doc = null;
         this.atDirectives = false;
         this.prelude = [];
@@ -5164,8 +5164,8 @@ var require_composer = __commonJS({
           else
             this.errors.push(new errors.YAMLParseError(pos, code, message));
         };
-        this.directives = new directives.Directives({ version: options.version || "1.2" });
-        this.options = options;
+        this.directives = new directives.Directives({ version: options2.version || "1.2" });
+        this.options = options2;
       }
       decorate(doc, afterDoc) {
         const { comment, afterEmptyLine } = parsePrelude(this.prelude);
@@ -7229,15 +7229,15 @@ var require_public_api = __commonJS({
     var identity = require_identity();
     var lineCounter = require_line_counter();
     var parser = require_parser();
-    function parseOptions(options) {
-      const prettyErrors = options.prettyErrors !== false;
-      const lineCounter$1 = options.lineCounter || prettyErrors && new lineCounter.LineCounter() || null;
+    function parseOptions(options2) {
+      const prettyErrors = options2.prettyErrors !== false;
+      const lineCounter$1 = options2.lineCounter || prettyErrors && new lineCounter.LineCounter() || null;
       return { lineCounter: lineCounter$1, prettyErrors };
     }
-    function parseAllDocuments(source, options = {}) {
-      const { lineCounter: lineCounter2, prettyErrors } = parseOptions(options);
+    function parseAllDocuments(source, options2 = {}) {
+      const { lineCounter: lineCounter2, prettyErrors } = parseOptions(options2);
       const parser$1 = new parser.Parser(lineCounter2?.addNewLine);
-      const composer$1 = new composer.Composer(options);
+      const composer$1 = new composer.Composer(options2);
       const docs = Array.from(composer$1.compose(parser$1.parse(source)));
       if (prettyErrors && lineCounter2)
         for (const doc of docs) {
@@ -7248,10 +7248,10 @@ var require_public_api = __commonJS({
         return docs;
       return Object.assign([], { empty: true }, composer$1.streamInfo());
     }
-    function parseDocument3(source, options = {}) {
-      const { lineCounter: lineCounter2, prettyErrors } = parseOptions(options);
+    function parseDocument3(source, options2 = {}) {
+      const { lineCounter: lineCounter2, prettyErrors } = parseOptions(options2);
       const parser$1 = new parser.Parser(lineCounter2?.addNewLine);
-      const composer$1 = new composer.Composer(options);
+      const composer$1 = new composer.Composer(options2);
       let doc = null;
       for (const _doc of composer$1.compose(parser$1.parse(source), true, source.length)) {
         if (!doc)
@@ -7267,14 +7267,14 @@ var require_public_api = __commonJS({
       }
       return doc;
     }
-    function parse(src, reviver, options) {
+    function parse(src, reviver, options2) {
       let _reviver = void 0;
       if (typeof reviver === "function") {
         _reviver = reviver;
-      } else if (options === void 0 && reviver && typeof reviver === "object") {
-        options = reviver;
+      } else if (options2 === void 0 && reviver && typeof reviver === "object") {
+        options2 = reviver;
       }
-      const doc = parseDocument3(src, options);
+      const doc = parseDocument3(src, options2);
       if (!doc)
         return null;
       doc.warnings.forEach((warning) => log.warn(doc.options.logLevel, warning));
@@ -7284,29 +7284,29 @@ var require_public_api = __commonJS({
         else
           doc.errors = [];
       }
-      return doc.toJS(Object.assign({ reviver: _reviver }, options));
+      return doc.toJS(Object.assign({ reviver: _reviver }, options2));
     }
-    function stringify(value, replacer, options) {
+    function stringify(value, replacer, options2) {
       let _replacer = null;
       if (typeof replacer === "function" || Array.isArray(replacer)) {
         _replacer = replacer;
-      } else if (options === void 0 && replacer) {
-        options = replacer;
+      } else if (options2 === void 0 && replacer) {
+        options2 = replacer;
       }
-      if (typeof options === "string")
-        options = options.length;
-      if (typeof options === "number") {
-        const indent = Math.round(options);
-        options = indent < 1 ? void 0 : indent > 8 ? { indent: 8 } : { indent };
+      if (typeof options2 === "string")
+        options2 = options2.length;
+      if (typeof options2 === "number") {
+        const indent = Math.round(options2);
+        options2 = indent < 1 ? void 0 : indent > 8 ? { indent: 8 } : { indent };
       }
       if (value === void 0) {
-        const { keepUndefined } = options ?? replacer ?? {};
+        const { keepUndefined } = options2 ?? replacer ?? {};
         if (!keepUndefined)
           return void 0;
       }
       if (identity.isDocument(value) && !_replacer)
-        return value.toString(options);
-      return new Document.Document(value, _replacer, options).toString(options);
+        return value.toString(options2);
+      return new Document.Document(value, _replacer, options2).toString(options2);
     }
     exports.parse = parse;
     exports.parseAllDocuments = parseAllDocuments;
@@ -11046,49 +11046,49 @@ var require_schemes = __commonJS({
       wsComponent.fragment = void 0;
       return wsComponent;
     }
-    function urnParse(urnComponent, options) {
+    function urnParse(urnComponent, options2) {
       if (!urnComponent.path) {
         urnComponent.error = "URN can not be parsed";
         return urnComponent;
       }
       const matches = urnComponent.path.match(URN_REG);
       if (matches && matches[0] === urnComponent.path) {
-        const scheme = options.scheme || urnComponent.scheme || "urn";
+        const scheme = options2.scheme || urnComponent.scheme || "urn";
         urnComponent.nid = matches[1].toLowerCase();
         urnComponent.nss = matches[2];
-        const urnScheme = `${scheme}:${options.nid || urnComponent.nid}`;
+        const urnScheme = `${scheme}:${options2.nid || urnComponent.nid}`;
         const schemeHandler = getSchemeHandler(urnScheme);
         urnComponent.path = void 0;
         if (schemeHandler) {
-          urnComponent = schemeHandler.parse(urnComponent, options);
+          urnComponent = schemeHandler.parse(urnComponent, options2);
         }
       } else {
         urnComponent.error = urnComponent.error || "URN can not be parsed.";
       }
       return urnComponent;
     }
-    function urnSerialize(urnComponent, options) {
+    function urnSerialize(urnComponent, options2) {
       if (urnComponent.nid === void 0) {
         throw new Error("URN without nid cannot be serialized");
       }
-      const scheme = options.scheme || urnComponent.scheme || "urn";
+      const scheme = options2.scheme || urnComponent.scheme || "urn";
       const nid = urnComponent.nid.toLowerCase();
-      const urnScheme = `${scheme}:${options.nid || nid}`;
+      const urnScheme = `${scheme}:${options2.nid || nid}`;
       const schemeHandler = getSchemeHandler(urnScheme);
       if (schemeHandler) {
-        urnComponent = schemeHandler.serialize(urnComponent, options);
+        urnComponent = schemeHandler.serialize(urnComponent, options2);
       }
       const uriComponent = urnComponent;
       const nss = urnComponent.nss;
-      uriComponent.path = `${nid || options.nid}:${nss}`;
-      options.skipEscape = true;
+      uriComponent.path = `${nid || options2.nid}:${nss}`;
+      options2.skipEscape = true;
       return uriComponent;
     }
-    function urnuuidParse(urnComponent, options) {
+    function urnuuidParse(urnComponent, options2) {
       const uuidComponent = urnComponent;
       uuidComponent.uuid = uuidComponent.nss;
       uuidComponent.nss = void 0;
-      if (!options.tolerant && (!uuidComponent.uuid || !isUUID(uuidComponent.uuid))) {
+      if (!options2.tolerant && (!uuidComponent.uuid || !isUUID(uuidComponent.uuid))) {
         uuidComponent.error = uuidComponent.error || "UUID is not valid.";
       }
       return uuidComponent;
@@ -11199,18 +11199,18 @@ var require_fast_uri = __commonJS({
       }
       return stringScheme;
     }
-    function normalize(uri, options) {
+    function normalize(uri, options2) {
       if (typeof uri === "string") {
         uri = /** @type {T} */
-        normalizeString(uri, options);
+        normalizeString(uri, options2);
       } else if (typeof uri === "object") {
         uri = /** @type {T} */
-        parse(serialize(uri, options), options);
+        parse(serialize(uri, options2), options2);
       }
       return uri;
     }
-    function resolve2(baseURI, relativeURI, options) {
-      const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
+    function resolve2(baseURI, relativeURI, options2) {
+      const schemelessOptions = options2 ? Object.assign({ scheme: "null" }, options2) : { scheme: "null" };
       const {
         parsed: baseParsed,
         malformedAuthorityOrPort: baseMalformed,
@@ -11231,13 +11231,13 @@ var require_fast_uri = __commonJS({
         throw new Error(baseParsed.error || relativeParsed.error || "URI is malformed.");
       }
       const resolved = resolveComponent(baseParsed, relativeParsed, schemelessOptions, true);
-      const resolvedSchemeHandler = getSchemeHandler(options && options.scheme || resolved.scheme);
+      const resolvedSchemeHandler = getSchemeHandler(options2 && options2.scheme || resolved.scheme);
       const resolvedHost = resolved.host;
       const resolvedHostIsIP = resolvedHost !== void 0 && resolvedHost !== "" && (isIPv4(resolvedHost) || normalizeIPv6(resolvedHost).isIPV6);
-      if (hasForbiddenDomainHost(resolved, options || {}, resolvedSchemeHandler, resolvedHostIsIP)) {
+      if (hasForbiddenDomainHost(resolved, options2 || {}, resolvedSchemeHandler, resolvedHostIsIP)) {
         throw new Error(MALFORMED_HOST_ERROR);
       }
-      canonicalizeHost(resolved, options || {}, resolvedSchemeHandler, resolvedHostIsIP);
+      canonicalizeHost(resolved, options2 || {}, resolvedSchemeHandler, resolvedHostIsIP);
       const encodedASCIIHost = resolvedHost && resolvedHost.indexOf("%") !== -1 && !/\P{ASCII}/u.test(resolvedHost);
       if (resolved.error && !encodedASCIIHost) {
         throw new Error(resolved.error);
@@ -11245,14 +11245,14 @@ var require_fast_uri = __commonJS({
       schemelessOptions.skipEscape = true;
       return serialize(resolved, schemelessOptions);
     }
-    function resolveComponent(base, relative, options, skipNormalization) {
+    function resolveComponent(base, relative, options2, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
-        base = parse(serialize(base, options), options);
-        relative = parse(serialize(relative, options), options);
+        base = parse(serialize(base, options2), options2);
+        relative = parse(serialize(relative, options2), options2);
       }
-      options = options || {};
-      if (!options.tolerant && relative.scheme) {
+      options2 = options2 || {};
+      if (!options2.tolerant && relative.scheme) {
         target.scheme = relative.scheme;
         target.userinfo = relative.userinfo;
         target.host = relative.host;
@@ -11299,9 +11299,9 @@ var require_fast_uri = __commonJS({
       target.fragment = relative.fragment;
       return target;
     }
-    function equal(uriA, uriB, options) {
-      const normalizedA = normalizeComparableURI(uriA, options);
-      const normalizedB = normalizeComparableURI(uriB, options);
+    function equal(uriA, uriB, options2) {
+      const normalizedA = normalizeComparableURI(uriA, options2);
+      const normalizedB = normalizeComparableURI(uriB, options2);
       return normalizedA !== void 0 && normalizedB !== void 0 && normalizedA === normalizedB;
     }
     function serialize(cmpts, opts) {
@@ -11321,30 +11321,30 @@ var require_fast_uri = __commonJS({
         secure: cmpts.secure,
         error: ""
       };
-      const options = Object.assign({}, opts);
+      const options2 = Object.assign({}, opts);
       const uriTokens = [];
       if (component.scheme) {
         component.scheme = validateScheme(component.scheme);
       }
-      const schemeHandler = getSchemeHandler(options.scheme || component.scheme);
-      if (schemeHandler && schemeHandler.serialize) schemeHandler.serialize(component, options);
+      const schemeHandler = getSchemeHandler(options2.scheme || component.scheme);
+      if (schemeHandler && schemeHandler.serialize) schemeHandler.serialize(component, options2);
       const hasAuthority = component.userinfo !== void 0 || component.host !== void 0 || component.port !== void 0;
-      const schemelessReference = (component.scheme === void 0 || options.reference === "suffix") && !hasAuthority;
-      const pathNoScheme = !options.skipEscape && schemelessReference;
+      const schemelessReference = (component.scheme === void 0 || options2.reference === "suffix") && !hasAuthority;
+      const pathNoScheme = !options2.skipEscape && schemelessReference;
       if (component.path !== void 0) {
-        if (!options.skipEscape) {
+        if (!options2.skipEscape) {
           component.path = serializePathEncoding(component.path, pathNoScheme);
         } else {
           component.path = normalizePercentEncoding(component.path);
         }
       }
-      if (options.reference !== "suffix" && component.scheme) {
+      if (options2.reference !== "suffix" && component.scheme) {
         component.scheme = validateScheme(component.scheme);
         uriTokens.push(component.scheme, ":");
       }
       const authority = recomposeAuthority(component);
       if (authority !== void 0) {
-        if (options.reference !== "suffix") {
+        if (options2.reference !== "suffix") {
           uriTokens.push("//");
         }
         uriTokens.push(authority);
@@ -11354,7 +11354,7 @@ var require_fast_uri = __commonJS({
       }
       if (component.path !== void 0) {
         let s = component.path;
-        if (!options.absolutePath && (!schemeHandler || !schemeHandler.absolutePath)) {
+        if (!options2.absolutePath && (!schemeHandler || !schemeHandler.absolutePath)) {
           s = schemelessReference && s[0] !== "/" ? removeDotSegmentsRelative(s) : removeDotSegments(s);
         }
         if (schemelessReference) {
@@ -11403,12 +11403,12 @@ var require_fast_uri = __commonJS({
       const host = matches[4];
       return hasMalformedPercentEncoding(matches[3]) || host !== void 0 && !isIPLiteral(host) && hasMalformedPercentEncoding(host) || hasMalformedPercentEncoding(matches[6]) || hasMalformedPercentEncoding(matches[7]) || hasMalformedPercentEncoding(matches[8]);
     }
-    function canonicalizeHost(parsed2, options, schemeHandler, isIP) {
-      if (hasForbiddenDomainHost(parsed2, options, schemeHandler, isIP)) {
+    function canonicalizeHost(parsed2, options2, schemeHandler, isIP) {
+      if (hasForbiddenDomainHost(parsed2, options2, schemeHandler, isIP)) {
         parsed2.error = parsed2.error || MALFORMED_HOST_ERROR;
         return true;
       }
-      if (!options.unicodeSupport && (!schemeHandler || !schemeHandler.unicodeSupport) && parsed2.host && !isIPLiteral(parsed2.host) && (options.domainHost || schemeHandler && schemeHandler.domainHost) && isIP === false && nonSimpleDomain(parsed2.host)) {
+      if (!options2.unicodeSupport && (!schemeHandler || !schemeHandler.unicodeSupport) && parsed2.host && !isIPLiteral(parsed2.host) && (options2.domainHost || schemeHandler && schemeHandler.domainHost) && isIP === false && nonSimpleDomain(parsed2.host)) {
         let url;
         try {
           url = new URL("http://" + parsed2.host);
@@ -11424,16 +11424,16 @@ var require_fast_uri = __commonJS({
       }
       return false;
     }
-    function hasForbiddenDomainHost(parsed2, options, schemeHandler, isIP) {
+    function hasForbiddenDomainHost(parsed2, options2, schemeHandler, isIP) {
       return Boolean(
-        parsed2.host && isIP === false && !isIPLiteral(parsed2.host) && (options.domainHost || schemeHandler && schemeHandler.domainHost) && FORBIDDEN_DOMAIN_HOST_CHARACTER.test(parsed2.host)
+        parsed2.host && isIP === false && !isIPLiteral(parsed2.host) && (options2.domainHost || schemeHandler && schemeHandler.domainHost) && FORBIDDEN_DOMAIN_HOST_CHARACTER.test(parsed2.host)
       );
     }
     function isHostOnlyURL(url) {
       return url.username === "" && url.password === "" && url.port === "" && url.pathname === "/" && url.search === "" && url.hash === "" && url.hostname !== "";
     }
     function parseWithStatus(uri, opts) {
-      const options = Object.assign({}, opts);
+      const options2 = Object.assign({}, opts);
       const parsed2 = {
         scheme: void 0,
         userinfo: void 0,
@@ -11450,9 +11450,9 @@ var require_fast_uri = __commonJS({
       let malformedIPLiteral = false;
       let malformedScheme = false;
       let isIP = false;
-      if (options.reference === "suffix") {
-        if (options.scheme) {
-          uri = options.scheme + ":" + uri;
+      if (options2.reference === "suffix") {
+        if (options2.scheme) {
+          uri = options2.scheme + ":" + uri;
         } else {
           uri = "//" + uri;
         }
@@ -11531,19 +11531,19 @@ var require_fast_uri = __commonJS({
         } else {
           parsed2.reference = "uri";
         }
-        if (options.reference && options.reference !== "suffix" && options.reference !== parsed2.reference) {
-          parsed2.error = parsed2.error || "URI is not a " + options.reference + " reference.";
+        if (options2.reference && options2.reference !== "suffix" && options2.reference !== parsed2.reference) {
+          parsed2.error = parsed2.error || "URI is not a " + options2.reference + " reference.";
         }
-        const schemeHandler = getSchemeHandler(options.scheme || parsed2.scheme);
+        const schemeHandler = getSchemeHandler(options2.scheme || parsed2.scheme);
         if (!malformedIPLiteral) {
-          malformedHost = canonicalizeHost(parsed2, options, schemeHandler, isIP);
+          malformedHost = canonicalizeHost(parsed2, options2, schemeHandler, isIP);
         }
         if (uri.indexOf("%") !== -1 && parsed2.host !== void 0 && !malformedIPLiteral) {
           let host = isIP ? parsed2.host : normalizePercentEncoding(parsed2.host, true);
           if (!isIP) {
             host = normalizePercentEncoding(host.toLowerCase());
           }
-          parsed2.host = isIP || options.scheme !== "null" ? reescapeHostDelimiters(host, isIP) : host;
+          parsed2.host = isIP || options2.scheme !== "null" ? reescapeHostDelimiters(host, isIP) : host;
         }
         if (!schemeHandler || schemeHandler && !schemeHandler.skipNormalize) {
           if (parsed2.path) {
@@ -11557,7 +11557,7 @@ var require_fast_uri = __commonJS({
           }
         }
         if (schemeHandler && schemeHandler.parse) {
-          schemeHandler.parse(parsed2, options);
+          schemeHandler.parse(parsed2, options2);
           if (schemeHandler === SCHEMES.urn && parsed2.nid === void 0) {
             malformedSchemeSpecific = true;
           }
@@ -12104,10 +12104,10 @@ var require_core = __commonJS({
     Ajv.ValidationError = validation_error_1.default;
     Ajv.MissingRefError = ref_error_1.default;
     exports.default = Ajv;
-    function checkOptions(checkOpts, options, msg, log = "error") {
+    function checkOptions(checkOpts, options2, msg, log = "error") {
       for (const key in checkOpts) {
         const opt = key;
-        if (opt in options)
+        if (opt in options2)
           this.logger[log](`${msg}: option ${key}. ${checkOpts[opt]}`);
       }
     }
@@ -14853,8 +14853,8 @@ import { createInterface } from "node:readline/promises";
 
 // src/compiler/run.ts
 import { execFileSync } from "node:child_process";
-import { existsSync as existsSync2, mkdirSync as mkdirSync2, readdirSync, readFileSync as readFileSync5, writeFileSync as writeFileSync2 } from "node:fs";
-import { basename, dirname as dirname2, join as join2, resolve } from "node:path";
+import { existsSync as existsSync3, mkdirSync as mkdirSync3, readdirSync, readFileSync as readFileSync6, writeFileSync as writeFileSync3 } from "node:fs";
+import { basename, dirname as dirname3, join as join3, resolve } from "node:path";
 
 // src/contract.ts
 var PROJECT_RE = /^[a-z][a-z0-9]{0,30}$/;
@@ -15203,8 +15203,106 @@ function crossCheckConfig(config, flags) {
 import { existsSync, mkdirSync, readFileSync as readFileSync3, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-// src/compiler/templates.ts
+// src/flags/engine.ts
 var ENGINE_REPOSITORY = "plu-nz/lib.switch";
+
+// src/flags/toggle-workflow.ts
+var TOGGLE_MARKER = "# switch:generated toggle-workflow";
+var TOGGLE_WORKFLOW_PATH = ".github/workflows/toggle.yml";
+var NO_FLAGS_OPTION = "(no flags)";
+var REF_RE = /^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+var TOGGLE_REF_RE = /instance-toggle\.yml@(\S+)/;
+function isGeneratedToggle(text) {
+  return text === TOGGLE_MARKER || text.startsWith(`${TOGGLE_MARKER}
+`);
+}
+function toggleRefOf(text) {
+  const ref = TOGGLE_REF_RE.exec(text)?.[1];
+  return ref !== void 0 && REF_RE.test(ref) ? ref : void 0;
+}
+function flagTargets(files) {
+  return files.flatMap((f) => Object.keys(f.flags).map((flag) => `${f.project}/${flag}`));
+}
+function options(values) {
+  return values.map((v) => `          - ${v.startsWith("(") ? `'${v}'` : v}
+`).join("");
+}
+function unique(values) {
+  return [...new Set(values)];
+}
+function renderToggleWorkflow(input) {
+  if (!REF_RE.test(input.ref)) throw new Error(`invalid release tag "${input.ref}"`);
+  const flags = unique(input.flags).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  const reusable2 = (file) => `${ENGINE_REPOSITORY}/.github/workflows/${file}@${input.ref}`;
+  return `${TOGGLE_MARKER}
+# Written by Switch: the flag and environment lists below are rewritten when flags change, by
+# \`switch workflows toggle --write\` and by the panel. Remove the first line to take this file over;
+# Switch then leaves it alone.
+name: Toggle flag
+on:
+  workflow_dispatch:
+    inputs:
+      flag:
+        description: Flag (project/flag)
+        type: choice
+        options:
+${options(flags.length > 0 ? flags : [NO_FLAGS_OPTION])}        required: true
+      environment:
+        description: Environment
+        type: choice
+        options:
+${options(unique(input.environments))}        required: true
+      enabled:
+        description: Set the flag on or off, or leave it unchanged
+        type: choice
+        options: [unchanged, 'true', 'false']
+        default: unchanged
+        required: true
+      rollout:
+        description: Rollout percentage, 0 to 100. Leave empty to keep the current rollout.
+        type: number
+        required: false
+permissions:
+  contents: read
+jobs:
+  toggle:
+    permissions:
+      contents: write
+    uses: ${reusable2("instance-toggle.yml")}
+    with:
+      target: \${{ inputs.flag }}
+      environment: \${{ inputs.environment }}
+      enabled: \${{ inputs.enabled }}
+      rollout: \${{ format('{0}', inputs.rollout) }}
+  publish:
+    needs: toggle
+    permissions:
+      contents: write
+    uses: ${reusable2("instance-publish.yml")}
+    with:
+      ref: \${{ needs.toggle.outputs.sha }}
+  deploy:
+    needs: [toggle, publish]
+    permissions:
+      contents: read
+    uses: ${reusable2("instance-deploy.yml")}
+    with:
+      ref: \${{ needs.toggle.outputs.sha }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+`;
+}
+function toggleStatus(existing, input, fallbackRef) {
+  if (existing !== void 0 && !isGeneratedToggle(existing)) {
+    return { status: "custom", text: existing };
+  }
+  const ref = (existing === void 0 ? void 0 : toggleRefOf(existing)) ?? fallbackRef;
+  const text = renderToggleWorkflow({ ...input, ref });
+  if (existing === void 0) return { status: "missing", text };
+  return { status: text === existing ? "current" : "stale", text };
+}
+
+// src/compiler/templates.ts
 var WORKFLOW_PATH = ".github/workflows";
 var COMPATIBILITY_DATE = "2026-12-07";
 var INSTANCE_DEV_DEPENDENCIES = {
@@ -15277,69 +15375,6 @@ jobs:
       CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
 `;
 }
-function callerToggle(version) {
-  return `name: Toggle flag
-
-on:
-  workflow_dispatch:
-    inputs:
-      project:
-        description: Project (for example stock)
-        type: string
-        required: true
-      environment:
-        description: Environment (for example dev or prod)
-        type: string
-        required: true
-      flag:
-        description: Flag name
-        type: string
-        required: true
-      enabled:
-        description: Set the flag on or off, or leave it unchanged
-        type: choice
-        options: [unchanged, 'true', 'false']
-        default: unchanged
-        required: true
-      rollout:
-        description: Rollout percentage, 0 to 100. Leave empty to keep the current rollout.
-        type: string
-        required: false
-
-permissions:
-  contents: read
-
-jobs:
-  toggle:
-    permissions:
-      contents: write
-    uses: ${reusable("instance-toggle.yml", version)}
-    with:
-      project: \${{ inputs.project }}
-      environment: \${{ inputs.environment }}
-      flag: \${{ inputs.flag }}
-      enabled: \${{ inputs.enabled }}
-      rollout: \${{ inputs.rollout }}
-
-  publish:
-    needs: toggle
-    permissions:
-      contents: write
-    uses: ${reusable("instance-publish.yml", version)}
-    with:
-      ref: \${{ needs.toggle.outputs.sha }}
-
-  deploy:
-    needs: [toggle, publish]
-    permissions:
-      contents: read
-    uses: ${reusable("instance-deploy.yml", version)}
-    with:
-      ref: \${{ needs.toggle.outputs.sha }}
-    secrets:
-      CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-`;
-}
 function callerCleanup(version) {
   return `name: Clean up Switch branches
 
@@ -15357,11 +15392,11 @@ jobs:
     uses: ${reusable("instance-cleanup.yml", version)}
 `;
 }
-function callerWorkflows(version) {
+function callerWorkflows(version, toggle = { flags: [], environments: ["dev", "prod"] }) {
   return {
     "integration.yml": callerIntegration(version),
     "deploy.yml": callerDeploy(version),
-    "toggle.yml": callerToggle(version),
+    "toggle.yml": renderToggleWorkflow({ ref: `v${version}`, ...toggle }),
     "cleanup.yml": callerCleanup(version)
   };
 }
@@ -15451,7 +15486,8 @@ export default createSwitchWorker(snapshot, { instance });
 /switch.config.yaml ${a.owner}
 /.github/ ${a.owner}
 `;
-  for (const [name2, text] of Object.entries(callerWorkflows(version))) {
+  const toggle = { flags: [`${a.project}/example_flag`], environments: a.environments };
+  for (const [name2, text] of Object.entries(callerWorkflows(version, toggle))) {
     files[`${WORKFLOW_PATH}/${name2}`] = text;
   }
   const name = a.repository.split("/")[1];
@@ -15945,6 +15981,30 @@ function generateSessionKey() {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+// src/compiler/toggle.ts
+import { existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as readFileSync4, writeFileSync as writeFileSync2 } from "node:fs";
+import { dirname as dirname2, join as join2 } from "node:path";
+function inspectToggle(root, files, fallbackVersion) {
+  const configPath = join2(root, CONFIG_FILE);
+  if (!existsSync2(configPath)) throw new CompileError([`${CONFIG_FILE}: not found in ${root}`]);
+  const config = parseConfigText(readFileSync4(configPath, "utf8"));
+  if (!config.data) throw new CompileError(config.problems.map((p) => `${CONFIG_FILE}: ${p}`));
+  const checked = checkFiles(files);
+  if (checked.problems.length > 0) throw new CompileError(checked.problems);
+  const path = join2(root, TOGGLE_WORKFLOW_PATH);
+  const existing = existsSync2(path) ? readFileSync4(path, "utf8") : void 0;
+  const result = toggleStatus(
+    existing,
+    { flags: flagTargets(checked.data), environments: Object.keys(config.data.environments) },
+    `v${fallbackVersion}`
+  );
+  return { ...result, path };
+}
+function writeToggle(inspection) {
+  mkdirSync2(dirname2(inspection.path), { recursive: true });
+  writeFileSync2(inspection.path, inspection.text);
+}
+
 // src/flags/edit.ts
 var import_yaml2 = __toESM(require_dist(), 1);
 function applyEdits(text, edits) {
@@ -16164,16 +16224,16 @@ import { Readable } from "node:stream";
 var defineWebSocketHelper = (handler) => {
   return ((...args) => {
     if (typeof args[0] === "function") {
-      const [createEvents, options] = args;
+      const [createEvents, options2] = args;
       return async function upgradeWebSocket2(c, next) {
-        const result = await handler(c, await createEvents(c), options);
+        const result = await handler(c, await createEvents(c), options2);
         if (result) return result;
         await next();
       };
     } else {
-      const [c, events, options] = args;
+      const [c, events, options2] = args;
       return (async () => {
-        const upgraded = await handler(c, events, options);
+        const upgraded = await handler(c, events, options2);
         if (!upgraded) throw new Error("Failed to upgrade WebSocket");
         return upgraded;
       })();
@@ -16183,8 +16243,8 @@ var defineWebSocketHelper = (handler) => {
 
 // node_modules/.pnpm/@hono+node-server@2.1.11_hono@4.13.23/node_modules/@hono/node-server/dist/index.mjs
 var RequestError = class extends Error {
-  constructor(message, options) {
-    super(message, options);
+  constructor(message, options2) {
+    super(message, options2);
     this.name = "RequestError";
   }
 };
@@ -16328,9 +16388,9 @@ var RequestHeaders = class {
     return this.entries();
   }
 };
-Object.defineProperty(RequestHeaders.prototype, /* @__PURE__ */ Symbol.for("nodejs.util.inspect.custom"), { value: function(depth, options, inspectFn) {
+Object.defineProperty(RequestHeaders.prototype, /* @__PURE__ */ Symbol.for("nodejs.util.inspect.custom"), { value: function(depth, options2, inspectFn) {
   return `Headers (lightweight) ${inspectFn(Object.fromEntries(this), {
-    ...options,
+    ...options2,
     depth: depth == null ? null : depth - 1
   })}`;
 } });
@@ -16373,14 +16433,14 @@ var Request$1 = class Request$12 extends GlobalRequest {
     if (this === Request$12) return instance instanceof GlobalRequest || Function.prototype[Symbol.hasInstance].call(this, instance);
     return Function.prototype[Symbol.hasInstance].call(this, instance);
   }
-  constructor(input, options) {
+  constructor(input, options2) {
     if (typeof input === "object" && getRequestCache in input) {
-      const hasReplacementBody = options !== void 0 && "body" in options && options.body != null;
+      const hasReplacementBody = options2 !== void 0 && "body" in options2 && options2.body != null;
       if (input[bodyConsumedDirectlyKey] && !hasReplacementBody) throw new TypeError("Cannot construct a Request with a Request object that has already been used.");
       input = input[getRequestCache]();
     }
-    if (typeof options?.body?.getReader !== "undefined") options.duplex ??= "half";
-    super(input, options);
+    if (typeof options2?.body?.getReader !== "undefined") options2.duplex ??= "half";
+    super(input, options2);
   }
 };
 var wrapBodyStream = /* @__PURE__ */ Symbol("wrapBodyStream");
@@ -16760,14 +16820,14 @@ Object.defineProperty(requestPrototype, "json", { value: function() {
   if (this[bodyConsumedDirectlyKey]) return rejectBodyUnusable();
   return this.text().then(JSON.parse);
 } });
-Object.defineProperty(requestPrototype, /* @__PURE__ */ Symbol.for("nodejs.util.inspect.custom"), { value: function(depth, options, inspectFn) {
+Object.defineProperty(requestPrototype, /* @__PURE__ */ Symbol.for("nodejs.util.inspect.custom"), { value: function(depth, options2, inspectFn) {
   return `Request (lightweight) ${inspectFn({
     method: this.method,
     url: this.url,
     headers: this.headers,
     nativeRequest: this[requestCache]
   }, {
-    ...options,
+    ...options2,
     depth: depth == null ? null : depth - 1
   })}`;
 } });
@@ -16885,14 +16945,14 @@ var Response$1 = class Response$12 {
     return this[getResponseCache]()[k]();
   } });
 });
-Object.defineProperty(Response$1.prototype, /* @__PURE__ */ Symbol.for("nodejs.util.inspect.custom"), { value: function(depth, options, inspectFn) {
+Object.defineProperty(Response$1.prototype, /* @__PURE__ */ Symbol.for("nodejs.util.inspect.custom"), { value: function(depth, options2, inspectFn) {
   return `Response (lightweight) ${inspectFn({
     status: this.status,
     headers: this.headers,
     ok: this.ok,
     nativeResponse: this[responseCache]
   }, {
-    ...options,
+    ...options2,
     depth: depth == null ? null : depth - 1
   })}`;
 } });
@@ -17155,11 +17215,11 @@ var responseViaCache = async (res, outgoing) => {
   outgoing[outgoingEnded]?.();
 };
 var isPromise = (res) => typeof res.then === "function";
-var responseViaResponseObject = async (res, outgoing, options = {}) => {
-  if (isPromise(res)) if (options.errorHandler) try {
+var responseViaResponseObject = async (res, outgoing, options2 = {}) => {
+  if (isPromise(res)) if (options2.errorHandler) try {
     res = await res;
   } catch (err) {
-    const errRes = await options.errorHandler(err);
+    const errRes = await options2.errorHandler(err);
     if (!errRes) return;
     res = errRes;
   }
@@ -17209,9 +17269,9 @@ var responseViaResponseObject = async (res, outgoing, options = {}) => {
   }
   outgoing[outgoingEnded]?.();
 };
-var getRequestListener = (fetchCallback, options = {}) => {
-  const autoCleanupIncoming = options.autoCleanupIncoming ?? true;
-  if (options.overrideGlobalObjects !== false && global.Request !== Request$1) {
+var getRequestListener = (fetchCallback, options2 = {}) => {
+  const autoCleanupIncoming = options2.autoCleanupIncoming ?? true;
+  if (options2.overrideGlobalObjects !== false && global.Request !== Request$1) {
     Object.defineProperty(global, "Request", { value: Request$1 });
     Object.defineProperty(global, "Response", { value: Response$1 });
   }
@@ -17225,7 +17285,7 @@ var getRequestListener = (fetchCallback, options = {}) => {
       outgoing.on("close", makeCloseHandler(req, incoming, outgoing, needsBodyCleanup));
     };
     try {
-      req = newRequest(incoming, options.hostname);
+      req = newRequest(incoming, options2.hostname);
       needsBodyCleanup = autoCleanupIncoming && !(incoming.method === "GET" || incoming.method === "HEAD");
       if (needsBodyCleanup) {
         incoming[wrapBodyStream] = true;
@@ -17250,16 +17310,16 @@ var getRequestListener = (fetchCallback, options = {}) => {
       }
       ensureCloseHandler();
     } catch (e) {
-      if (!res) if (options.errorHandler) {
+      if (!res) if (options2.errorHandler) {
         ensureCloseHandler();
-        res = await options.errorHandler(req ? e : toRequestError(e));
+        res = await options2.errorHandler(req ? e : toRequestError(e));
         if (!res) return;
       } else if (!req) res = handleRequestError();
       else res = handleFetchError(e);
       else return handleResponseError(e, outgoing);
     }
     try {
-      return await responseViaResponseObject(res, outgoing, options);
+      return await responseViaResponseObject(res, outgoing, options2);
     } catch (e) {
       return handleResponseError(e, outgoing);
     }
@@ -17352,8 +17412,8 @@ var createUpgradeRequest = (request) => {
   }
   return new Request(url, { headers });
 };
-var setupWebSocket = (options) => {
-  const { server, fetchCallback, wss } = options;
+var setupWebSocket = (options2) => {
+  const { server, fetchCallback, wss } = options2;
   const waiterMap = /* @__PURE__ */ new Map();
   wss.on("connection", (ws, request) => {
     const waiter = waiterMap.get(request);
@@ -17434,7 +17494,7 @@ var setupWebSocket = (options) => {
     wss.close();
   });
 };
-var upgradeWebSocket = defineWebSocketHelper(async (c, events, options) => {
+var upgradeWebSocket = defineWebSocketHelper(async (c, events, options2) => {
   if (c.req.header("upgrade")?.toLowerCase() !== "websocket") return;
   const env = c.env;
   const waitForWebSocket = env[WAIT_FOR_WEBSOCKET_SYMBOL];
@@ -17471,14 +17531,14 @@ var upgradeWebSocket = defineWebSocketHelper(async (c, events, options) => {
     try {
       events?.onOpen?.(new Event("open"), ctx);
     } catch (e) {
-      (options?.onError ?? console.error)(e);
+      (options2?.onError ?? console.error)(e);
     }
     const handleMessage = (data, isBinary) => {
       const datas = Array.isArray(data) ? data : [data];
       for (const data2 of datas) try {
         events?.onMessage?.(new MessageEvent("message", { data: isBinary ? data2 instanceof ArrayBuffer ? data2 : data2.buffer.slice(data2.byteOffset, data2.byteOffset + data2.byteLength) : typeof data2 === "string" ? data2 : Buffer.from(data2).toString("utf-8") }), ctx);
       } catch (e) {
-        (options?.onError ?? console.error)(e);
+        (options2?.onError ?? console.error)(e);
       }
     };
     ws.off("message", bufferMessage);
@@ -17493,40 +17553,40 @@ var upgradeWebSocket = defineWebSocketHelper(async (c, events, options) => {
           reason: reason.toString()
         }), ctx);
       } catch (e) {
-        (options?.onError ?? console.error)(e);
+        (options2?.onError ?? console.error)(e);
       }
     });
     ws.on("error", (error) => {
       try {
         events?.onError?.(new ErrorEvent("error", { error }), ctx);
       } catch (e) {
-        (options?.onError ?? console.error)(e);
+        (options2?.onError ?? console.error)(e);
       }
     });
   })();
   return new Response();
 });
-var createAdaptorServer = (options) => {
-  const fetchCallback = options.fetch;
+var createAdaptorServer = (options2) => {
+  const fetchCallback = options2.fetch;
   const requestListener = getRequestListener(fetchCallback, {
-    hostname: options.hostname,
-    overrideGlobalObjects: options.overrideGlobalObjects,
-    autoCleanupIncoming: options.autoCleanupIncoming
+    hostname: options2.hostname,
+    overrideGlobalObjects: options2.overrideGlobalObjects,
+    autoCleanupIncoming: options2.autoCleanupIncoming
   });
-  const server = (options.createServer || createServer)(options.serverOptions || {}, requestListener);
-  if (options.websocket && options.websocket.server) {
-    if (options.websocket.server.options.noServer !== true) throw new Error("WebSocket server must be created with { noServer: true } option");
+  const server = (options2.createServer || createServer)(options2.serverOptions || {}, requestListener);
+  if (options2.websocket && options2.websocket.server) {
+    if (options2.websocket.server.options.noServer !== true) throw new Error("WebSocket server must be created with { noServer: true } option");
     setupWebSocket({
       server,
       fetchCallback,
-      wss: options.websocket.server
+      wss: options2.websocket.server
     });
   }
   return server;
 };
-var serve = (options, listeningListener) => {
-  const server = createAdaptorServer(options);
-  server.listen(options?.port ?? 3e3, options.hostname, () => {
+var serve = (options2, listeningListener) => {
+  const server = createAdaptorServer(options2);
+  server.listen(options2?.port ?? 3e3, options2.hostname, () => {
     const serverInfo = server.address();
     listeningListener && listeningListener(serverInfo);
   });
@@ -17586,9 +17646,9 @@ var HTTPException = class extends Error {
   * @param status - HTTP status code for the exception. Defaults to 500.
   * @param options - Additional options for the exception.
   */
-  constructor(status = 500, options) {
-    super(options?.message, { cause: options?.cause });
-    this.res = options?.res;
+  constructor(status = 500, options2) {
+    super(options2?.message, { cause: options2?.cause });
+    this.res = options2?.res;
     this.status = status;
   }
   /**
@@ -17616,8 +17676,8 @@ var bufferToFormData = (arrayBuffer, contentType2) => {
 // node_modules/.pnpm/hono@4.13.23/node_modules/hono/dist/utils/body.js
 var MAX_NESTED_OBJECTS = 1e4;
 var isRawRequest = (request) => "headers" in request;
-var parseBody = async (request, options = /* @__PURE__ */ Object.create(null)) => {
-  const { all = false, dot = false } = options;
+var parseBody = async (request, options2 = /* @__PURE__ */ Object.create(null)) => {
+  const { all = false, dot = false } = options2;
   const mediaType = (isRawRequest(request) ? request.headers : request.raw.headers).get("Content-Type")?.split(";")[0].trim().toLowerCase();
   if (mediaType === "multipart/form-data" || mediaType === "application/x-www-form-urlencoded") return parseFormData(request, {
     all,
@@ -17625,24 +17685,24 @@ var parseBody = async (request, options = /* @__PURE__ */ Object.create(null)) =
   });
   return {};
 };
-async function parseFormData(request, options) {
-  if (!isRawRequest(request) && request.bodyCache.formData) return convertFormDataToBodyData(await request.bodyCache.formData, options);
+async function parseFormData(request, options2) {
+  if (!isRawRequest(request) && request.bodyCache.formData) return convertFormDataToBodyData(await request.bodyCache.formData, options2);
   const headers = isRawRequest(request) ? request.headers : request.raw.headers;
   const arrayBuffer = await request.arrayBuffer();
   const formDataPromise = bufferToFormData(arrayBuffer, headers.get("Content-Type") || "");
   if (!isRawRequest(request)) request.bodyCache.formData = formDataPromise;
   const formData = await formDataPromise;
-  if (formData) return convertFormDataToBodyData(formData, options);
+  if (formData) return convertFormDataToBodyData(formData, options2);
   return {};
 }
-function convertFormDataToBodyData(formData, options) {
+function convertFormDataToBodyData(formData, options2) {
   const form = /* @__PURE__ */ Object.create(null);
   const nestingState = { count: 0 };
   formData.forEach((value, key) => {
-    if (!(options.all || key.endsWith("[]"))) form[key] = value;
+    if (!(options2.all || key.endsWith("[]"))) form[key] = value;
     else handleParsingAllValues(form, key, value);
   });
-  if (options.dot) Object.entries(form).forEach(([key, value]) => {
+  if (options2.dot) Object.entries(form).forEach(([key, value]) => {
     if (key.includes(".")) {
       handleParsingNestedValues(form, key, value, nestingState);
       delete form[key];
@@ -17932,8 +17992,8 @@ var HonoRequest = class {
     });
     return headerData;
   }
-  async parseBody(options) {
-    return parseBody(this, options);
+  async parseBody(options2) {
+    return parseBody(this, options2);
   }
   #cachedBody = (key) => {
     const { bodyCache, raw: raw2 } = this;
@@ -18218,14 +18278,14 @@ var Context = class {
   * @param req - The Request object.
   * @param options - Optional configuration options for the context.
   */
-  constructor(req, options) {
+  constructor(req, options2) {
     this.#rawRequest = req;
-    if (options) {
-      this.#executionCtx = options.executionCtx;
-      this.env = options.env;
-      this.#notFoundHandler = options.notFoundHandler;
-      this.#path = options.path;
-      this.#matchResult = options.matchResult;
+    if (options2) {
+      this.#executionCtx = options2.executionCtx;
+      this.env = options2.env;
+      this.#notFoundHandler = options2.notFoundHandler;
+      this.#path = options2.path;
+      this.#matchResult = options2.matchResult;
     }
   }
   /**
@@ -18355,11 +18415,11 @@ var Context = class {
   * })
   * ```
   */
-  header = (name, value, options) => {
+  header = (name, value, options2) => {
     if (this.finalized && !this.#res.bodyUsed) this.#res = createResponseInstance(this.#res.body, this.#res);
     const headers = this.#res ? this.#res.headers : this.#preparedHeaders ??= new Headers();
     if (value === void 0) headers.delete(name);
-    else if (options?.append) headers.append(name, value);
+    else if (options2?.append) headers.append(name, value);
     else headers.set(name, value);
   };
   status = (status) => {
@@ -18672,7 +18732,7 @@ var Hono = class Hono2 {
   _basePath = "/";
   #path = "/";
   routes = [];
-  constructor(options = {}) {
+  constructor(options2 = {}) {
     [...METHODS, "all"].forEach((method) => {
       this[method] = (args1, ...args) => {
         const methodName = method.toUpperCase();
@@ -18705,9 +18765,9 @@ var Hono = class Hono2 {
       });
       return this;
     };
-    const { strict, ...optionsWithoutStrict } = options;
+    const { strict, ...optionsWithoutStrict } = options2;
     Object.assign(this, optionsWithoutStrict);
-    this.getPath = strict ?? true ? options.getPath ?? getPath : getPathNoStrict;
+    this.getPath = strict ?? true ? options2.getPath ?? getPath : getPathNoStrict;
   }
   #clone() {
     const clone = new Hono2({
@@ -18845,20 +18905,20 @@ var Hono = class Hono2 {
   * })
   * ```
   */
-  mount(path, applicationHandler, options) {
+  mount(path, applicationHandler, options2) {
     let replaceRequest;
     let optionHandler;
-    if (options) {
-      if (typeof options === "function") optionHandler = options;
+    if (options2) {
+      if (typeof options2 === "function") optionHandler = options2;
       else {
-        optionHandler = options.optionHandler;
-        if (options.replaceRequest === false) replaceRequest = (request) => request;
-        else replaceRequest = options.replaceRequest;
+        optionHandler = options2.optionHandler;
+        if (options2.replaceRequest === false) replaceRequest = (request) => request;
+        else replaceRequest = options2.replaceRequest;
       }
     }
     const getOptions = optionHandler ? (c) => {
-      const options2 = optionHandler(c);
-      return Array.isArray(options2) ? options2 : [options2];
+      const options3 = optionHandler(c);
+      return Array.isArray(options3) ? options3 : [options3];
     } : (c) => {
       let executionContext = void 0;
       try {
@@ -19441,9 +19501,9 @@ var Hono3 = class extends Hono {
   *
   * @param options - Optional configuration options for the Hono instance.
   */
-  constructor(options = {}) {
-    super(options);
-    this.router = options.router ?? new SmartRouter({ routers: [new RegExpRouter(), new TrieRouter()] });
+  constructor(options2 = {}) {
+    super(options2);
+    this.router = options2.router ?? new SmartRouter({ routers: [new RegExpRouter(), new TrieRouter()] });
   }
 };
 
@@ -21180,14 +21240,14 @@ function errorResponse2(failure2, cookies = [], extra = {}) {
   return res;
 }
 var fail = (code, extra) => errorResponse2(new PanelFailure(code), [], extra);
-function createPanel(snapshot, options) {
-  const instance = parseInstance(options.instance);
-  const assets = options.assets ?? UI_ASSETS;
-  const fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
-  const now = options.now ?? Date.now;
-  const wait = options.wait ?? ((ms) => new Promise((resolve2) => setTimeout(resolve2, ms)));
-  const api = options.githubApi ?? GITHUB_API;
-  const web = options.githubWeb ?? GITHUB_WEB;
+function createPanel(snapshot, options2) {
+  const instance = parseInstance(options2.instance);
+  const assets = options2.assets ?? UI_ASSETS;
+  const fetchImpl = options2.fetch ?? ((input, init) => fetch(input, init));
+  const now = options2.now ?? Date.now;
+  const wait = options2.wait ?? ((ms) => new Promise((resolve2) => setTimeout(resolve2, ms)));
+  const api = options2.githubApi ?? GITHUB_API;
+  const web = options2.githubWeb ?? GITHUB_WEB;
   const origin = new URL(instance.address).origin;
   const redirectUri = `${origin}${PANEL_CALLBACK_PATH}`;
   function csrfOk(request) {
@@ -21422,10 +21482,10 @@ function parseSnapshot(value) {
   }
   return value;
 }
-function createSwitchApp(input, options) {
+function createSwitchApp(input, options2) {
   const snapshot = parseSnapshot(input);
   const app = new Hono3();
-  const panel = options.panel ? createPanel(snapshot, options.panel) : void 0;
+  const panel = options2.panel ? createPanel(snapshot, options2.panel) : void 0;
   app.onError((_err, c) => errorResponse("internal", safePath(c.req.raw)));
   app.all("*", async (c) => {
     const request = c.req.raw;
@@ -21433,7 +21493,7 @@ function createSwitchApp(input, options) {
     const method = request.method;
     const readOnly = method === "GET" || method === "HEAD";
     if (panel && (path === "/" || path.startsWith(PANEL_PREFIX))) {
-      return panel.handle(request, (name) => options.secret(name, c));
+      return panel.handle(request, (name) => options2.secret(name, c));
     }
     if (path === HEALTH_PATH) {
       if (!readOnly) return errorResponse("method_not_allowed", path, { Allow: "GET, HEAD" });
@@ -21442,7 +21502,7 @@ function createSwitchApp(input, options) {
         headers: baseHeaders(CACHE_CONTROL_ERROR)
       });
     }
-    if (path === RULES_PATH) return rules(c, snapshot, options, path, method);
+    if (path === RULES_PATH) return rules(c, snapshot, options2, path, method);
     if (path !== FLAGS_PATH) return errorResponse("not_found", path);
     if (method === "OPTIONS") {
       const headers2 = withCors(new Headers(), path);
@@ -21456,7 +21516,7 @@ function createSwitchApp(input, options) {
     if (bearer === void 0 || !TOKEN_RE.test(bearer)) {
       return errorResponse("unauthorized", path, CHALLENGE);
     }
-    const target = authenticate(snapshot, (name) => options.secret(name, c), await sha256Hex(bearer));
+    const target = authenticate(snapshot, (name) => options2.secret(name, c), await sha256Hex(bearer));
     if (!target) {
       return errorResponse("unauthorized", path, CHALLENGE);
     }
@@ -21475,12 +21535,12 @@ function createSwitchApp(input, options) {
   });
   return app;
 }
-async function rules(c, snapshot, options, path, method) {
+async function rules(c, snapshot, options2, path, method) {
   const request = c.req.raw;
   if (method !== "GET" && method !== "HEAD") return errorResponse("method_not_allowed", path, { Allow: "GET, HEAD" });
   const bearer = BEARER_RE.exec(request.headers.get("Authorization") ?? "")?.[1];
   if (bearer === void 0 || !SERVER_TOKEN_RE.test(bearer)) return errorResponse("unauthorized", path, CHALLENGE);
-  const target = authenticate(snapshot, (name) => options.secret(name, c), await sha256Hex(bearer), serverTokenSecretName);
+  const target = authenticate(snapshot, (name) => options2.secret(name, c), await sha256Hex(bearer), serverTokenSecretName);
   if (!target) return errorResponse("unauthorized", path, CHALLENGE);
   const body = serializeRules(buildRules(snapshot, target.project, target.environment));
   const etag = await etagFor(body);
@@ -21501,7 +21561,7 @@ function backoffDelay(failures, pollMs, retryAfterMs) {
 }
 
 // src/runtimes/node/github.ts
-import { readFileSync as readFileSync4 } from "node:fs";
+import { readFileSync as readFileSync5 } from "node:fs";
 
 // src/backend/auth.ts
 var encoder3 = new TextEncoder();
@@ -21627,17 +21687,17 @@ function failure(error) {
 function withoutTrailingSlash(url) {
   return url.replace(/\/+$/, "");
 }
-function fromGitHub(options) {
-  if (!REPOSITORY_RE.test(options.repository)) {
-    throw new Error(`switch backend: repository "${options.repository}" must be owner/name`);
+function fromGitHub(options2) {
+  if (!REPOSITORY_RE.test(options2.repository)) {
+    throw new Error(`switch backend: repository "${options2.repository}" must be owner/name`);
   }
-  const anonymous = options.public === true;
-  if ([options.token !== void 0, options.app !== void 0, anonymous].filter(Boolean).length !== 1) {
+  const anonymous = options2.public === true;
+  if ([options2.token !== void 0, options2.app !== void 0, anonymous].filter(Boolean).length !== 1) {
     throw new Error("switch backend: give exactly one of token or app");
   }
-  const api = withoutTrailingSlash(options.apiUrl ?? "https://api.github.com");
-  const branch = options.branch ?? DEFAULT_SNAPSHOT_BRANCH;
-  const app = options.app;
+  const api = withoutTrailingSlash(options2.apiUrl ?? "https://api.github.com");
+  const branch = options2.branch ?? DEFAULT_SNAPSHOT_BRANCH;
+  const app = options2.app;
   let key;
   let installationId = app?.installationId === void 0 ? void 0 : String(app.installationId);
   let cached;
@@ -21663,7 +21723,7 @@ function fromGitHub(options) {
       throw new SourceError(error instanceof Error ? error.message : "cannot sign the App JWT");
     }
     if (installationId === void 0) {
-      const found = await github(`/repos/${options.repository}/installation`, request, jwt);
+      const found = await github(`/repos/${options2.repository}/installation`, request, jwt);
       if (found.status !== 200) {
         throw new SourceError(`installation lookup: HTTP ${found.status}`, retryDelay(found, Date.now()));
       }
@@ -21671,7 +21731,7 @@ function fromGitHub(options) {
       if (typeof body2.id !== "number" && typeof body2.id !== "string") throw new SourceError("installation lookup: no id");
       installationId = String(body2.id);
     }
-    const name = options.repository.split("/")[1] ?? "";
+    const name = options2.repository.split("/")[1] ?? "";
     const created = await github(`/app/installations/${installationId}/access_tokens`, request, jwt, {
       method: "POST",
       headers: { accept: "application/vnd.github+json", "content-type": "application/json" },
@@ -21688,7 +21748,7 @@ function fromGitHub(options) {
   }
   async function accessToken(request) {
     if (anonymous) return "";
-    if (options.token !== void 0) return resolveToken(options.token);
+    if (options2.token !== void 0) return resolveToken(options2.token);
     if (installationTokenIsFresh(cached, Date.now())) return cached.token;
     pending ??= mintInstallationToken(request).finally(() => {
       pending = void 0;
@@ -21698,8 +21758,8 @@ function fromGitHub(options) {
   return {
     kind: "github",
     async load(request) {
-      const file = options.path === void 0 ? `${request.project}/${request.environment}.json` : options.path.split("/").map(encodeURIComponent).join("/");
-      const path = `/repos/${options.repository}/contents/${file}?ref=${encodeURIComponent(branch)}`;
+      const file = options2.path === void 0 ? `${request.project}/${request.environment}.json` : options2.path.split("/").map(encodeURIComponent).join("/");
+      const path = `/repos/${options2.repository}/contents/${file}?ref=${encodeURIComponent(branch)}`;
       try {
         for (let attempt = 0; ; attempt += 1) {
           const token = await accessToken(request);
@@ -21776,7 +21836,7 @@ function githubAuthFromEnv(env) {
   let privateKey = pem;
   if (privateKey === void 0) {
     try {
-      privateKey = readFileSync4(pemFile, "utf8");
+      privateKey = readFileSync5(pemFile, "utf8");
     } catch {
       throw new Error("cannot read SWITCH_GITHUB_APP_PRIVATE_KEY_FILE");
     }
@@ -21828,22 +21888,22 @@ function makeReader(source, env) {
 function toError(value) {
   return value instanceof Error ? value : new Error(String(value));
 }
-function createSwitchNodeServer(options) {
-  const baseEnv = options.env;
-  const read = makeReader(options.source, baseEnv ?? process.env);
+function createSwitchNodeServer(options2) {
+  const baseEnv = options2.env;
+  const read = makeReader(options2.source, baseEnv ?? process.env);
   const first = read();
-  return first instanceof Promise ? first.then((text) => assemble(options, read, text)) : assemble(options, read, first);
+  return first instanceof Promise ? first.then((text) => assemble(options2, read, text)) : assemble(options2, read, first);
 }
-function assemble(options, read, firstText) {
-  const baseEnv = options.env;
-  const onError = options.onError ?? ((e) => void process.stderr.write(`switch: snapshot refresh failed: ${e.message}
+function assemble(options2, read, firstText) {
+  const baseEnv = options2.env;
+  const onError = options2.onError ?? ((e) => void process.stderr.write(`switch: snapshot refresh failed: ${e.message}
 `));
   const build = (text) => {
     const value = JSON.parse(text);
     return {
       app: createSwitchApp(value, {
         secret: (name, c) => c.env?.[name],
-        ...options.panel ? { panel: options.panel } : {}
+        ...options2.panel ? { panel: options2.panel } : {}
       }),
       revision: parseSnapshot(value).revision
     };
@@ -21884,14 +21944,14 @@ function assemble(options, read, firstText) {
     refresh,
     listen() {
       return new Promise((resolve2, reject) => {
-        const hostname = options.hostname ?? "127.0.0.1";
-        const s = serve({ fetch: (request) => fetchRequest(request), port: options.port ?? 8787, hostname });
+        const hostname = options2.hostname ?? "127.0.0.1";
+        const s = serve({ fetch: (request) => fetchRequest(request), port: options2.port ?? 8787, hostname });
         s.once("error", reject);
         s.once("listening", () => {
           server = s;
           closed = false;
-          const interval = options.pollIntervalMs ?? 3e4;
-          if (interval > 0 && !("snapshot" in options.source)) {
+          const interval = options2.pollIntervalMs ?? 3e4;
+          if (interval > 0 && !("snapshot" in options2.source)) {
             const next = () => {
               if (closed) return;
               const delay = failures === 0 ? interval : backoffDelay(failures, interval, retryAfterMs);
@@ -21934,32 +21994,33 @@ var USAGE = `Usage:
   switch token <project> <env> [--server]
   switch serve (--snapshot <file> | --github <owner/name> [--branch <name>]) [--port <n>] [--host <addr>]
                [--poll <seconds>] [--panel [--instance <file>]]
+  switch workflows toggle [<root>] [--write | --check]
   switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
 `;
 var UsageError = class extends Error {
 };
 function parseArgs(args, allowed, booleans = []) {
   const positional = [];
-  const options = /* @__PURE__ */ new Map();
+  const options2 = /* @__PURE__ */ new Map();
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg.startsWith("--")) {
       const name = arg.slice(2);
       if (booleans.includes(name)) {
-        if (options.has(name)) throw new UsageError(`${arg} given twice`);
-        options.set(name, "true");
+        if (options2.has(name)) throw new UsageError(`${arg} given twice`);
+        options2.set(name, "true");
         continue;
       }
       if (!allowed.includes(name)) throw new UsageError(`unknown option ${arg}`);
       const value = args[++i];
       if (value === void 0) throw new UsageError(`${arg} needs a value`);
-      if (options.has(name)) throw new UsageError(`${arg} given twice`);
-      options.set(name, value);
+      if (options2.has(name)) throw new UsageError(`${arg} given twice`);
+      options2.set(name, value);
     } else {
       positional.push(arg);
     }
   }
-  return { positional, options };
+  return { positional, options: options2 };
 }
 function need(parsed2, name) {
   const value = parsed2.options.get(name);
@@ -21990,7 +22051,7 @@ function readDir(dir) {
       yml.map((e) => `${e.name}: unsupported extension; rename it to ${e.name.slice(0, -4)}.yaml`)
     );
   }
-  return entries.filter((e) => e.isFile() && e.name.endsWith(".yaml")).map((e) => ({ name: e.name, text: readFileSync5(join2(dir, e.name), "utf8") })).sort((a, b) => a.name < b.name ? -1 : 1);
+  return entries.filter((e) => e.isFile() && e.name.endsWith(".yaml")).map((e) => ({ name: e.name, text: readFileSync6(join3(dir, e.name), "utf8") })).sort((a, b) => a.name < b.name ? -1 : 1);
 }
 function gitHead(cwd) {
   try {
@@ -22016,17 +22077,27 @@ async function run(argv, io) {
         const [dir] = exactPositional(parsed2, 1);
         const root = resolve(io.cwd, dir);
         const configFlag = parsed2.options.get("config");
-        const configPath = configFlag === void 0 ? join2(dirname2(root), CONFIG_FILE) : resolve(io.cwd, configFlag);
-        const checkConfig = configFlag !== void 0 || existsSync2(configPath);
+        const configPath = configFlag === void 0 ? join3(dirname3(root), CONFIG_FILE) : resolve(io.cwd, configFlag);
+        const checkConfig = configFlag !== void 0 || existsSync3(configPath);
         const { data, problems } = checkFiles(readDir(root));
         if (checkConfig) {
-          const config = parseConfigText(readFileSync5(configPath, "utf8"));
+          const config = parseConfigText(readFileSync6(configPath, "utf8"));
           problems.push(...config.problems.map((p) => `${CONFIG_FILE}: ${p}`));
           if (config.data && problems.length === 0) {
             problems.push(...crossCheckConfig(config.data, data).map((p) => `${CONFIG_FILE}: ${p}`));
           }
         }
         if (problems.length > 0) throw new CompileError(problems);
+        if (checkConfig) {
+          try {
+            const toggle = inspectToggle(dirname3(root), readDir(root), packageVersion());
+            if (toggle.status === "stale") {
+              io.stderr(`warning: ${TOGGLE_WORKFLOW_PATH} is out of date; run "switch workflows toggle --write"
+`);
+            }
+          } catch {
+          }
+        }
         const tail = checkConfig ? `; ${CONFIG_FILE} ok` : "";
         io.stdout(`ok: ${data.length} project${data.length === 1 ? "" : "s"} (${data.map((d) => d.project).join(", ")})${tail}
 `);
@@ -22049,10 +22120,10 @@ async function run(argv, io) {
         const files = readDir(root);
         const snapshot = compileFiles(files, revision);
         const configFlag = parsed2.options.get("config");
-        const configPath = configFlag === void 0 ? join2(dirname2(root), CONFIG_FILE) : resolve(io.cwd, configFlag);
+        const configPath = configFlag === void 0 ? join3(dirname3(root), CONFIG_FILE) : resolve(io.cwd, configFlag);
         let instance;
-        if (configFlag !== void 0 || existsSync2(configPath)) {
-          const config = parseConfigText(readFileSync5(configPath, "utf8"));
+        if (configFlag !== void 0 || existsSync3(configPath)) {
+          const config = parseConfigText(readFileSync6(configPath, "utf8"));
           const problems = config.problems.map((p) => `${CONFIG_FILE}: ${p}`);
           if (config.data && problems.length === 0) {
             problems.push(
@@ -22062,20 +22133,20 @@ async function run(argv, io) {
           if (problems.length > 0 || !config.data) throw new CompileError(problems);
           instance = serializeInstance(buildInstance(config.data)) + "\n";
         }
-        mkdirSync2(dirname2(out), { recursive: true });
-        writeFileSync2(out, serializeSnapshot(snapshot) + "\n");
+        mkdirSync3(dirname3(out), { recursive: true });
+        writeFileSync3(out, serializeSnapshot(snapshot) + "\n");
         let tail = "";
         if (instance !== void 0) {
-          const instancePath = join2(dirname2(out), basename(INSTANCE_PATH));
-          writeFileSync2(instancePath, instance);
+          const instancePath = join3(dirname3(out), basename(INSTANCE_PATH));
+          writeFileSync3(instancePath, instance);
           tail = `; wrote ${instancePath}`;
         }
         const branchDir = parsed2.options.get("branch-dir");
         if (branchDir !== void 0) {
           const base = resolve(io.cwd, branchDir);
           for (const [name, text] of Object.entries(branchLayout(snapshot, instance))) {
-            mkdirSync2(dirname2(join2(base, name)), { recursive: true });
-            writeFileSync2(join2(base, name), text);
+            mkdirSync3(dirname3(join3(base, name)), { recursive: true });
+            writeFileSync3(join3(base, name), text);
           }
           tail += `; wrote branch layout to ${base}`;
         }
@@ -22089,7 +22160,7 @@ async function run(argv, io) {
         if (action !== "get") throw new UsageError(`unknown config command "${action}"; use "get"`);
         if (!isConfigKey(key)) throw new UsageError(`unknown key "${key}"; one of ${CONFIG_KEYS.join(", ")}`);
         const file = resolve(io.cwd, parsed2.options.get("config") ?? CONFIG_FILE);
-        const config = parseConfigText(readFileSync5(file, "utf8"));
+        const config = parseConfigText(readFileSync6(file, "utf8"));
         if (!config.data) throw new CompileError(config.problems.map((p) => `${CONFIG_FILE}: ${p}`));
         const value = configValue(config.data, key);
         if (value === void 0) throw new CompileError([`${CONFIG_FILE}: ${key} is not set`]);
@@ -22149,6 +22220,44 @@ Next: pnpm install, commit pnpm-lock.yaml, then see README.md.
 `);
         return 0;
       }
+      case "workflows": {
+        const parsed2 = parseArgs(rest, [], ["write", "check"]);
+        const [what, rootArg] = parsed2.positional;
+        if (what !== "toggle" || parsed2.positional.length > 2) throw new UsageError('expected "workflows toggle [<root>]"');
+        const write = parsed2.options.has("write");
+        const check = parsed2.options.has("check");
+        if (write && check) throw new UsageError("--write and --check exclude each other");
+        const root = resolve(io.cwd, rootArg ?? ".");
+        const toggle = inspectToggle(root, readDir(join3(root, "flags")), packageVersion());
+        if (toggle.status === "custom") {
+          io.stderr(`${TOGGLE_WORKFLOW_PATH}: customized (no generated marker), left unchanged
+`);
+          return 0;
+        }
+        if (check) {
+          if (toggle.status === "current") {
+            io.stdout(`${TOGGLE_WORKFLOW_PATH} is up to date
+`);
+            return 0;
+          }
+          io.stderr(`${TOGGLE_WORKFLOW_PATH} is ${toggle.status === "missing" ? "missing" : "out of date"}; run "switch workflows toggle --write"
+`);
+          return 1;
+        }
+        if (write) {
+          if (toggle.status === "current") {
+            io.stdout(`${TOGGLE_WORKFLOW_PATH} is already up to date
+`);
+          } else {
+            writeToggle(toggle);
+            io.stdout(`wrote ${toggle.path}
+`);
+          }
+          return 0;
+        }
+        io.stdout(toggle.text);
+        return 0;
+      }
       case "github-app": {
         const parsed2 = parseArgs(rest, ["org", "address", "name", "config"], ["user", "backend"]);
         if (parsed2.positional.length > 0) throw new UsageError("expected no arguments");
@@ -22160,8 +22269,8 @@ Next: pnpm install, commit pnpm-lock.yaml, then see README.md.
         const configPath = resolve(io.cwd, configFlag ?? CONFIG_FILE);
         let address = parsed2.options.get("address");
         let repository;
-        if (existsSync2(configPath)) {
-          const config = parseConfigText(readFileSync5(configPath, "utf8"));
+        if (existsSync3(configPath)) {
+          const config = parseConfigText(readFileSync6(configPath, "utf8"));
           if (config.data) {
             address ??= config.data.address;
             repository = config.data.repository;
@@ -22200,8 +22309,8 @@ ${githubAppNextSteps(repository, backend)}`);
         const accountId = parsed2.options.get("account-id") ?? io.env["CLOUDFLARE_ACCOUNT_ID"];
         if (!accountId) throw new UsageError("--account-id or CLOUDFLARE_ACCOUNT_ID is required");
         const rotate = (parsed2.options.get("rotate") ?? "").split(",").filter((r) => r !== "");
-        const config = parseConfigText(readFileSync5(join2(root, CONFIG_FILE), "utf8"));
-        const { data: flags, problems } = checkFiles(readDir(join2(root, "flags")));
+        const config = parseConfigText(readFileSync6(join3(root, CONFIG_FILE), "utf8"));
+        const { data: flags, problems } = checkFiles(readDir(join3(root, "flags")));
         if (!config.data) problems.push(...config.problems.map((p) => `${CONFIG_FILE}: ${p}`));
         else if (problems.length === 0) {
           problems.push(...crossCheckConfig(config.data, flags).map((p) => `${CONFIG_FILE}: ${p}`));
@@ -22366,8 +22475,8 @@ secret: ${t.secretName}
         if (parsed2.options.has("panel")) {
           const instanceFlag = parsed2.options.get("instance");
           let text;
-          if (instanceFlag !== void 0) text = readFileSync5(resolve(io.cwd, instanceFlag), "utf8");
-          else if (file !== void 0) text = readFileSync5(join2(dirname2(resolve(io.cwd, file)), "instance.json"), "utf8");
+          if (instanceFlag !== void 0) text = readFileSync6(resolve(io.cwd, instanceFlag), "utf8");
+          else if (file !== void 0) text = readFileSync6(join3(dirname3(resolve(io.cwd, file)), "instance.json"), "utf8");
           else {
             const r = await fetchBranchFile({
               repository,
@@ -22419,8 +22528,8 @@ secret: ${t.secretName}
           throw new UsageError("--rollout must be an integer from 0 to 100");
         }
         const name = `${project}.yaml`;
-        const path = join2(resolve(io.cwd, dir), name);
-        const next = setFlag(readFileSync5(path, "utf8"), {
+        const path = join3(resolve(io.cwd, dir), name);
+        const next = setFlag(readFileSync6(path, "utf8"), {
           name,
           project,
           env: envName,
@@ -22428,7 +22537,7 @@ secret: ${t.secretName}
           enabled: enabledText === void 0 ? void 0 : enabledText === "true",
           rollout: rolloutText === void 0 ? void 0 : Number(rolloutText)
         });
-        writeFileSync2(path, next);
+        writeFileSync3(path, next);
         io.stdout(`updated ${path}
 `);
         return 0;

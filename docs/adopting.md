@@ -213,8 +213,9 @@ if backend.is_enabled("opening_csv", user_id):
 ## Change flags
 
 - Edit `flags/<project>.yaml` in a pull request; CI validates it and merging to `main` deploys it.
-- Or run the Toggle workflow (Actions, Toggle flag): it commits the change to `main` as you and deploys that commit.
+- Or run the Toggle workflow (Actions, Toggle flag): pick the flag and the environment from the dropdowns (`enabled` too, and an optional `rollout` number); it commits the change to `main` as you and deploys that commit.
 - Locally: `pnpm exec switch set flags --project <p> --env <e> --flag <f> --enabled false`.
+- The Toggle workflow's dropdowns list the flags and environments of the repository at the time the file was written, because GitHub fixes the options in the YAML. The file `.github/workflows/toggle.yml` is generated and carries the marker `# switch:generated toggle-workflow` on its first line. After flags are added or removed outside the panel, run `pnpm exec switch workflows toggle --write` and commit the file (`--check` reports when it is out of date, and `switch check` warns). Remove the marker line to customize the file; Switch then never rewrites it.
 
 `prod` is marked `change: pull_request` and `emergency_off: true` in the generated config. Version 0.2 validated these fields; it does not enforce them yet.
 

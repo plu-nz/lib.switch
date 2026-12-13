@@ -1,8 +1,13 @@
 /// <reference types="node" />
-import { readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { packageVersion } from "../src/compiler/init.js";
 import { callerWorkflows } from "../src/compiler/templates.js";
+import { FLAG_RE, PROJECT_RE } from "../src/contract.js";
 
 // Untrusted expressions must reach a shell only through env: variables.
 const UNTRUSTED = /\$\{\{[^}]*(inputs\.|github\.event\.|github\.head_ref|github\.actor)/;
@@ -181,6 +186,71 @@ describe("reusable workflows", () => {
   });
 });
 
+describe("instance-toggle.yml input parsing", () => {
+  const text = read("instance-toggle.yml");
+  const workflow = parse(text) as {
+    on: { workflow_call: { inputs: Record<string, { required?: boolean; default?: string; type: string }> } };
+    jobs: { edit: { steps: { id?: string; run?: string; env?: Record<string, string> }[] } };
+  };
+  const step = workflow.jobs.edit.steps.find((s) => s.id === "inputs");
+  const bin = mkdtempSync(join(tmpdir(), "switch-toggle-bin-"));
+  writeFileSync(join(bin, "pnpm"), '#!/bin/sh\nprintf "dev\\nprod\\n"\n');
+  chmodSync(join(bin, "pnpm"), 0o755);
+  /** Runs the "Validate inputs" step with the given inputs; returns its exit code, outputs and annotations. */
+  function validate(inputs: Partial<Record<"TARGET" | "PROJECT" | "FLAG" | "ENVIRONMENT" | "FLAG_ENABLED" | "ROLLOUT", string>>) {
+    const dir = mkdtempSync(join(tmpdir(), "switch-toggle-run-"));
+    const output = join(dir, "output");
+    writeFileSync(output, "");
+    const env = { TARGET: "", PROJECT: "", FLAG: "", ENVIRONMENT: "dev", FLAG_ENABLED: "true", ROLLOUT: "", ...inputs };
+    const r = spawnSync("bash", ["-c", step?.run ?? "exit 99"], {
+      env: { PATH: `${bin}:${process.env["PATH"] ?? ""}`, GITHUB_OUTPUT: output, ...env },
+      encoding: "utf8",
+    });
+    return { code: r.status, out: readFileSync(output, "utf8"), message: r.stdout };
+  }
+  it("takes the flag as target, or as project and flag, never both and never neither", () => {
+    expect(validate({ TARGET: "stock/new_ui" })).toMatchObject({ code: 0, out: "project=stock\nflag=new_ui\n" });
+    expect(validate({ PROJECT: "stock", FLAG: "new_ui" })).toMatchObject({ code: 0, out: "project=stock\nflag=new_ui\n" });
+    expect(validate({ TARGET: "stock/new_ui", PROJECT: "stock", FLAG: "new_ui" }).code).toBe(1);
+    expect(validate({ PROJECT: "stock" }).code).toBe(1);
+    expect(validate({}).code).toBe(1);
+  });
+  it("rejects a target that is not project/flag, and the no-flags placeholder with a clear error", () => {
+    for (const bad of ["stock", "stock/", "/flag", "Stock/flag", "stock/Flag", "stock/a/b", "stock/new-ui", "a b/c", "stock/x;id"]) {
+      expect(validate({ TARGET: bad }).code, bad).toBe(1);
+    }
+    const none = validate({ TARGET: "(no flags)" });
+    expect(none.code).toBe(1);
+    expect(none.message).toContain("no flags yet");
+  });
+  it("accepts an empty rollout (keep), 0, 50 and 100; rejects 101, non-integers and signs", () => {
+    expect(validate({ TARGET: "stock/a", ROLLOUT: "" }).code).toBe(0);
+    for (const ok of ["0", "50", "100"]) expect(validate({ TARGET: "stock/a", ROLLOUT: ok }).code, ok).toBe(0);
+    for (const bad of ["101", "50.5", "5.0", "-1", "+5", "1e2", "abc", "1000", " 5"]) {
+      expect(validate({ TARGET: "stock/a", ROLLOUT: bad }).code, bad).toBe(1);
+    }
+  });
+  it("needs a change: enabled true or false, or a rollout", () => {
+    expect(validate({ TARGET: "stock/a", FLAG_ENABLED: "unchanged", ROLLOUT: "" }).code).toBe(1);
+    expect(validate({ TARGET: "stock/a", FLAG_ENABLED: "unchanged", ROLLOUT: "0" }).code).toBe(0);
+    expect(validate({ TARGET: "stock/a", FLAG_ENABLED: "maybe" }).code).toBe(1);
+    expect(validate({ TARGET: "stock/a", ENVIRONMENT: "staging" }).code).toBe(1);
+  });
+  it("keeps project and flag optional for existing callers and adds an optional target", () => {
+    const inputs = workflow.on.workflow_call.inputs;
+    for (const name of ["target", "project", "flag"]) expect(inputs[name], name).toMatchObject({ required: false, default: "" });
+    expect(inputs["rollout"]).toMatchObject({ type: "string", default: "" });
+  });
+  it("uses the same project and flag patterns as the contract", () => {
+    const re = `^(${PROJECT_RE.source.slice(1, -1)})/(${FLAG_RE.source.slice(1, -1)})$`;
+    expect(step?.run).toContain(re);
+  });
+  it("passes untrusted inputs only through env, to the edit step as step outputs", () => {
+    expect(runLines(text).filter((l) => UNTRUSTED.test(l))).toEqual([]);
+    expect(text).toContain("PROJECT: ${{ steps.inputs.outputs.project }}");
+    expect(text).toContain("FLAG: ${{ steps.inputs.outputs.flag }}");
+  });
+});
 describe("instance-publish.yml", () => {
   const text = read("instance-publish.yml");
   const script = runLines(text).join("\n");
