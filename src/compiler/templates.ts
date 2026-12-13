@@ -74,7 +74,6 @@ function callerDeploy(version: string): string {
 on:
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read

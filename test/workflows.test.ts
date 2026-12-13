@@ -395,6 +395,13 @@ describe("caller workflows emitted by switch init", () => {
     expect(text).toMatch(/cleanup:\n {4}permissions:\n {6}contents: write\n {4}uses: [^\n]*instance-cleanup\.yml@/);
   });
 
+  it("deploy runs only on pushes to main, with no manual trigger", () => {
+    const text = callers["deploy.yml"] as string;
+    expect(text).toMatch(/\non:\n {2}push:\n {4}branches: \[main\]\n\npermissions:/);
+    expect(text).not.toContain("workflow_dispatch");
+    expect(callers["toggle.yml"]).toContain("workflow_dispatch:");
+  });
+
   it("deploy checks, publishes the snapshot, then deploys", () => {
     const text = callers["deploy.yml"] as string;
     expect(text).toMatch(/check:\n {4}uses: [^\n]*instance-check\.yml@/);

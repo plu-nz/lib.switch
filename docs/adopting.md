@@ -56,7 +56,7 @@ One token can serve both if it has every permission above. The account ID is not
 
 ## First deploy
 
-Set the repository secret and variable, then push to `main` (or run the Deploy workflow):
+Set the repository secret and variable, then push to `main` (the Deploy workflow runs only on pushes to `main`; it has no manual trigger, so a branch can never be published or deployed):
 
 ```bash
 gh secret set CLOUDFLARE_API_TOKEN -R <owner>/<name>
@@ -64,6 +64,8 @@ gh variable set CLOUDFLARE_ACCOUNT_ID -R <owner>/<name> --body <account id>
 ```
 
 The workflow compiles the flags, runs `wrangler deploy`, which creates the Worker and the custom domain, and waits until `<address>/healthz` reports the deployed commit.
+
+**Recovering a deploy.** After a transient failure, open the last Deploy run on `main` and use "Re-run jobs" (current secrets and variables apply). If the Worker was changed outside Git, a variable or secret changed, or the `switch-snapshot` branch was lost, push a commit to `main` (`git commit --allow-empty -m "chore: redeploy"` works) or re-run the last `main` deploy. Do not run it from another branch: a deploy of unreviewed changes would also leave `switch-snapshot` on a revision later `main` commits do not descend from, and publish would then refuse them.
 
 ## Create the flag tokens
 

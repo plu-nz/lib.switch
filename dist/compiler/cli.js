@@ -15253,7 +15253,6 @@ function callerDeploy(version) {
 on:
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
