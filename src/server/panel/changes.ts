@@ -14,6 +14,7 @@ import { CompileError } from "../../flags/errors.js";
 import { checkFile, createFlag, deleteFlag, describeFlag, newProjectFile, setFlag } from "../../flags/standalone.js";
 import { GithubError, failureOf, isProtectionRejection, type RepoApi } from "./github.js";
 import { PanelFailure } from "./failure.js";
+import { toggleWorkflowWrite, type FileWrite } from "./toggle.js";
 export interface ChangeContext {
   api: RepoApi;
   instance: InstanceData;
@@ -251,17 +252,42 @@ export async function applyChange(ctx: ChangeContext, change: PanelChange): Prom
       }
       if (text === file.text) throw new PanelFailure("invalid", ["no change: the file already has this content"]);
     }
+    // A change that adds or removes a flag or a project also rewrites the generated toggle workflow, in the same commit.
+    let workflow: FileWrite | undefined;
+    const note: { warning?: "toggle_workflow" } = {};
+    if (change.type === "create_project" || change.type === "create_flag" || change.type === "delete_flag") {
+      try {
+        workflow = await toggleWorkflowWrite(api, instance, mainSha, new Map([[path, text]]));
+      } catch {
+        note.warning = "toggle_workflow";
+      }
+    }
+    /** Commits the flags file, with the workflow beside it when GitHub accepts that; otherwise the flags file alone. */
+    const commit = async (branch: string) => {
+      if (workflow) {
+        try {
+          const done = await api.commitFiles({ branch, onto: mainSha, message, files: [{ path, text }, workflow] });
+          return { sha: done.blobs[path] as string, commit: done.commit };
+        } catch (error) {
+          // The App may lack `workflows`, or the path may be protected: the flag change must not fail for it.
+          if (!(error instanceof GithubError) || ![403, 404, 422].includes(error.status) || isProtectionRejection(error)) throw error;
+          note.warning = "toggle_workflow";
+        }
+      }
+      const done = await api.put({ path, branch, message, text, sha: fileSha });
+      return { sha: done.sha, commit: done.commit };
+    };
     if (route === "direct") {
       try {
-        const put = await api.put({ path, branch: MAIN_BRANCH, message, text, sha: fileSha });
-        return { route, file: path, sha: put.sha, commit: put.commit };
+        const done = await commit(MAIN_BRANCH);
+        return { route, file: path, sha: done.sha, commit: done.commit, ...note };
       } catch (error) {
         throw githubFailure(error);
       }
     }
     const branch = `switch/${ctx.login}/${stamp(ctx.now())}`;
     await api.createBranch(branch, mainSha);
-    const put = await api.put({ path, branch, message, text, sha: fileSha });
+    const put = await commit(branch);
     const pr = await api.openPullRequest({
       title: message,
       body: `Opened from the Switch panel by @${ctx.login.replace(/[^A-Za-z0-9-]/g, "")}.`,
@@ -273,7 +299,7 @@ export async function applyChange(ctx: ChangeContext, change: PanelChange): Prom
     } catch {
       // The pull request exists; a missing label only hides it from the panel's list.
     }
-    return { route, file: path, sha: put.sha, commit: put.commit, pullRequest: { ...pr, branch } };
+    return { route, file: path, sha: put.sha, commit: put.commit, pullRequest: { ...pr, branch }, ...note };
   } catch (error) {
     throw githubFailure(error);
   }

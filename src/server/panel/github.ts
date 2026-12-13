@@ -153,6 +153,15 @@ export interface RepoApi {
    * Resolves to the new commit.
    */
   rewriteBranch(args: { branch: string; onto: string; message: string; files: { path: string; text: string }[] }): Promise<string>;
+  /**
+   * Commits `files` (several paths in one commit) on top of `onto` and moves `branch` to it, which must still
+   * point at `onto`: blob, tree, commit, then a non-forced ref update. A branch that moved since fails with a
+   * 409 `GithubError`, so a stale read never overwrites a newer change. `blobs` maps each path to its blob SHA.
+   */
+  commitFiles(args: { branch: string; onto: string; message: string; files: { path: string; text: string }[] }): Promise<{
+    commit: { sha: string; url: string };
+    blobs: Record<string, string>;
+  }>;
   deleteBranch(branch: string): Promise<void>;
   deployRuns(workflow: string, sha: string): Promise<
     { id: number; status: string; conclusion: string | null; url: string; createdAt: string }[]
@@ -292,6 +301,32 @@ export function repoApi(gh: Github, repository: string): RepoApi {
       const commit = await gh.json<{ sha: string }>("POST", `${base}/git/commits`, { message, tree: made.sha, parents: [onto] });
       await gh.json("PATCH", `${base}/git/refs/heads/${encodePath(branch)}`, { sha: commit.sha, force: true });
       return commit.sha;
+    },
+    async commitFiles({ branch, onto, message, files }) {
+      const parent = await gh.json<{ tree: { sha: string } }>("GET", `${base}/git/commits/${onto}`);
+      const entries: { path: string; mode: string; type: string; sha: string }[] = [];
+      for (const f of files) {
+        const blob = await gh.json<{ sha: string }>("POST", `${base}/git/blobs`, { content: f.text, encoding: "utf-8" });
+        entries.push({ path: f.path, mode: "100644", type: "blob", sha: blob.sha });
+      }
+      const made = await gh.json<{ sha: string }>("POST", `${base}/git/trees`, { base_tree: parent.tree.sha, tree: entries });
+      const commit = await gh.json<{ sha: string; html_url?: string }>("POST", `${base}/git/commits`, {
+        message,
+        tree: made.sha,
+        parents: [onto],
+      });
+      try {
+        await gh.json("PATCH", `${base}/git/refs/heads/${encodePath(branch)}`, { sha: commit.sha, force: false });
+      } catch (error) {
+        if (error instanceof GithubError && error.status === 422 && /fast.forward/i.test(error.detail)) {
+          throw new GithubError(409, "the branch moved");
+        }
+        throw error;
+      }
+      return {
+        commit: { sha: commit.sha, url: commit.html_url ?? `${GITHUB_WEB}/${repository}/commit/${commit.sha}` },
+        blobs: Object.fromEntries(entries.map((e) => [e.path, e.sha])),
+      };
     },
     async deleteBranch(branch) {
       await gh.json("DELETE", `${base}/git/refs/heads/${encodePath(branch)}`);

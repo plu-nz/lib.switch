@@ -63,6 +63,7 @@ export const es: Catalog = {
   "fallback.title": "La rama main está protegida",
   "fallback.body": "GitHub no permite un commit directo en main. ¿Abrir un pull request con este cambio?",
   "fallback.submit": "Abrir pull request",
+  "workflow.notUpdated": "La flag se guardó, pero las opciones del workflow de toggle no se actualizaron. Ejecuta `switch workflows toggle --write` para actualizarlas.",
   "conflict.message": "Las flags cambiaron desde que abriste la página. Se recargaron; revisa e inténtalo de nuevo.",
   "error.forbidden": "No tienes permiso para hacer esto.",
   "error.invalid": "El cambio no es válido: {problems}",

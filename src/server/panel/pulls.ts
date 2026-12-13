@@ -11,10 +11,20 @@ import {
   type PanelPullResult,
 } from "../../contract.js";
 import { CompileError } from "../../flags/errors.js";
-import { ReplayConflict, affectedEnvironments, checkFile, diffOps, replayFile } from "../../flags/standalone.js";
+import {
+  ReplayConflict,
+  TOGGLE_WORKFLOW_PATH,
+  affectedEnvironments,
+  checkFile,
+  diffOps,
+  isGeneratedToggle,
+  replayFile,
+  toggleStatus,
+} from "../../flags/standalone.js";
 import { PanelFailure } from "./failure.js";
 import { GithubError, isProtectionRejection, type MergeMethod, type RepoApi, type RepoPull } from "./github.js";
 import { githubFailure } from "./changes.js";
+import { flagsAt, toggleWorkflowWrite } from "./toggle.js";
 
 export interface PullContext {
   api: RepoApi;
@@ -40,7 +50,10 @@ interface PullFile {
 interface Loaded {
   pull: RepoPull;
   mainSha: string;
+  /** The flags files the pull request changes. */
   files: PullFile[];
+  /** The generated toggle workflow, when the pull request changes it: regenerated, never replayed. */
+  workflow?: { head: string; current: string | undefined };
 }
 
 /** Turns a refused replay into the panel's failures: a real conflict names the flag and environment. */
@@ -68,12 +81,22 @@ async function loadPull(ctx: PullContext, number: number, expectedSha?: string):
   const changed = await api.pullFiles(number);
   if (changed.length === 0 || changed.length >= 100) refuse("the pull request changes no files or too many");
   for (const f of changed) {
-    if (!FILE_RE.test(f.path) || f.status === "removed") refuse(`the pull request changes ${f.path}, which is not a flags file`);
+    if ((!FILE_RE.test(f.path) && f.path !== TOGGLE_WORKFLOW_PATH) || f.status === "removed") {
+      refuse(`the pull request changes ${f.path}, which is not a flags file or the generated toggle workflow`);
+    }
   }
+  if (!changed.some((f) => FILE_RE.test(f.path))) refuse("the pull request changes no flags file");
   const mainSha = await api.head(MAIN_BRANCH);
   const mergeBase = await api.mergeBase(mainSha, pull.head.sha);
   const files: PullFile[] = [];
+  let workflow: Loaded["workflow"];
   for (const f of changed) {
+    if (f.path === TOGGLE_WORKFLOW_PATH) {
+      const [head, current] = await Promise.all([api.read(f.path, pull.head.sha), api.read(f.path, mainSha)]);
+      if (!head) refuse(`${f.path} cannot be read at the head of the pull request`);
+      workflow = { head: (head as { text: string }).text, current: current?.text };
+      continue;
+    }
     const name = (FILE_RE.exec(f.path) as RegExpExecArray)[1] as string;
     const [base, head, current] = await Promise.all([
       api.read(f.path, mergeBase),
@@ -83,13 +106,27 @@ async function loadPull(ctx: PullContext, number: number, expectedSha?: string):
     if (!head) refuse(`${f.path} cannot be read at the head of the pull request`);
     files.push({ path: f.path, name, base: base?.text, head: (head as { text: string }).text, current: current?.text });
   }
-  return { pull, mainSha, files };
+  return { pull, mainSha, files, ...(workflow ? { workflow } : {}) };
 }
 
 /** Validates every flags file of the pull request as it stands at its head. */
-function validateHeads(loaded: Loaded): void {
+async function validateHeads(ctx: PullContext, loaded: Loaded): Promise<void> {
   const problems = loaded.files.flatMap((f) => checkFile({ name: f.name, text: f.head }).problems);
   if (problems.length > 0) throw new PanelFailure("invalid", problems);
+  const { workflow } = loaded;
+  if (!workflow) return;
+  // The workflow file is merged as the pull request has it, so it must be exactly what Switch generates for
+  // the flags at the head of the branch, and it must still be a generated file on main.
+  if (workflow.current === undefined || !isGeneratedToggle(workflow.current)) {
+    throw new PanelFailure("invalid", [`${TOGGLE_WORKFLOW_PATH} is no longer generated on main: discard the pull request`]);
+  }
+  const flags = await flagsAt(ctx.api, loaded.pull.head.sha, new Map());
+  const expected = flags
+    ? toggleStatus(workflow.head, { flags, environments: Object.keys(ctx.instance.environments) }, "v0.0.0")
+    : undefined;
+  if (!expected || !isGeneratedToggle(workflow.head) || expected.status !== "current") {
+    throw new PanelFailure("invalid", [`${TOGGLE_WORKFLOW_PATH} in the pull request is not the generated file`]);
+  }
 }
 
 /** `GET /panel/api/pulls/<number>`. */
@@ -121,7 +158,7 @@ export async function previewPull(ctx: PullContext, number: number): Promise<Pan
       title: pull.title,
       url: pull.url,
       sha: pull.head.sha,
-      files: loaded.files.map((f) => f.path),
+      files: [...loaded.files.map((f) => f.path), ...(loaded.workflow ? [TOGGLE_WORKFLOW_PATH] : [])],
       environments: order,
       mergeable: pull.mergeable,
     };
@@ -149,6 +186,11 @@ async function updateBranch(ctx: PullContext, loaded: Loaded): Promise<string> {
     throw new PanelFailure("invalid", ["main already holds this change: discard the pull request"]);
   }
   const { pull, mainSha } = loaded;
+  if (loaded.workflow) {
+    const overrides = new Map(writes.map((w) => [w.path, w.text] as const));
+    const workflow = await toggleWorkflowWrite(ctx.api, ctx.instance, mainSha, overrides);
+    if (workflow) writes.push(workflow);
+  }
   // The branch must still be where the user saw it; the forced update below replaces it in one step.
   if ((await ctx.api.head(pull.head.ref)) !== pull.head.sha) throw new PanelFailure("conflict");
   return ctx.api.rewriteBranch({ branch: pull.head.ref, onto: mainSha, message: pull.title, files: writes });
@@ -233,7 +275,7 @@ export async function mergePull(ctx: PullContext, number: number, sha: string): 
       pull = await settled(ctx, loaded.pull);
       if (pull.mergeable === false) throw new PanelFailure("invalid", ["the pull request still conflicts with main after the update"]);
     }
-    validateHeads(loaded);
+    await validateHeads(ctx, loaded);
     const merged = await mergeWith(ctx, pull);
     await dropBranch(ctx, pull.head.ref);
     return {

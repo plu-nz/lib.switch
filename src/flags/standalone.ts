@@ -9,6 +9,15 @@ import { checkFileWith, parseFlagsTextWith, type CheckFile, type ParseResult, ty
 import { replayWith, type ReplayInput, type ReplayResult } from "./replay.js";
 import { validate } from "./validator.generated.js";
 export { CompileError };
+export {
+  TOGGLE_MARKER,
+  TOGGLE_WORKFLOW_PATH,
+  flagTargets,
+  isGeneratedToggle,
+  renderToggleWorkflow,
+  toggleRefOf,
+  toggleStatus,
+} from "./toggle-workflow.js";
 export { ReplayConflict, affectedEnvironments, diffOps, type FlagOp } from "./replay.js";
 const validator = validate as unknown as SchemaValidator;
 /** Parses and validates flags text with the generated validator. */

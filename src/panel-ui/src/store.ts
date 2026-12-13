@@ -165,6 +165,7 @@ export function createStore(options: StoreOptions): Store {
           : { route: "direct", step: "waitingDeploy", sha: result.commit.sha },
       );
       await load();
+      if (result.warning === "toggle_workflow") setNotice({ kind: "info", text: t("workflow.notUpdated") });
       if (result.route === "direct") void poll(result.commit.sha, mine);
       return true;
     } catch (error) {

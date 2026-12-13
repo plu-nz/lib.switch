@@ -7,6 +7,7 @@ import type { CreateFlagOptions, SetOptions } from "./edit.js";
 import { type CheckFile, type ParseResult } from "./parse.js";
 import { type ReplayInput, type ReplayResult } from "./replay.js";
 export { CompileError };
+export { TOGGLE_MARKER, TOGGLE_WORKFLOW_PATH, flagTargets, isGeneratedToggle, renderToggleWorkflow, toggleRefOf, toggleStatus, } from "./toggle-workflow.js";
 export { ReplayConflict, affectedEnvironments, diffOps, type FlagOp } from "./replay.js";
 /** Parses and validates flags text with the generated validator. */
 export declare function parseFlagsText(text: string): ParseResult;

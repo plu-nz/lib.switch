@@ -359,6 +359,8 @@ export interface PanelChangeResult {
         url: string;
         branch: string;
     };
+    /** Set when the flag change went through but `.github/workflows/toggle.yml` could not be updated. */
+    warning?: "toggle_workflow";
 }
 /** `GET /panel/api/deploys?sha=<commit>` */
 export interface PanelDeploys {

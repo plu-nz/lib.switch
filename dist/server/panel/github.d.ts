@@ -122,6 +122,26 @@ export interface RepoApi {
             text: string;
         }[];
     }): Promise<string>;
+    /**
+     * Commits `files` (several paths in one commit) on top of `onto` and moves `branch` to it, which must still
+     * point at `onto`: blob, tree, commit, then a non-forced ref update. A branch that moved since fails with a
+     * 409 `GithubError`, so a stale read never overwrites a newer change. `blobs` maps each path to its blob SHA.
+     */
+    commitFiles(args: {
+        branch: string;
+        onto: string;
+        message: string;
+        files: {
+            path: string;
+            text: string;
+        }[];
+    }): Promise<{
+        commit: {
+            sha: string;
+            url: string;
+        };
+        blobs: Record<string, string>;
+    }>;
     deleteBranch(branch: string): Promise<void>;
     deployRuns(workflow: string, sha: string): Promise<{
         id: number;

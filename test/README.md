@@ -11,6 +11,7 @@ Vitest suites, run with `pnpm test`.
 - [config.test.ts](config.test.ts): `switch.config.yaml` validation and `switch check` with a config.
 - [init.test.ts](init.test.ts): `switch init` output, pins, validation, prompts, refusal to overwrite.
 - [provision.test.ts](provision.test.ts): `switch provision` against a mocked Cloudflare API: secrets, idempotency, rotate, errors, `gh`.
+- [panel-toggle.test.ts](panel-toggle.test.ts): the panel rewriting the generated toggle workflow with a flag change: one commit on both routes, the fallback without `workflows`, customized files, two pull requests.
 - [toggle-workflow.test.ts](toggle-workflow.test.ts): the generated toggle workflow (options, determinism, placeholder, pin) and `switch workflows toggle`.
 - [workflows.test.ts](workflows.test.ts): policy for the reusable workflows and the caller workflows `switch init` emits.
 - [instance-e2e.test.ts](instance-e2e.test.ts): `init` into a temp directory, then `check`, `compile`, and a typecheck against the built package.

@@ -52,6 +52,22 @@ describe("store", () => {
     expect(store.status()).toBeUndefined();
     store.stop();
   });
+  it("tells the user, as information, when the toggle workflow could not be updated", async () => {
+    const api = fakeApi();
+    const store = createStore({ api, pollMs: 5 });
+    await store.init();
+    api.next.change = async () => ({
+      route: "direct",
+      file: "flags/shop.yaml",
+      sha: "f2",
+      commit: { sha: SHA, url: "https://x/c" },
+      warning: "toggle_workflow",
+    });
+    expect(await store.apply(change)).toBe(true);
+    expect(store.notice()?.kind).toBe("info");
+    expect(store.notice()?.text).toContain("switch workflows toggle --write");
+    store.stop();
+  });
   it("offers a pull request when main is protected, and re-sends with the route", async () => {
     const api = fakeApi();
     const store = createStore({ api });

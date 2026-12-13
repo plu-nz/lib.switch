@@ -63,6 +63,7 @@ export const en = {
   "fallback.title": "The main branch is protected",
   "fallback.body": "GitHub does not allow a direct commit to main. Open a pull request with this change instead?",
   "fallback.submit": "Open pull request",
+  "workflow.notUpdated": "The flag was saved, but the toggle workflow options were not updated. Run `switch workflows toggle --write` to update them.",
   "conflict.message": "The flags changed since you opened the page. They were reloaded; review and try again.",
   "error.forbidden": "You are not allowed to do this.",
   "error.invalid": "The change is not valid: {problems}",

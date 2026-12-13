@@ -365,18 +365,29 @@ export class GithubMock {
       return this.json(200, { sha, tree: { sha: tree } });
     }
     if (method === "POST" && rest === "/git/blobs") {
-      const id = `bbbb${(++this.objects).toString(16).padStart(36, "0")}`;
-      this.blobs[id] = String(body?.["content"]);
+      // Like Git, the id is the hash of the content, so a blob id equals the sha the contents API reports.
+      const text = String(body?.["content"]);
+      const id = await blobSha(text);
+      this.blobs[id] = text;
       return this.json(201, { sha: id });
     }
     if (method === "POST" && rest === "/git/trees") {
       const base = this.trees[String(body?.["base_tree"])];
       if (!base) return this.json(422, { message: "base tree not found" });
       const files = { ...base };
-      for (const e of body?.["tree"] as { path: string; sha: string }[]) files[e.path] = this.blobs[e.sha] as string;
+      const entries = body?.["tree"] as { path: string; sha: string }[];
+      for (const e of entries) {
+        if (e.path.startsWith(".github/workflows/") && this.appPermissions["workflows"] !== "write") {
+          // GitHub refuses a workflow file from an App without the `workflows` permission.
+          return this.json(422, {
+            message: `refusing to allow a GitHub App to create or update workflow \`${e.path}\` without \`workflows\` permission`,
+          });
+        }
+        files[e.path] = this.blobs[e.sha] as string;
+      }
       const id = `eeee${(++this.objects).toString(16).padStart(36, "0")}`;
       this.trees[id] = files;
-      return this.json(201, { sha: id });
+      return this.json(201, { sha: id, tree: entries.map((e) => ({ path: e.path, sha: e.sha })) });
     }
     if (method === "POST" && rest === "/git/commits") {
       const files = this.trees[String(body?.["tree"])];
@@ -384,7 +395,7 @@ export class GithubMock {
       const sha = this.nextSha();
       this.snapshots[sha] = { ...files };
       this.parents[sha] = (body?.["parents"] as string[])[0] as string;
-      return this.json(201, { sha });
+      return this.json(201, { sha, html_url: `https://github.com/plu-nz/ops.switch/commit/${sha}` });
     }
     if ((r = /^\/git\/refs\/heads\/(.+)$/.exec(rest)) && (method === "PATCH" || method === "DELETE")) {
       const branch = decodeURIComponent(r[1] as string);
@@ -398,6 +409,15 @@ export class GithubMock {
       const sha = String(body?.["sha"]);
       const files = this.snapshots[sha];
       if (!files) return this.json(422, { message: "Object does not exist" });
+      if (branch === "main" && this.rejectMainPut) {
+        const { status, message } = this.rejectMainPut;
+        this.rejectMainPut = undefined;
+        return this.json(status, { message });
+      }
+      if (body?.["force"] !== true && this.parents[sha] !== this.heads[branch]) {
+        return this.json(422, { message: "Update is not a fast forward" });
+      }
+      if (branch === "main") this.ensureSnapshot();
       this.heads[branch] = sha;
       this.branches[branch] = { ...files };
       this.forks[branch] = this.parents[sha] ?? (this.heads["main"] as string);

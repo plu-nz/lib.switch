@@ -15,6 +15,9 @@ export const APP_PERMISSIONS: Readonly<Record<string, "read" | "write">> = {
   contents: "write",
   metadata: "read",
   pull_requests: "write",
+  // Lets the panel rewrite the generated .github/workflows/toggle.yml with a flag change; without it the panel
+  // still commits the flags file and reports that the workflow was not updated.
+  workflows: "write",
 };
 
 /** The read-only App that backends use to read the snapshot branch. It never signs anyone in. */

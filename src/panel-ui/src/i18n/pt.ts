@@ -63,6 +63,7 @@ export const pt: Catalog = {
   "fallback.title": "A branch main é protegida",
   "fallback.body": "O GitHub não permite commit direto na main. Abrir um pull request com esta alteração?",
   "fallback.submit": "Abrir pull request",
+  "workflow.notUpdated": "A flag foi salva, mas as opções do workflow de toggle não foram atualizadas. Rode `switch workflows toggle --write` para atualizá-las.",
   "conflict.message": "As flags mudaram desde que você abriu a página. Elas foram recarregadas; revise e tente de novo.",
   "error.forbidden": "Você não tem permissão para fazer isso.",
   "error.invalid": "A alteração não é válida: {problems}",

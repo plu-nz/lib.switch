@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { APP_PERMISSIONS } from "../src/compiler/github-app.js";
+import { APP_PERMISSIONS, BACKEND_APP_PERMISSIONS } from "../src/compiler/github-app.js";
 import { GithubMock, appMayCall } from "./github-mock.js";
 
 // The in-memory GitHub answers 403 for any endpoint the registered App is not granted, like GitHub.
@@ -24,6 +24,10 @@ describe("GitHub App permissions", () => {
     expect(r.status).toBe(403);
   });
 
+  it("the panel App may write workflow files, the backend App may not", () => {
+    expect(APP_PERMISSIONS["workflows"]).toBe("write");
+    expect(BACKEND_APP_PERMISSIONS["workflows"]).toBeUndefined();
+  });
   it("docs/adopting.md names exactly the permissions `switch github-app` registers", () => {
     const text = readFileSync(new URL("../docs/adopting.md", import.meta.url), "utf8");
     const line = /repository permissions ([^\n]*?), no webhook/.exec(text)?.[1] ?? "";
