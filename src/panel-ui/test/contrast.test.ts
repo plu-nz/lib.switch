@@ -69,7 +69,7 @@ const PAIRS: [string, string, number][] = [
   ["--sw-on-fg", "--sw-bg", 4.5],
   ["--sw-on-fg", "--sw-on-subtle", 4.5],
   ["--sw-on-fg", "--sw-prod-subtle", 4.5],
-  // Prod (serious environments, pull request badge).
+  // Prod (serious environments, pull request badge in the change dialog).
   ["--sw-prod-fg", "--sw-prod-subtle", 4.5],
   ["--sw-prod-fg", "--sw-surface", 4.5],
   // Danger: delete menu item, errors, failed step, danger button.

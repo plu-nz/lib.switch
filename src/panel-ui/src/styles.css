@@ -318,7 +318,7 @@ a.sw-rev__sha:hover{text-decoration:underline}
   .sw-flag__main{padding-top:6px}
   .sw-flag__menu{margin:0}
   .sw-envs{display:contents}
-  .sw-env{flex:1 1 0;min-width:0}
+  .sw-env{flex:1 1 0;min-width:0;align-self:stretch}
   .sw-env__name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .sw-pct{margin:0 auto 0 calc(var(--sw-space-2) * -1)}
 }

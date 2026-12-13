@@ -49,6 +49,15 @@ describe("App", () => {
     expect(switches.length).toBe(4);
     for (const s of switches) expect(s.getAttribute("aria-label") ?? s.textContent).toBeTruthy();
   });
+  it("shows no change-policy badge in the flag cells, only in the change dialog", async () => {
+    const { root } = await mount();
+    expect(root.querySelector(".sw-badge")).toBeNull();
+    expect(root.querySelector(".sw-envs")?.textContent).not.toContain("Direct commit");
+    expect(root.querySelector(".sw-envs")?.textContent).not.toContain("Pull request");
+    click(root.querySelector('[role="switch"]') as Element);
+    await tick();
+    expect(root.querySelector("dialog .sw-badge")).not.toBeNull();
+  });
   it("shows the pull requests", async () => {
     const { root } = await mount();
     expect(root.textContent).toContain("Enable x");

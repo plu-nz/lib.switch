@@ -1,6 +1,6 @@
 import { For, Show, createSignal, createUniqueId } from "solid-js";
 import type { PanelFlagState, PanelState } from "../../contract.js";
-import { PolicyBadge, SwitchButton } from "./components.js";
+import { SwitchButton } from "./components.js";
 import type { Dialog } from "./dialog-types.js";
 import { t } from "./i18n/index.js";
 import { IconMore, IconPencil, IconPlus, IconShield, IconTrash } from "./icons.js";
@@ -20,7 +20,6 @@ function EnvCell(props: {
   flag: string;
   env: string;
   state: PanelFlagState;
-  policy: "direct" | "pull_request";
   serious: boolean;
   canPush: boolean;
   enabledActions: boolean;
@@ -70,15 +69,16 @@ function EnvCell(props: {
           />
         </Show>
       </div>
-      <div class="sw-env__meta">
-        <PolicyBadge policy={props.policy} />
-        <Show when={props.state.allow}>
-          <span class="sw-chip" title={t("flag.allow", { count: props.state.allow! })}>{t("chip.allow", { count: props.state.allow! })}</span>
-        </Show>
-        <Show when={props.state.deny}>
-          <span class="sw-chip" title={t("flag.deny", { count: props.state.deny! })}>{t("chip.deny", { count: props.state.deny! })}</span>
-        </Show>
-      </div>
+      <Show when={props.state.allow || props.state.deny}>
+        <div class="sw-env__meta">
+          <Show when={props.state.allow}>
+            <span class="sw-chip" title={t("flag.allow", { count: props.state.allow! })}>{t("chip.allow", { count: props.state.allow! })}</span>
+          </Show>
+          <Show when={props.state.deny}>
+            <span class="sw-chip" title={t("flag.deny", { count: props.state.deny! })}>{t("chip.deny", { count: props.state.deny! })}</span>
+          </Show>
+        </div>
+      </Show>
     </li>
   );
 }
@@ -169,7 +169,6 @@ function FlagRow(props: { store: Store; state: PanelState; project: string; flag
               flag={props.flag}
               env={env}
               state={info().states[env]!}
-              policy={props.state.environments[env]?.change ?? "pull_request"}
               serious={isSerious(props.state.environments, env)}
               canPush={props.state.canPush}
               enabledActions={can()}

@@ -5,6 +5,7 @@ All notable changes are recorded here. Versions follow the policy in [docs/contr
 ## Unreleased
 **Upgrading an instance.** Pin the new version, then run `pnpm exec switch workflows toggle --write` and commit `.github/workflows/toggle.yml`. Give the panel GitHub App the Workflows (read and write) permission and accept it on the installation (details under Added); until then the panel still works but leaves the dropdowns to `switch workflows toggle --write`.
 ### Changed
+- The panel no longer shows the change-policy badge ("Direct commit" or "Pull request") in every environment cell of the flag table and cards. The shield icon on serious environments stays, and the confirmation dialog still names the route. Cells without allow or deny chips are just the rollout and the switch, and the cells of a row keep the same height.
 - The generated `toggle.yml` uses dropdowns: `flag` is a `choice` of `<project>/<flag>` and `environment` a `choice` of the configured environments; `rollout` is a `number` input. GitHub fixes `choice` options in the file, so the file is generated (first line `# switch:generated toggle-workflow`) and `switch workflows toggle --write` rewrites it. A file without that line is never touched. `switch init` writes it with the same generator.
 - `instance-toggle.yml` takes a `target` input (`<project>/<flag>`). `project` and `flag` still work for existing callers; give exactly one form. `rollout` stays text: empty keeps the current rollout, and only integers from 0 to 100 are accepted.
 ### Added
