@@ -2,7 +2,14 @@
 
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
-## Unreleased
+## 0.6.0 - 2026-12-13
+**Upgrading an instance.** In the instance repository:
+- Pin `@v0.6.0` in every caller workflow (and `@plunz/switch` to the 0.6.0 tarball).
+- Rename `.github/workflows/ci.yml` to `integration.yml` and set its `name:` to `Integration`; update any required check from `CI / check` to `Integration / check`.
+- Remove `workflow_dispatch:` from `deploy.yml`; it runs only on pushes to `main`.
+- Add the `cleanup.yml` caller (`switch init` generates it) so `switch/` branches are deleted when their pull request closes.
+- Enable "Automatically delete head branches" in the repository settings.
+
 ### Changed
 - The generated `deploy.yml` no longer has `workflow_dispatch`; it runs only on pushes to `main`. A manual run could pick any branch, and the reusable workflows do not check the ref, so dispatching from a `switch/...` branch would publish and deploy unreviewed changes and could leave `switch-snapshot` on a revision that later `main` commits do not descend from (publish would then refuse them). Adopters should remove `workflow_dispatch:` from their `deploy.yml`. To redeploy, use "Re-run jobs" on the last `main` deploy or push a commit to `main` (an empty one works). `toggle.yml` is unchanged.
 - The generated CI caller is now `integration.yml` with `name: Integration` (the job is still `check`). Adopters should rename `.github/workflows/ci.yml` to `integration.yml`, change its `name:` to `Integration`, and update any required status check from `CI / check` to `Integration / check`. This repository did the same: its own workflow is `integration.yml`, job `integration`.
