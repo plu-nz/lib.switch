@@ -273,6 +273,20 @@ function freshWorker(): void {
   gh.branches["main"] = { "flags/stock.yaml": STOCK };
   worker = createSwitchWorker(SNAPSHOT, { instance: INSTANCE, fetch: gh.fetch });
 }
+/** Two open panel pull requests changing prod, the second one conflicting with main. */
+function seedPulls(): void {
+  const base = gh.heads["main"] as string;
+  gh.snapshots[base] = { ...(gh.branches["main"] as Record<string, string>) };
+  for (const [n, mergeable] of [[1, true], [2, false]] as const) {
+    const branch = `switch/ana/${n}`;
+    const sha = String(n).repeat(40);
+    gh.heads[branch] = sha;
+    gh.branches[branch] = { "flags/stock.yaml": STOCK.replace("prod: { enabled: true }", "prod: { enabled: false }") };
+    gh.snapshots[sha] = { ...(gh.branches[branch] as Record<string, string>) };
+    gh.forks[branch] = base;
+    gh.pulls.push({ number: n, title: "flags: set stock/prod/opening_csv enabled=false", head: branch, base: "main", labels: ["switch"], author: "ana", mergeable });
+  }
+}
 async function axeViolations(page: Page): Promise<string[]> {
   // `evaluate` is not subject to the page CSP, so the strict policy stays on during the audit.
   await page.evaluate(axeSource);
@@ -300,6 +314,52 @@ describe.skipIf(!browser)("panel accessibility", () => {
       await context.close();
     });
   }
+});
+
+describe.skipIf(!browser)("panel pull request actions", () => {
+  for (const scheme of SCHEMES) {
+    it(`has no WCAG A/AA violations in the ${scheme} theme (pull request list and confirmations)`, async () => {
+      freshWorker();
+      seedPulls();
+      const context = await newContext(browser as Browser, { colorScheme: scheme, viewport: { width: 390, height: 844 } });
+      const page = await context.newPage();
+      page.setDefaultTimeout(8000);
+      await signIn(page);
+      await page.getByText("Conflicts with main").waitFor();
+      expect(await axeViolations(page)).toEqual([]);
+      await page.getByRole("button", { name: "Accept" }).first().click();
+      await dialog(page).getByText("This affects production").waitFor();
+      expect(await dialog(page).textContent()).toContain("It changes the flags in: prod.");
+      // The confirm button leaves its disabled state once the preview arrives; let its colour transition end.
+      await page.waitForTimeout(500);
+      expect(await axeViolations(page)).toEqual([]);
+      await dialog(page).getByRole("button", { name: "Cancel" }).click();
+      await page.getByRole("button", { name: "Discard" }).first().click();
+      await dialog(page).getByText("It would have changed the flags in").waitFor();
+      await page.waitForTimeout(500);
+      expect(await axeViolations(page)).toEqual([]);
+      await dialog(page).getByRole("button", { name: "Cancel" }).click();
+      await page.getByRole("button", { name: "Update with main" }).click();
+      await dialog(page).getByText("Update pull request #2 with main").waitFor();
+      await page.waitForTimeout(500);
+      expect(await axeViolations(page)).toEqual([]);
+      await context.close();
+    });
+  }
+  it("accepts a pull request from the page and follows the commit", async () => {
+    freshWorker();
+    seedPulls();
+    const context = await newContext(browser as Browser, { viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+      page.setDefaultTimeout(8000);
+    await signIn(page);
+    await page.getByRole("button", { name: "Accept" }).first().click();
+    await dialog(page).getByRole("button", { name: "Accept and merge" }).click();
+    await page.getByText(/Committed [0-9a-f]{7}\./).waitFor();
+    expect(gh.pulls[0]?.merged).toBe(true);
+    expect(gh.branches["main"]?.["flags/stock.yaml"]).toContain("prod: { enabled: false }");
+    await context.close();
+  });
 });
 
 describe.skipIf(!browser || !shots)("panel screenshots", () => {

@@ -17,6 +17,15 @@ export const ENDPOINT_PERMISSIONS: readonly { method: string; pattern: RegExp; a
   { method: "GET", pattern: /^\/pulls$/, any: ["pull_requests:read"] },
   { method: "POST", pattern: /^\/labels$/, any: ["issues:write", "pull_requests:write"] },
   { method: "POST", pattern: /^\/issues\/\d+\/labels$/, any: ["issues:write", "pull_requests:write"] },
+  { method: "GET", pattern: /^\/pulls\/\d+$/, any: ["pull_requests:read"] },
+  { method: "GET", pattern: /^\/pulls\/\d+\/files$/, any: ["pull_requests:read"] },
+  { method: "PUT", pattern: /^\/pulls\/\d+\/merge$/, any: ["pull_requests:write"] },
+  { method: "PATCH", pattern: /^\/pulls\/\d+$/, any: ["pull_requests:write"] },
+  { method: "GET", pattern: /^\/compare\/.+$/, any: ["contents:read"] },
+  { method: "GET", pattern: /^\/git\/commits\/[0-9a-f]+$/, any: ["contents:read"] },
+  { method: "POST", pattern: /^\/git\/(blobs|trees|commits)$/, any: ["contents:write"] },
+  { method: "PATCH", pattern: /^\/git\/refs\/heads\/.+$/, any: ["contents:write"] },
+  { method: "DELETE", pattern: /^\/git\/refs\/heads\/.+$/, any: ["contents:write"] },
   { method: "GET", pattern: /^\/issues$/, any: ["issues:read"] },
   { method: "GET", pattern: /^\/actions\/workflows\/[^/]+\/runs$/, any: ["actions:read"] },
 ];
@@ -38,6 +47,15 @@ export interface MockPull {
   base: string;
   labels: string[];
   author: string;
+  /** Default "open". */
+  state?: "open" | "closed";
+  merged?: boolean;
+  /** Repository the head branch lives in; default the instance repository. */
+  headRepo?: string;
+  /** Forces GitHub's answer for `mergeable` (null while it "computes"); default: computed from the files. */
+  mergeable?: boolean | null | "compute";
+  /** Number of GETs that still answer `mergeable: null` before the real value. */
+  pendingChecks?: number;
 }
 export interface MockCall {
   method: string;
@@ -75,6 +93,20 @@ export class GithubMock {
   labels = new Set<string>();
   runs: { id: number; status: string; conclusion: string | null; html_url: string; created_at: string; head_sha: string }[] = [];
   calls: MockCall[] = [];
+  /** Files of every commit the mock knows (main, branch heads, git-data commits), by commit sha. */
+  snapshots: Record<string, Record<string, string>> = {};
+  /** Main commit each branch was created from. */
+  forks: Record<string, string> = {};
+  /** Merge methods the repository refuses (405, like GitHub). */
+  disallowedMethods = new Set<string>();
+  /** Makes the next merge fail with this status and message. */
+  rejectMerge: { status: number; message: string } | undefined;
+  /** Makes deleting a branch fail. */
+  rejectBranchDelete = false;
+  private blobs: Record<string, string> = {};
+  private trees: Record<string, Record<string, string>> = {};
+  private objects = 0;
+  private parents: Record<string, string> = {};
   /** Set to make the next PUT contents on main fail with this status and message. */
   rejectMainPut: { status: number; message: string } | undefined;
   /** Code accepted by the token endpoint, and the PKCE challenge recorded from the authorize redirect. */
@@ -94,6 +126,47 @@ export class GithubMock {
     this.calls.push({ method, path: url.pathname + url.search, auth: headers.get("Authorization"), body });
     return this.route(method, url, headers, body);
   };
+  /** Remembers the files of main's current commit, so later reads and forks can find them by sha. */
+  private ensureSnapshot(): void {
+    const sha = this.heads["main"] as string;
+    // Tests edit main's files in place, so the snapshot of its current commit is always refreshed.
+    this.snapshots[sha] = { ...(this.branches["main"] as Record<string, string>) };
+  }
+  private nextSha(): string {
+    this.commits++;
+    return this.commits.toString(16).padStart(40, "c");
+  }
+  private mergeableOf(p: MockPull): boolean {
+    const fork = this.snapshots[this.forks[p.head] ?? ""] ?? (this.branches["main"] as Record<string, string>);
+    const main = this.branches["main"] as Record<string, string>;
+    const branch = this.branches[p.head] ?? {};
+    for (const path of new Set([...Object.keys(fork), ...Object.keys(main), ...Object.keys(branch)])) {
+      if (branch[path] !== fork[path] && main[path] !== fork[path] && main[path] !== branch[path]) return false;
+    }
+    return true;
+  }
+  private pullJson(p: MockPull): unknown {
+    let mergeable: boolean | null;
+    if (p.pendingChecks && p.pendingChecks > 0) {
+      p.pendingChecks--;
+      mergeable = null;
+    } else {
+      mergeable = p.mergeable === undefined || p.mergeable === "compute" ? this.mergeableOf(p) : p.mergeable;
+    }
+    return {
+      number: p.number,
+      title: p.title,
+      html_url: `https://github.com/plu-nz/ops.switch/pull/${p.number}`,
+      state: p.state ?? "open",
+      merged: p.merged === true,
+      mergeable,
+      labels: p.labels.map((name) => ({ name })),
+      base: { ref: p.base },
+      head: { ref: p.head, sha: this.heads[p.head] ?? "0".repeat(40), repo: { full_name: p.headRepo ?? "plu-nz/ops.switch" } },
+      user: { login: p.author },
+      created_at: "2026-01-01T00:00:00Z",
+    };
+  }
   private json(status: number, value: unknown): Response {
     return new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
   }
@@ -143,15 +216,18 @@ export class GithubMock {
     if (method === "POST" && rest === "/git/refs") {
       const ref = String(body?.["ref"]).replace("refs/heads/", "");
       if (this.heads[ref]) return this.json(422, { message: "Reference already exists" });
+      this.ensureSnapshot();
       this.heads[ref] = String(body?.["sha"]);
       this.branches[ref] = { ...(this.branches["main"] as Record<string, string>) };
+      this.forks[ref] = String(body?.["sha"]);
       return this.json(201, { ref: body?.["ref"] });
     }
     if ((r = /^\/contents\/(.+)$/.exec(rest))) {
       const file = decodeURIComponent(r[1] as string);
       if (method === "GET") {
         const ref = url.searchParams.get("ref") ?? "main";
-        const files = this.branches[ref in this.heads ? ref : "main"] as Record<string, string>;
+        if (ref === this.heads["main"]) this.ensureSnapshot();
+        const files = (ref in this.heads ? this.branches[ref] : (this.snapshots[ref] ?? this.branches["main"])) as Record<string, string>;
         const dir = file.replace(/\/$/, "");
         const entries = Object.keys(files).filter((p) => p.startsWith(dir + "/"));
         if (!(file in files) && entries.length === 0) return this.json(404, { message: "Not Found" });
@@ -180,10 +256,11 @@ export class GithubMock {
         if (current === undefined && body?.["sha"] !== undefined) return this.json(422, { message: "sha was not supplied correctly" });
         if (current !== undefined && body?.["sha"] === undefined) return this.json(422, { message: "\"sha\" wasn't supplied." });
         const text = unb64(String(body?.["content"]));
+        if (branch === "main") this.ensureSnapshot();
         files[file] = text;
-        this.commits++;
-        const sha = this.commits.toString(16).padStart(40, "c");
-        this.heads[branch] = branch === "main" ? sha : (this.heads[branch] as string);
+        const sha = this.nextSha();
+        this.heads[branch] = sha;
+        this.snapshots[sha] = { ...files };
         return this.json(branch === "main" && current === undefined ? 201 : 200, {
           content: { sha: await blobSha(text) },
           commit: { sha, html_url: `https://github.com/plu-nz/ops.switch/commit/${sha}` },
@@ -217,15 +294,114 @@ export class GithubMock {
     if (method === "GET" && rest === "/pulls") {
       return this.json(
         200,
-        this.pulls.map((p) => ({
+        this.pulls
+          .filter((p) => (p.state ?? "open") === "open")
+          .map((p) => ({
             number: p.number,
             title: p.title,
             html_url: `https://github.com/plu-nz/ops.switch/pull/${p.number}`,
             created_at: "2026-01-01T00:00:00Z",
             user: { login: p.author },
             labels: p.labels.map((name) => ({ name })),
+            head: { sha: this.heads[p.head] ?? "0".repeat(40) },
           })),
       );
+    }
+    if ((r = /^\/pulls\/(\d+)(\/files|\/merge)?$/.exec(rest))) {
+      const p = this.pulls.find((x) => x.number === Number(r?.[1]));
+      if (!p) return this.json(404, { message: "Not Found" });
+      if (method === "GET" && !r[2]) return this.json(200, this.pullJson(p));
+      if (method === "GET" && r[2] === "/files") {
+        const fork = this.snapshots[this.forks[p.head] ?? ""] ?? {};
+        const branch = this.branches[p.head] ?? {};
+        const changed = Object.keys(branch).filter((f) => branch[f] !== fork[f]).map((f) => ({ filename: f, status: f in fork ? "modified" : "added" }));
+        const removed = Object.keys(fork).filter((f) => !(f in branch)).map((f) => ({ filename: f, status: "removed" }));
+        return this.json(200, [...changed, ...removed]);
+      }
+      if (method === "PATCH" && !r[2]) {
+        p.state = body?.["state"] === "closed" ? "closed" : "open";
+        return this.json(200, this.pullJson(p));
+      }
+      if (method === "PUT" && r[2] === "/merge") {
+        if (this.rejectMerge) {
+          const { status, message } = this.rejectMerge;
+          this.rejectMerge = undefined;
+          return this.json(status, { message });
+        }
+        const mergeMethod = String(body?.["merge_method"]);
+        if (this.disallowedMethods.has(mergeMethod)) {
+          return this.json(405, { message: `${mergeMethod === "merge" ? "Merge commits" : mergeMethod === "squash" ? "Squash merges" : "Rebase merges"} are not allowed on this repository.` });
+        }
+        if ((p.state ?? "open") !== "open") return this.json(405, { message: "Pull Request is not mergeable" });
+        if (body?.["sha"] !== this.heads[p.head]) {
+          return this.json(409, { message: "Head branch was modified. Review and try the merge again." });
+        }
+        if (!this.mergeableOf(p) || p.mergeable === false) return this.json(405, { message: "Pull Request is not mergeable" });
+        this.ensureSnapshot();
+        const main = this.branches["main"] as Record<string, string>;
+        const fork = this.snapshots[this.forks[p.head] ?? ""] ?? {};
+        const branch = this.branches[p.head] ?? {};
+        for (const f of Object.keys(branch)) if (branch[f] !== fork[f]) main[f] = branch[f] as string;
+        const sha = this.nextSha();
+        this.heads["main"] = sha;
+        this.snapshots[sha] = { ...main };
+        p.state = "closed";
+        p.merged = true;
+        return this.json(200, { sha, merged: true, message: "Pull Request successfully merged" });
+      }
+    }
+    if (method === "GET" && (r = /^\/compare\/(.+)\.\.\.(.+)$/.exec(rest))) {
+      const head = decodeURIComponent(r[2] as string);
+      const branch = Object.keys(this.heads).find((b) => b !== "main" && this.heads[b] === head);
+      return this.json(200, { merge_base_commit: { sha: (branch ? this.forks[branch] : undefined) ?? (this.heads["main"] as string) } });
+    }
+    if (method === "GET" && (r = /^\/git\/commits\/([0-9a-f]+)$/.exec(rest))) {
+      const sha = r[1] as string;
+      if (sha === this.heads["main"]) this.ensureSnapshot();
+      const files = this.snapshots[sha];
+      if (!files) return this.json(404, { message: "Not Found" });
+      const tree = `dddd${sha.slice(4)}`;
+      this.trees[tree] = { ...files };
+      return this.json(200, { sha, tree: { sha: tree } });
+    }
+    if (method === "POST" && rest === "/git/blobs") {
+      const id = `bbbb${(++this.objects).toString(16).padStart(36, "0")}`;
+      this.blobs[id] = String(body?.["content"]);
+      return this.json(201, { sha: id });
+    }
+    if (method === "POST" && rest === "/git/trees") {
+      const base = this.trees[String(body?.["base_tree"])];
+      if (!base) return this.json(422, { message: "base tree not found" });
+      const files = { ...base };
+      for (const e of body?.["tree"] as { path: string; sha: string }[]) files[e.path] = this.blobs[e.sha] as string;
+      const id = `eeee${(++this.objects).toString(16).padStart(36, "0")}`;
+      this.trees[id] = files;
+      return this.json(201, { sha: id });
+    }
+    if (method === "POST" && rest === "/git/commits") {
+      const files = this.trees[String(body?.["tree"])];
+      if (!files) return this.json(422, { message: "tree not found" });
+      const sha = this.nextSha();
+      this.snapshots[sha] = { ...files };
+      this.parents[sha] = (body?.["parents"] as string[])[0] as string;
+      return this.json(201, { sha });
+    }
+    if ((r = /^\/git\/refs\/heads\/(.+)$/.exec(rest)) && (method === "PATCH" || method === "DELETE")) {
+      const branch = decodeURIComponent(r[1] as string);
+      if (!(branch in this.heads)) return this.json(422, { message: "Reference does not exist" });
+      if (method === "DELETE") {
+        if (this.rejectBranchDelete || branch === "main") return this.json(422, { message: "Reference cannot be deleted" });
+        delete this.heads[branch];
+        delete this.branches[branch];
+        return new Response(null, { status: 204 });
+      }
+      const sha = String(body?.["sha"]);
+      const files = this.snapshots[sha];
+      if (!files) return this.json(422, { message: "Object does not exist" });
+      this.heads[branch] = sha;
+      this.branches[branch] = { ...files };
+      this.forks[branch] = this.parents[sha] ?? (this.heads["main"] as string);
+      return this.json(200, { ref: `refs/heads/${branch}` });
     }
     if ((r = /^\/actions\/workflows\/([^/]+)\/runs$/.exec(rest))) {
       const sha = url.searchParams.get("head_sha");

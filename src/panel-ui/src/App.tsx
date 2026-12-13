@@ -9,6 +9,7 @@ import {
   DeleteDialog,
   DescribeDialog,
   FallbackDialog,
+  PullDialog,
 } from "./dialogs.js";
 import type { Dialog } from "./dialog-types.js";
 import { NO_FILTERS, visibleProjects, type Filters } from "./filters.js";
@@ -139,6 +140,24 @@ function Dialogs(props: { store: Store; state: PanelState; dialog: Dialog | unde
             <Match when={d().kind === "delete" && (d() as Extract<Dialog, { kind: "delete" }>)}>
               {(c) => <DeleteDialog {...base()} project={c().project} data={project(c().project)} flag={c().flag} />}
             </Match>
+            <Match when={d().kind === "pull" && (d() as Extract<Dialog, { kind: "pull" }>)}>
+              {(c) => (
+                <PullDialog
+                  action={c().action}
+                  pr={c().pr}
+                  environments={props.state.environments}
+                  load={() => props.store.previewPull(c().pr)}
+                  busy={props.store.busy()}
+                  onClose={props.close}
+                  onConfirm={async () => {
+                    const pr = c().pr;
+                    const run = c().action === "accept" ? props.store.acceptPull : c().action === "discard" ? props.store.discardPull : props.store.updatePull;
+                    await run(pr);
+                    props.close();
+                  }}
+                />
+              )}
+            </Match>
             <Match when={d().kind === "createProject"}>
               <CreateProjectDialog {...base()} existing={Object.keys(props.state.projects)} />
             </Match>
@@ -207,7 +226,12 @@ function Ready(props: { store: Store; state: PanelState }) {
             live={props.store.live()}
             onReload={() => void props.store.reload()}
           />
-          <PullRequestList items={props.state.pullRequests} />
+          <PullRequestList
+            items={props.state.pullRequests}
+            canPush={props.state.canPush}
+            busy={props.store.busy()}
+            onAction={(action, pr) => setDialog({ kind: "pull", action, pr })}
+          />
         </aside>
       </main>
       <div class="sw-dock">

@@ -99,6 +99,19 @@ function encodeBase64Utf8(text: string): string {
   for (const b of new TextEncoder().encode(text)) binary += String.fromCharCode(b);
   return btoa(binary);
 }
+export type MergeMethod = "squash" | "merge" | "rebase";
+export interface RepoPull {
+  number: number;
+  title: string;
+  url: string;
+  state: string;
+  merged: boolean;
+  /** False when GitHub knows the pull request conflicts with its base; null while it is still computing. */
+  mergeable: boolean | null;
+  labels: string[];
+  base: string;
+  head: { ref: string; sha: string; repository: string };
+}
 export interface RepoApi {
   repo(): Promise<{ permissions: { push: boolean } }>;
   /** Commit SHA the branch points at. */
@@ -123,8 +136,24 @@ export interface RepoApi {
   /** Adds a label to an issue or pull request, creating the label when it is missing. */
   label(number: number, label: string): Promise<void>;
   openPullRequestsWithLabel(label: string): Promise<
-    { number: number; title: string; url: string; author: string; createdAt: string }[]
+    { number: number; title: string; url: string; author: string; createdAt: string; sha: string }[]
   >;
+  /** One pull request with the fields the panel checks before it accepts or discards it. */
+  pull(number: number): Promise<RepoPull>;
+  /** Files a pull request changes (first 100). */
+  pullFiles(number: number): Promise<{ path: string; status: string }[]>;
+  /** Merges with the user's token; the merge only happens when the head is still `sha`. Resolves to the merge commit. */
+  mergePull(number: number, args: { sha: string; method: MergeMethod; title: string }): Promise<{ sha: string }>;
+  closePull(number: number): Promise<void>;
+  /** The commit where `head` branched off `base`. */
+  mergeBase(base: string, head: string): Promise<string>;
+  /**
+   * Points `branch` at one new commit whose tree is the tree of commit `onto` with `files` written, and whose
+   * only parent is `onto`: blob, tree, commit, then a forced ref update (one atomic step on the branch).
+   * Resolves to the new commit.
+   */
+  rewriteBranch(args: { branch: string; onto: string; message: string; files: { path: string; text: string }[] }): Promise<string>;
+  deleteBranch(branch: string): Promise<void>;
   deployRuns(workflow: string, sha: string): Promise<
     { id: number; status: string; conclusion: string | null; url: string; createdAt: string }[]
   >;
@@ -192,7 +221,7 @@ export function repoApi(gh: Github, repository: string): RepoApi {
     async openPullRequestsWithLabel(label) {
       // The pulls endpoint needs only pull_requests:read; /issues would need issues:read, which the App lacks.
       const r = await gh.json<
-        { number: number; title: string; html_url: string; created_at: string; user?: { login: string }; labels?: { name: string }[] }[]
+        { number: number; title: string; html_url: string; created_at: string; user?: { login: string }; labels?: { name: string }[]; head: { sha: string } }[]
       >("GET", `${base}/pulls?state=open&per_page=100`);
       return r
         .filter((i) => (i.labels ?? []).some((l) => l.name === label))
@@ -203,7 +232,69 @@ export function repoApi(gh: Github, repository: string): RepoApi {
           url: i.html_url,
           author: i.user?.login ?? "",
           createdAt: i.created_at,
+          sha: i.head.sha,
         }));
+    },
+    async pull(number) {
+      const r = await gh.json<{
+        number: number;
+        title: string;
+        html_url: string;
+        state: string;
+        merged?: boolean;
+        mergeable?: boolean | null;
+        labels?: { name: string }[];
+        base: { ref: string };
+        head: { ref: string; sha: string; repo?: { full_name: string } | null };
+      }>("GET", `${base}/pulls/${number}`);
+      return {
+        number: r.number,
+        title: r.title,
+        url: r.html_url,
+        state: r.state,
+        merged: r.merged === true,
+        mergeable: r.mergeable ?? null,
+        labels: (r.labels ?? []).map((l) => l.name),
+        base: r.base.ref,
+        head: { ref: r.head.ref, sha: r.head.sha, repository: r.head.repo?.full_name ?? "" },
+      };
+    },
+    async pullFiles(number) {
+      const r = await gh.json<{ filename: string; status: string }[]>("GET", `${base}/pulls/${number}/files?per_page=100`);
+      return r.map((f) => ({ path: f.filename, status: f.status }));
+    },
+    async mergePull(number, { sha, method, title }) {
+      const r = await gh.json<{ sha: string }>("PUT", `${base}/pulls/${number}/merge`, {
+        sha,
+        merge_method: method,
+        ...(method === "rebase" ? {} : { commit_title: title }),
+      });
+      return { sha: r.sha };
+    },
+    async closePull(number) {
+      await gh.json("PATCH", `${base}/pulls/${number}`, { state: "closed" });
+    },
+    async mergeBase(baseRef, headRef) {
+      const r = await gh.json<{ merge_base_commit: { sha: string } }>(
+        "GET",
+        `${base}/compare/${encodeURIComponent(baseRef)}...${encodeURIComponent(headRef)}?per_page=1`,
+      );
+      return r.merge_base_commit.sha;
+    },
+    async rewriteBranch({ branch, onto, message, files }) {
+      const parent = await gh.json<{ tree: { sha: string } }>("GET", `${base}/git/commits/${onto}`);
+      const tree: { path: string; mode: string; type: string; sha: string }[] = [];
+      for (const f of files) {
+        const blob = await gh.json<{ sha: string }>("POST", `${base}/git/blobs`, { content: f.text, encoding: "utf-8" });
+        tree.push({ path: f.path, mode: "100644", type: "blob", sha: blob.sha });
+      }
+      const made = await gh.json<{ sha: string }>("POST", `${base}/git/trees`, { base_tree: parent.tree.sha, tree });
+      const commit = await gh.json<{ sha: string }>("POST", `${base}/git/commits`, { message, tree: made.sha, parents: [onto] });
+      await gh.json("PATCH", `${base}/git/refs/heads/${encodePath(branch)}`, { sha: commit.sha, force: true });
+      return commit.sha;
+    },
+    async deleteBranch(branch) {
+      await gh.json("DELETE", `${base}/git/refs/heads/${encodePath(branch)}`);
     },
     async deployRuns(workflow, sha) {
       const r = await gh.json<{

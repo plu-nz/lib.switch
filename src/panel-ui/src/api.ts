@@ -3,6 +3,7 @@ import {
   PANEL_CHANGES_PATH,
   PANEL_DEPLOYS_PATH,
   PANEL_HEADER,
+  PANEL_PULLS_PREFIX,
   PANEL_LOGOUT_PATH,
   PANEL_SESSION_PATH,
   PANEL_STATE_PATH,
@@ -11,6 +12,8 @@ import {
   type PanelDeploys,
   type PanelErrorCode,
   type PanelErrorResponse,
+  type PanelPullPreview,
+  type PanelPullResult,
   type PanelSession,
   type PanelState,
 } from "../../contract.js";
@@ -29,6 +32,10 @@ export interface Api {
   state(): Promise<PanelState>;
   change(change: PanelChange): Promise<PanelChangeResult>;
   deploys(sha: string): Promise<PanelDeploys>;
+  /** What accepting a pull request would change. */
+  pullPreview(number: number): Promise<PanelPullPreview>;
+  /** Accepts (merges), discards (closes) or updates a pull request; `sha` is the head the user saw. */
+  pullAction(action: "merge" | "close" | "update", number: number, sha: string): Promise<PanelPullResult>;
   logout(): Promise<void>;
   /** The revision the Worker serves, from the same-origin `/healthz`. */
   health(): Promise<{ revision: string }>;
@@ -76,6 +83,8 @@ export function createApi(fetchImpl: typeof fetch = (input, init) => fetch(input
     state: () => send("GET", PANEL_STATE_PATH),
     change: (change) => send("POST", PANEL_CHANGES_PATH, change),
     deploys: (sha) => send("GET", `${PANEL_DEPLOYS_PATH}?sha=${encodeURIComponent(sha)}`),
+    pullPreview: (number) => send("GET", `${PANEL_PULLS_PREFIX}${number}`),
+    pullAction: (action, number, sha) => send("POST", `${PANEL_PULLS_PREFIX}${number}/${action}`, { sha }),
     health: () => send("GET", HEALTH_PATH),
     logout: async () => {
       await send("POST", PANEL_LOGOUT_PATH, {});

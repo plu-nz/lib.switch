@@ -13,6 +13,7 @@ import {
   PANEL_HEADER,
   PANEL_LOGIN_PATH,
   PANEL_LOGOUT_PATH,
+  PANEL_PULLS_PREFIX,
   PANEL_SESSION_PATH,
   PANEL_STATE_PATH,
   OAUTH_COOKIE,
@@ -49,6 +50,7 @@ import {
   type GithubApp,
   type Session,
 } from "./session.js";
+import { closePull, mergePull, previewPull, updatePull } from "./pulls.js";
 import { loadDeploys, loadState } from "./state.js";
 export type { PanelAsset, PanelAssets } from "./assets.js";
 /** Enables the panel on an app or Worker. */
@@ -61,6 +63,8 @@ export interface PanelOptions {
   fetch?: Fetch;
   /** Clock in epoch milliseconds. Default: `Date.now`. */
   now?: () => number;
+  /** Pause between checks while GitHub computes whether a pull request merges. Default: `setTimeout`. */
+  wait?: (ms: number) => Promise<void>;
   /** Endpoint overrides for GitHub Enterprise and tests. */
   githubApi?: string;
   githubWeb?: string;
@@ -90,6 +94,7 @@ export function createPanel(snapshot: Snapshot, options: PanelOptions): Panel {
   const assets = options.assets ?? UI_ASSETS;
   const fetchImpl: Fetch = options.fetch ?? ((input, init) => fetch(input, init));
   const now = options.now ?? Date.now;
+  const wait = options.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const api = options.githubApi ?? GITHUB_API;
   const web = options.githubWeb ?? GITHUB_WEB;
   const origin = new URL(instance.address).origin;
@@ -179,8 +184,31 @@ export function createPanel(snapshot: Snapshot, options: PanelOptions): Panel {
       throw new PanelFailure("bad_request", ["body must be JSON"]);
     }
   }
+  const PULL_PATH_RE = /^\/panel\/api\/pulls\/(\d{1,9})(?:\/(merge|close|update))?$/;
+  const SHA_RE = /^[0-9a-f]{40}$/;
   async function apiRoute(request: Request, path: string, secret: (name: string) => string | undefined): Promise<Response> {
+    const pull = path.startsWith(PANEL_PULLS_PREFIX) ? PULL_PATH_RE.exec(path) : null;
+    const pullNumber = pull ? Number(pull[1]) : 0;
+    const pullAction = pull?.[2];
     const route = ((): ((s: Session) => Promise<Response>) | undefined => {
+      if (pull) {
+        const pullCtx = (s: Session) => ({
+          api: repoApi(createGithub(fetchImpl, s.accessToken, api), instance.repository),
+          instance,
+          web,
+          wait,
+        });
+        if (!pullAction) return async (s) => jsonResponse(200, await previewPull(pullCtx(s), pullNumber));
+        return async (s) => {
+          const body = await readBody(request);
+          if (typeof body !== "object" || body === null || Array.isArray(body)) throw new PanelFailure("bad_request", ["body must be a JSON object"]);
+          for (const key of Object.keys(body)) if (key !== "sha") throw new PanelFailure("bad_request", [`unknown field "${key}"`]);
+          const sha = (body as { sha?: unknown }).sha;
+          if (typeof sha !== "string" || !SHA_RE.test(sha)) throw new PanelFailure("bad_request", ["invalid sha"]);
+          const run = pullAction === "merge" ? mergePull : pullAction === "close" ? closePull : updatePull;
+          return jsonResponse(200, await run(pullCtx(s), pullNumber, sha));
+        };
+      }
       switch (path) {
         case PANEL_SESSION_PATH:
           return async (s) => jsonResponse(200, { login: s.login, avatarUrl: s.avatarUrl } satisfies PanelSession);
@@ -216,7 +244,7 @@ export function createPanel(snapshot: Snapshot, options: PanelOptions): Panel {
       }
     })();
     if (!route) return fail("not_found");
-    const expected = path === PANEL_CHANGES_PATH ? "POST" : "GET";
+    const expected = path === PANEL_CHANGES_PATH || pullAction ? "POST" : "GET";
     if (request.method !== expected && !(expected === "GET" && request.method === "HEAD")) {
       return fail("method_not_allowed", { Allow: expected === "GET" ? "GET, HEAD" : "POST" });
     }

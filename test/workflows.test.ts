@@ -58,8 +58,14 @@ describe("workflow scanner", () => {
 });
 
 describe("reusable workflows", () => {
-  it("are the four documented ones", () => {
-    expect(reusable).toEqual(["instance-check.yml", "instance-deploy.yml", "instance-publish.yml", "instance-toggle.yml"]);
+  it("are the five documented ones", () => {
+    expect(reusable).toEqual([
+      "instance-check.yml",
+      "instance-cleanup.yml",
+      "instance-deploy.yml",
+      "instance-publish.yml",
+      "instance-toggle.yml",
+    ]);
   });
 
   it.each(reusable)("%s is workflow_call only, with minimal permissions and no environment", (file) => {
@@ -81,10 +87,24 @@ describe("reusable workflows", () => {
     expect(runLines(read(file)).filter((l) => UNTRUSTED.test(l))).toEqual([]);
   });
 
-  it.each(reusable)("%s uses the instance's own dependencies and switch binary", (file) => {
+  // cleanup checks nothing out and installs nothing: it only calls the GitHub API.
+  it.each(reusable.filter((f) => f !== "instance-cleanup.yml"))("%s uses the instance's own dependencies and switch binary", (file) => {
     const text = read(file);
     expect(text).toContain("pnpm install --frozen-lockfile");
     expect(text).toContain("pnpm exec switch ");
+  });
+
+  it("cleanup deletes only same-repository switch/ branches, treats 404 and 422 as done, and runs no pull request code", () => {
+    const text = read("instance-cleanup.yml");
+    expect(text).toContain("if: github.event_name == 'pull_request' && github.event.action == 'closed'");
+    expect(text).toContain('[ "$HEAD_REPOSITORY" != "$REPOSITORY" ]');
+    expect(text).toContain("^switch/[A-Za-z0-9._/-]+$");
+    expect(text).toContain('gh api -X DELETE "repos/$REPOSITORY/git/refs/heads/$HEAD_REF"');
+    expect(text).toContain("'\\(HTTP (404|422)\\)'");
+    expect(usesOf(text)).toEqual([]);
+    expect(text).not.toContain("checkout");
+    expect(text).toMatch(/\n {4}permissions:\n {6}contents: write\n/);
+    for (const name of ["GH_TOKEN", "HEAD_REPOSITORY", "HEAD_REF"]) expect(text).toMatch(new RegExp(`env:[\\s\\S]*${name}: \\$\\{\\{`));
   });
 
   it("deploy reads address, Worker name, and account variable from the config", () => {
@@ -336,8 +356,8 @@ describe("package versions", () => {
 describe("caller workflows emitted by switch init", () => {
   const names = Object.keys(callers).sort();
 
-  it("are ci, deploy, and toggle", () => {
-    expect(names).toEqual(["ci.yml", "deploy.yml", "toggle.yml"]);
+  it("are ci, cleanup, deploy, and toggle", () => {
+    expect(names).toEqual(["ci.yml", "cleanup.yml", "deploy.yml", "toggle.yml"]);
   });
 
   it.each(names)("%s pins the reusable workflows at the package version and nothing else", (name) => {
@@ -345,7 +365,7 @@ describe("caller workflows emitted by switch init", () => {
     expect(refs.length).toBeGreaterThan(0);
     for (const ref of refs) {
       expect(ref).toMatch(
-        new RegExp(`^plu-nz/lib\\.switch/\\.github/workflows/instance-(check|deploy|publish|toggle)\\.yml@v${version.replaceAll(".", "\\.")}$`),
+        new RegExp(`^plu-nz/lib\\.switch/\\.github/workflows/instance-(check|cleanup|deploy|publish|toggle)\\.yml@v${version.replaceAll(".", "\\.")}$`),
       );
     }
   });
@@ -367,6 +387,12 @@ describe("caller workflows emitted by switch init", () => {
     for (const name of ["deploy.yml", "toggle.yml"]) {
       expect(callers[name]).toContain("CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}");
     }
+  });
+
+  it("cleanup runs when a pull request closes, with write access on its job only", () => {
+    const text = callers["cleanup.yml"] as string;
+    expect(text).toMatch(/\non:\n {2}pull_request:\n {4}types: \[closed\]\n/);
+    expect(text).toMatch(/cleanup:\n {4}permissions:\n {6}contents: write\n {4}uses: [^\n]*instance-cleanup\.yml@/);
   });
 
   it("deploy checks, publishes the snapshot, then deploys", () => {

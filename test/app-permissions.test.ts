@@ -10,7 +10,9 @@ describe("GitHub App permissions", () => {
     expect(appMayCall("GET", "/issues", APP_PERMISSIONS)).toBe(false);
     expect(appMayCall("GET", "/pulls", APP_PERMISSIONS)).toBe(true);
     expect(appMayCall("POST", "/issues/3/labels", APP_PERMISSIONS)).toBe(true);
-    expect(appMayCall("DELETE", "/git/refs/heads/x", APP_PERMISSIONS)).toBe(false);
+    expect(appMayCall("DELETE", "/git/refs/heads/x", APP_PERMISSIONS)).toBe(true);
+    expect(appMayCall("PUT", "/pulls/3/merge", APP_PERMISSIONS)).toBe(true);
+    expect(appMayCall("DELETE", "/issues/3", APP_PERMISSIONS)).toBe(false);
     expect(appMayCall("GET", "/pulls", { metadata: "read" })).toBe(false);
   });
 

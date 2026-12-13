@@ -16,7 +16,9 @@ Vitest suites, run with `pnpm test`.
 - [package.test.ts](package.test.ts): package exports and agreement between the config schema and the contract.
 - [flags-edit.test.ts](flags-edit.test.ts): create, describe, delete, and project-file edits; the standalone validator's freshness and parity with runtime Ajv.
 - [instance-compile.test.ts](instance-compile.test.ts): `switch compile` writing `.switch/instance.json`.
+- [flags-replay.test.ts](flags-replay.test.ts): the semantic replay of a pull request onto a newer `main` (operations, real conflicts, already applied, comments).
 - [panel.test.ts](panel.test.ts): the panel against a mocked GitHub: sign-in, session and refresh, request protection, state, changes and routing, deploys, assets.
+- [panel-pulls.test.ts](panel-pulls.test.ts): accepting, discarding, and updating pull requests from the panel against the mocked GitHub: guards, merge methods, protection, branch deletion, and the replay of conflicting pull requests.
 - [panel-browser.test.ts](panel-browser.test.ts): headless Chromium against the built Worker and the mock GitHub: sign-in, changes, emergency off, conflict, delete, create, language, sign-out. Also runs axe-core in both themes. Skipped when Chromium cannot launch; `SWITCH_PANEL_SHOTS=<dir>` also saves mobile screenshots. Set `SWITCH_PANEL_SHOTS=<dir>` to also save screenshots at 375, 768 and 1280 px, light and dark.
 - [ui-budget.test.ts](ui-budget.test.ts): the panel assets stay under 150 KB gzipped, hashed, without `eval`.
 - [github-app.test.ts](github-app.test.ts): the registration URL parameters and `switch github-app`.

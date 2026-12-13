@@ -304,7 +304,15 @@ describe("state", () => {
     });
     expect(state.invalid.map((i) => i.file)).toEqual(["flags/bad.yaml"]);
     expect(state.pullRequests).toEqual([
-      { number: 7, title: "x", url: "https://github.com/plu-nz/ops.switch/pull/7", author: "bo", createdAt: "2026-01-01T00:00:00Z" },
+      {
+        number: 7,
+        title: "x",
+        url: "https://github.com/plu-nz/ops.switch/pull/7",
+        author: "bo",
+        createdAt: "2026-01-01T00:00:00Z",
+        sha: "0".repeat(40),
+        conflicting: false,
+      },
     ]);
   });
   it("reports canPush false for a read-only user", async () => {

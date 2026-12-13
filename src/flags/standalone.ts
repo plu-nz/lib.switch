@@ -6,8 +6,10 @@ import { CompileError } from "./errors.js";
 import { createFlagWith, deleteFlagWith, describeFlagWith, renderProjectFile, setFlagWith } from "./edit.js";
 import type { CreateFlagOptions, SetOptions } from "./edit.js";
 import { checkFileWith, parseFlagsTextWith, type CheckFile, type ParseResult, type SchemaValidator } from "./parse.js";
+import { replayWith, type ReplayInput, type ReplayResult } from "./replay.js";
 import { validate } from "./validator.generated.js";
 export { CompileError };
+export { ReplayConflict, affectedEnvironments, diffOps, type FlagOp } from "./replay.js";
 const validator = validate as unknown as SchemaValidator;
 /** Parses and validates flags text with the generated validator. */
 export function parseFlagsText(text: string): ParseResult {
@@ -25,3 +27,4 @@ export const deleteFlag = (text: string, opts: { name: string; project: string; 
   deleteFlagWith(checkFile, text, opts);
 export const newProjectFile = (project: string, environments: readonly string[]): string =>
   renderProjectFile(checkFile, project, environments);
+export const replayFile = (input: ReplayInput): ReplayResult => replayWith(checkFile, input);

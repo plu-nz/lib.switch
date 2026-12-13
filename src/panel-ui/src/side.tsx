@@ -1,9 +1,15 @@
 import { For, Show } from "solid-js";
-import type { PanelState } from "../../contract.js";
+import { Button } from "@plunz/storybook";
+import type { PanelPullRequest, PanelState } from "../../contract.js";
 import { t } from "./i18n/index.js";
 import { IconButton } from "./components.js";
-import { IconCommit, IconExternal, IconPullRequest, IconRefresh } from "./icons.js";
-export function PullRequestList(props: { items: PanelState["pullRequests"] }) {
+import { IconAlert, IconCommit, IconExternal, IconPullRequest, IconRefresh } from "./icons.js";
+export function PullRequestList(props: {
+  items: PanelState["pullRequests"];
+  canPush: boolean;
+  busy: boolean;
+  onAction: (action: "accept" | "discard" | "update", pr: PanelPullRequest) => void;
+}) {
   return (
     <section class="sw-card" aria-labelledby="sw-prs-title">
       <div class="sw-card__head">
@@ -28,6 +34,18 @@ export function PullRequestList(props: { items: PanelState["pullRequests"] }) {
                   </span>
                   <IconExternal size={14} class="sw-pr__icon" />
                 </a>
+                <Show when={props.canPush}>
+                  <div class="sw-pr__actions" role="group" aria-label={t("pr.actionsFor", { number: pr.number })}>
+                    <Show when={pr.conflicting}>
+                      <span class="sw-pr__conflict"><IconAlert size={14} />{t("pr.conflicting")}</span>
+                    </Show>
+                    <Button variant="solid" disabled={props.busy} onClick={() => props.onAction("accept", pr)}>{t("pr.accept")}</Button>
+                    <Show when={pr.conflicting}>
+                      <Button variant="outline" disabled={props.busy} onClick={() => props.onAction("update", pr)}>{t("pr.update")}</Button>
+                    </Show>
+                    <Button variant="outline" disabled={props.busy} onClick={() => props.onAction("discard", pr)}>{t("pr.discard")}</Button>
+                  </div>
+                </Show>
               </li>
             )}
           </For>

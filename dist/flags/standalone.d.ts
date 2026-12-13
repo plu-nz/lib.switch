@@ -5,7 +5,9 @@
 import { CompileError } from "./errors.js";
 import type { CreateFlagOptions, SetOptions } from "./edit.js";
 import { type CheckFile, type ParseResult } from "./parse.js";
+import { type ReplayInput, type ReplayResult } from "./replay.js";
 export { CompileError };
+export { ReplayConflict, affectedEnvironments, diffOps, type FlagOp } from "./replay.js";
 /** Parses and validates flags text with the generated validator. */
 export declare function parseFlagsText(text: string): ParseResult;
 /** Validates one flags file (schema, cross-checks, file name against project). */
@@ -24,3 +26,4 @@ export declare const deleteFlag: (text: string, opts: {
     flag: string;
 }) => string;
 export declare const newProjectFile: (project: string, environments: readonly string[]) => string;
+export declare const replayFile: (input: ReplayInput) => ReplayResult;

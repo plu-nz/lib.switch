@@ -5,12 +5,15 @@ import {
   MAX_DESCRIPTION_LENGTH,
   PROJECT_RE,
   type PanelChange,
+  type PanelPullPreview,
+  type PanelPullRequest,
   type PanelProject,
   type PanelState,
 } from "../../contract.js";
 import { DialogActions, Field, Modal, Notice, PolicyBadge, SwitchButton } from "./components.js";
 import { t } from "./i18n/index.js";
-import { IconCommit, IconPower, IconPullRequest } from "./icons.js";
+import { isSerious } from "./filters.js";
+import { IconAlert, IconCommit, IconPower, IconPullRequest } from "./icons.js";
 type Env = PanelState["environments"][string];
 export interface DialogProps {
   onClose: () => void;
@@ -367,6 +370,67 @@ export function FallbackDialog(props: { onAccept: () => void; onClose: () => voi
         <p>{t("fallback.body")}</p>
         <p class="sw-hint">{t("fallback.untouched")}</p>
         <DialogActions confirm={t("fallback.submit")} onCancel={props.onClose} />
+      </form>
+    </Modal>
+  );
+}
+/** Confirms accepting, discarding or updating a pull request, naming what it changes (production gets a warning). */
+export function PullDialog(
+  props: {
+    action: "accept" | "discard" | "update";
+    pr: PanelPullRequest;
+    environments: PanelState["environments"];
+    load: () => Promise<PanelPullPreview>;
+    onConfirm: () => Promise<void>;
+    onClose: () => void;
+    busy: boolean;
+  },
+) {
+  const [preview, setPreview] = createSignal<PanelPullPreview | undefined>(undefined);
+  const [failed, setFailed] = createSignal<string | undefined>(undefined);
+  props.load().then(setPreview, () => setFailed(t("pull.loadFailed")));
+  const serious = () => (preview()?.environments ?? []).filter((env) => isSerious(props.environments, env));
+  const title = () =>
+    t(props.action === "accept" ? "pull.acceptTitle" : props.action === "discard" ? "pull.discardTitle" : "pull.updateTitle", {
+      number: props.pr.number,
+    });
+  const submit = async (e: Event) => {
+    e.preventDefault();
+    if (props.busy || (!preview() && props.action !== "discard")) return;
+    await props.onConfirm();
+  };
+  return (
+    <Modal
+      title={title()}
+      description={<span>{props.pr.title}</span>}
+      danger={props.action === "discard"}
+      onClose={props.onClose}
+    >
+      <form class="sw-form" onSubmit={submit}>
+        <Show when={preview()} fallback={<p class="sw-hint" role="status">{failed() ?? t("pull.loading")}</p>}>
+          {(p) => (
+            <p>
+              {p().environments.length > 0
+                ? t(props.action === "discard" ? "pull.discardEnvironments" : "pull.environments", { environments: p().environments.join(", ") })
+                : t("pull.noEnvironments")}
+            </p>
+          )}
+        </Show>
+        <Show when={props.action !== "discard" && serious().length > 0}>
+          <Notice tone="warning" title={t("pull.productionTitle")} icon={<IconAlert size={18} />}>
+            {t("pull.productionBody", { environments: serious().join(", ") })}
+          </Notice>
+        </Show>
+        <Show when={props.action === "accept" && (preview()?.mergeable === false || props.pr.conflicting)}>
+          <p class="sw-hint">{t("pull.willUpdate")}</p>
+        </Show>
+        <p class="sw-hint">{t(props.action === "accept" ? "pull.acceptBody" : props.action === "discard" ? "pull.discardBody" : "pull.updateBody")}</p>
+        <DialogActions
+          confirm={t(props.action === "accept" ? "pull.acceptSubmit" : props.action === "discard" ? "pull.discardSubmit" : "pull.updateSubmit")}
+          onCancel={props.onClose}
+          danger={props.action === "discard"}
+          disabled={props.busy || (props.action !== "discard" && !preview())}
+        />
       </form>
     </Modal>
   );

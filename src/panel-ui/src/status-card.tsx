@@ -13,6 +13,8 @@ const statusKey = {
   failed: "status.failed",
   timeout: "status.timeout",
   opened: "status.pullRequest",
+  closed: "status.discarded",
+  updated: "status.updated",
 } as const;
 const stepKey: Record<StepKey, "status.stepCommit" | "status.stepDeploy" | "status.stepLive"> = {
   commit: "status.stepCommit",
@@ -54,7 +56,7 @@ export function StatusCard(props: { status: ChangeStatus; onDismiss: () => void 
     <div class="sw-statuscard" data-tone={tn()} data-step={props.status.step}>
       <div class="sw-statuscard__head">
         <span class="sw-statuscard__icon" aria-hidden="true">
-          {tn() === "ok" ? <IconCheck size={13} /> : tn() === "danger" || tn() === "warning" ? <IconAlert size={18} /> : props.status.step === "opened" ? <IconPullRequest size={18} /> : <span class="sw-pulse" />}
+          {tn() === "ok" ? <IconCheck size={13} /> : tn() === "danger" || tn() === "warning" ? <IconAlert size={18} /> : (props.status.step === "opened" || props.status.step === "closed" || props.status.step === "updated") ? <IconPullRequest size={18} /> : <span class="sw-pulse" />}
         </span>
         <div class="sw-statuscard__text">
           <p class="sw-statuscard__title">{t(statusKey[props.status.step], { number: props.status.pullRequest?.number ?? 0 })}</p>

@@ -1,0 +1,46 @@
+name: Instance cleanup
+
+# Reusable workflow for Switch instances. Call it from the instance repository, pinned to a
+# release tag of plu-nz/lib.switch, from a `pull_request` workflow with `types: [closed]` and
+# `permissions: contents: write` on the calling job. When a pull request closes, merged or not,
+# it deletes the head branch, but only for the pull requests the panel opens: the branch must
+# live in this repository and start with `switch/`. It checks out nothing and runs no pull
+# request code. A branch that is already gone counts as done.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Delete the head branch of a panel pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$HEAD_REPOSITORY" != "$REPOSITORY" ]; then
+            echo "Skipped: the head branch is in another repository."
+            exit 0
+          fi
+          if ! [[ "$HEAD_REF" =~ ^switch/[A-Za-z0-9._/-]+$ ]]; then
+            echo "Skipped: the head branch is not one the panel opened."
+            exit 0
+          fi
+          if out=$(gh api -X DELETE "repos/$REPOSITORY/git/refs/heads/$HEAD_REF" 2>&1); then
+            echo "Deleted $HEAD_REF."
+          elif grep -Eq '\(HTTP (404|422)\)' <<< "$out"; then
+            echo "$HEAD_REF is already deleted."
+          else
+            echo "::error::Could not delete $HEAD_REF: $out"
+            exit 1
+          fi

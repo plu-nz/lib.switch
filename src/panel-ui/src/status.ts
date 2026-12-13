@@ -9,7 +9,7 @@ export interface Step {
 export type StatusTone = "neutral" | "ok" | "warning" | "danger";
 const KEYS: StepKey[] = ["commit", "deploy", "live"];
 /** Index of the active step; 3 means everything is done. */
-const ACTIVE: Record<Exclude<ChangeStatus["step"], "opened">, number> = {
+const ACTIVE: Record<Exclude<ChangeStatus["step"], "opened" | "closed" | "updated">, number> = {
   committing: 0,
   waitingDeploy: 1,
   deploying: 1,
@@ -20,7 +20,7 @@ const ACTIVE: Record<Exclude<ChangeStatus["step"], "opened">, number> = {
 };
 /** The three steps of a change that is committed directly; undefined for a pull request, which has no deploy to follow. */
 export function stepper(status: ChangeStatus): Step[] | undefined {
-  if (status.route === "pull_request" || status.step === "opened") return undefined;
+  if (status.route === "pull_request" || status.step === "opened" || status.step === "closed" || status.step === "updated") return undefined;
   const active = ACTIVE[status.step];
   return KEYS.map((key, i) => ({
     key,

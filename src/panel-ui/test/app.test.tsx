@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { App } from "../src/App.js";
 import { setLocale } from "../src/i18n/index.js";
 import { createStore } from "../src/store.js";
+import { ApiError } from "../src/api.js";
 import { apiError, fakeApi, makeState } from "./fixtures.js";
 
 const tick = async () => {
@@ -187,6 +188,80 @@ describe("App", () => {
     expect(card.textContent).toContain("Pull request #12 opened.");
     expect(card.querySelector(".sw-steps")).toBeNull();
     expect(card.querySelector('a[href="https://github.com/a/b/pull/12"]')).not.toBeNull();
+  });
+  it("offers Accept and Discard on open pull requests, and only to people who can push", async () => {
+    const { root } = await mount();
+    const group = root.querySelector('.sw-pr__actions[role="group"]')!;
+    expect(group.getAttribute("aria-label")).toBe("Actions for pull request #7");
+    expect([...group.querySelectorAll("button")].map((b) => b.textContent?.trim())).toEqual(["Accept", "Discard"]);
+    dispose?.();
+    document.body.innerHTML = "";
+    const ro = await mount(makeState({ canPush: false }));
+    expect(ro.root.querySelector(".sw-pr__actions")).toBeNull();
+  });
+  it("confirms an accept naming the environment, warns about production, and merges with the head the user saw", async () => {
+    const { root, api } = await mount();
+    click(button(root, "Accept"));
+    await tick();
+    const dialog = root.querySelector("dialog")!;
+    expect(dialog.textContent).toContain("Accept pull request #7");
+    expect(dialog.textContent).toContain("Enable x");
+    expect(dialog.textContent).toContain("production");
+    expect(dialog.textContent).toContain("This affects production");
+    expect(api.pullActions).toEqual([]);
+    click(button(dialog as unknown as Element, "Accept and merge"));
+    await tick();
+    expect(api.pullActions).toEqual([{ action: "merge", number: 7, sha: "c".repeat(40) }]);
+    expect(root.querySelector(".sw-statuscard")?.textContent).toContain("Committed aaaaaaa");
+    expect(root.querySelector("dialog")).toBeNull();
+  });
+  it("discards after a confirmation and shows no deploy steps", async () => {
+    const { root, api } = await mount();
+    click(button(root, "Discard"));
+    await tick();
+    const dialog = root.querySelector("dialog")!;
+    expect(dialog.textContent).toContain("Discard pull request #7");
+    expect(dialog.textContent).not.toContain("This affects production");
+    click(button(dialog as unknown as Element, "Discard pull request"));
+    await tick();
+    expect(api.pullActions).toEqual([{ action: "close", number: 7, sha: "c".repeat(40) }]);
+    expect(root.querySelector(".sw-statuscard")?.textContent).toContain("Pull request #7 discarded.");
+    expect(root.querySelector(".sw-steps")).toBeNull();
+  });
+  it("marks a conflicting pull request and offers to update it", async () => {
+    const state = makeState();
+    state.pullRequests[0]!.conflicting = true;
+    const { root, api } = await mount(state);
+    expect(root.querySelector(".sw-pr__conflict")?.textContent).toContain("Conflicts with main");
+    click(button(root, "Update with main"));
+    await tick();
+    click(button(root.querySelector("dialog") as unknown as Element, "Update branch"));
+    await tick();
+    expect(api.pullActions).toEqual([{ action: "update", number: 7, sha: "c".repeat(40) }]);
+    expect(root.querySelector(".sw-statuscard")?.textContent).toContain("updated with main");
+  });
+  it("shows the reason of a real conflict and how to continue", async () => {
+    const { root, api } = await mount();
+    api.next.pullAction = async () => {
+      throw new ApiError(409, "conflict", ['"checkout" in production changed on main (rollout)']);
+    };
+    click(button(root, "Accept"));
+    await tick();
+    click(button(root.querySelector("dialog") as unknown as Element, "Accept and merge"));
+    await tick();
+    expect(root.textContent).toContain('"checkout" in production changed on main');
+    expect(root.textContent).toContain("Discard it and make the change again.");
+  });
+  it("says approval has to happen on GitHub when main is protected", async () => {
+    const { root, api } = await mount();
+    api.next.pullAction = async () => {
+      throw apiError(409, "branch_protected");
+    };
+    click(button(root, "Accept"));
+    await tick();
+    click(button(root.querySelector("dialog") as unknown as Element, "Accept and merge"));
+    await tick();
+    expect(root.textContent).toContain("Approve and merge it on GitHub.");
   });
   it("shows the sign-in link when signed out", async () => {
     setLocale("en");

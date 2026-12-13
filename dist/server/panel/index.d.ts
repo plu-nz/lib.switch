@@ -16,6 +16,8 @@ export interface PanelOptions {
     fetch?: Fetch;
     /** Clock in epoch milliseconds. Default: `Date.now`. */
     now?: () => number;
+    /** Pause between checks while GitHub computes whether a pull request merges. Default: `setTimeout`. */
+    wait?: (ms: number) => Promise<void>;
     /** Endpoint overrides for GitHub Enterprise and tests. */
     githubApi?: string;
     githubWeb?: string;

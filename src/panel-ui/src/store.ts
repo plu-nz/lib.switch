@@ -1,13 +1,13 @@
 /** Application state and actions of the panel. UI components read the signals and call the actions. */
 import { createSignal } from "solid-js";
-import type { PanelChange, PanelChangeResult, PanelSession, PanelState } from "../../contract.js";
+import type { PanelChange, PanelChangeResult, PanelPullPreview, PanelPullRequest, PanelSession, PanelState } from "../../contract.js";
 import { ApiError, type Api } from "./api.js";
 import { t } from "./i18n/index.js";
 export type Phase = "loading" | "signedOut" | "ready" | "failed";
 export type Notice = { kind: "error" | "info"; text: string } | undefined;
 export interface ChangeStatus {
   route: "direct" | "pull_request";
-  step: "committing" | "waitingDeploy" | "deploying" | "propagating" | "live" | "failed" | "timeout" | "opened";
+  step: "committing" | "waitingDeploy" | "deploying" | "propagating" | "live" | "failed" | "timeout" | "opened" | "closed" | "updated";
   sha?: string;
   runUrl?: string;
   pullRequest?: { number: number; url: string };
@@ -29,6 +29,14 @@ export interface Store {
   /** Applies a change; resolves true when it succeeded (the dialog may close). */
   apply(change: PanelChange): Promise<boolean>;
   acceptFallback(): Promise<boolean>;
+  /** What accepting a pull request would change; rejects like the API. */
+  previewPull(pr: PanelPullRequest): Promise<PanelPullPreview>;
+  /** Accepts (merges) a pull request; resolves true when it merged. */
+  acceptPull(pr: PanelPullRequest): Promise<boolean>;
+  /** Discards (closes) a pull request; resolves true when it closed. */
+  discardPull(pr: PanelPullRequest): Promise<boolean>;
+  /** Rewrites a conflicting pull request on top of main; resolves true when it updated. */
+  updatePull(pr: PanelPullRequest): Promise<boolean>;
   dismissFallback(): void;
   dismissNotice(): void;
   dismissStatus(): void;
@@ -57,6 +65,8 @@ export function describeError(error: unknown): string {
     case "upstream":
     case "network":
       return t("error.upstream");
+    case "branch_protected":
+      return t("error.protected");
     case "not_configured":
       return t("auth.notConfigured");
     default:
@@ -173,6 +183,44 @@ export function createStore(options: StoreOptions): Store {
       setBusy(false);
     }
   }
+  /** Runs an action on a pull request, then reloads; failures become notices. */
+  async function pullAction(pr: PanelPullRequest, action: "merge" | "close" | "update"): Promise<boolean> {
+    if (busy()) return false;
+    setBusy(true);
+    setNotice(undefined);
+    setFallback(undefined);
+    const mine = ++generation;
+    setStatus({ route: "direct", step: "committing" });
+    try {
+      const result = await api.pullAction(action, pr.number, pr.sha);
+      if (result.action === "merged" && result.commit) {
+        setStatus({ route: "direct", step: "waitingDeploy", sha: result.commit.sha });
+        await load();
+        void poll(result.commit.sha, mine);
+      } else {
+        setStatus({ route: "pull_request", step: result.action === "closed" ? "closed" : "updated", pullRequest: { number: pr.number, url: pr.url } });
+        await load();
+      }
+      return true;
+    } catch (error) {
+      setStatus(undefined);
+      if (error instanceof ApiError && error.status === 401) signedOut(true);
+      else if (error instanceof ApiError && error.code === "conflict") {
+        // With problems it is a real conflict between pull requests; without, the page was stale.
+        setNotice({
+          kind: "error",
+          text: error.problems.length > 0 ? t("error.pullConflict", { problems: error.problems.join("; ") }) : t("conflict.message"),
+        });
+        await load();
+      } else {
+        setNotice({ kind: "error", text: describeError(error) });
+        if (error instanceof ApiError && error.code === "invalid") await load();
+      }
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
   return {
     phase,
     session,
@@ -208,6 +256,17 @@ export function createStore(options: StoreOptions): Store {
       setFallback(undefined);
       return apply(change.type === "create_project" ? change : ({ ...change, route: "pull_request" } as PanelChange));
     },
+    async previewPull(pr) {
+      try {
+        return await api.pullPreview(pr.number);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) signedOut(true);
+        throw error;
+      }
+    },
+    acceptPull: (pr) => pullAction(pr, "merge"),
+    discardPull: (pr) => pullAction(pr, "close"),
+    updatePull: (pr) => pullAction(pr, "update"),
     dismissFallback: () => setFallback(undefined),
     dismissNotice: () => setNotice(undefined),
     dismissStatus: () => {

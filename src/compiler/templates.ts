@@ -164,12 +164,31 @@ jobs:
 `;
 }
 
-/** The three caller workflows, keyed by file name. Exported for the workflow policy test. */
+function callerCleanup(version: string): string {
+  return `name: Clean up Switch branches
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    permissions:
+      contents: write
+    uses: ${reusable("instance-cleanup.yml", version)}
+`;
+}
+
+/** The four caller workflows, keyed by file name. Exported for the workflow policy test. */
 export function callerWorkflows(version: string): Record<string, string> {
   return {
     "ci.yml": callerCi(version),
     "deploy.yml": callerDeploy(version),
     "toggle.yml": callerToggle(version),
+    "cleanup.yml": callerCleanup(version),
   };
 }
 
@@ -324,7 +343,7 @@ A Switch instance. The engine is \`@plunz/switch\` (${ENGINE_REPOSITORY}), pinne
 - \`switch.config.yaml\`: address, runtime (\`${runtime}\`), snapshot branch${cf ? ", Worker name," : ""} environments.
 ${cf ? `- \`src/index.ts\`: \`createSwitchWorker(snapshot, { instance })\` over \`.switch/snapshot.json\` and \`.switch/instance.json\` (generated, git-ignored). No logic. \`instance\` enables the panel.
 - \`wrangler.jsonc\`: custom domain, \`workers_dev\` and \`preview_urls\` off, observability off.
-` : ""}- \`.github/workflows/\`: thin callers of the engine's reusable workflows (check, publish, deploy, toggle). Keep the pinned tag in sync with the \`@plunz/switch\` tarball in \`package.json\`.
+` : ""}- \`.github/workflows/\`: thin callers of the engine's reusable workflows (check, publish, deploy, toggle, cleanup). Keep the pinned tag in sync with the \`@plunz/switch\` tarball in \`package.json\`.
 
 ## Commands
 

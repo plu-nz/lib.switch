@@ -193,6 +193,8 @@ export declare const PANEL_SESSION_PATH = "/panel/api/session";
 export declare const PANEL_STATE_PATH = "/panel/api/state";
 export declare const PANEL_CHANGES_PATH = "/panel/api/changes";
 export declare const PANEL_DEPLOYS_PATH = "/panel/api/deploys";
+/** Prefix of `GET /panel/api/pulls/<number>` and `POST /panel/api/pulls/<number>/merge|close`. */
+export declare const PANEL_PULLS_PREFIX = "/panel/api/pulls/";
 /** Header every state-changing panel request must carry with the value "1". */
 export declare const PANEL_HEADER = "X-Switch-Panel";
 export declare const SESSION_COOKIE = "switch_session";
@@ -250,6 +252,43 @@ export interface PanelPullRequest {
     url: string;
     author: string;
     createdAt: string;
+    /** Commit the head branch pointed at when the state was read; send it back to accept, update or discard. */
+    sha: string;
+    /** True when GitHub reports that the pull request conflicts with `main` (unknown counts as false). */
+    conflicting: boolean;
+}
+/** `GET /panel/api/pulls/<number>`: what accepting the pull request would change. */
+export interface PanelPullPreview {
+    number: number;
+    title: string;
+    url: string;
+    /** Head commit of the pull request. */
+    sha: string;
+    /** Flags files the pull request changes, e.g. `flags/stock.yaml`. */
+    files: string[];
+    /** Environments in which a flag state differs from `main`, in the order of `switch.config.yaml`. */
+    environments: string[];
+    /** False when GitHub reports a conflict with `main`; null while GitHub is still computing it. */
+    mergeable: boolean | null;
+}
+/** `POST /panel/api/pulls/<number>/merge` and `.../close` body. */
+export interface PanelPullAction {
+    /** Head commit of the pull request the client showed; a mismatch answers 409 conflict. */
+    sha: string;
+}
+/** 200 from `POST /panel/api/pulls/<number>/merge` or `.../close`. */
+export interface PanelPullResult {
+    action: "merged" | "closed" | "updated";
+    number: number;
+    /** New head commit of the pull request branch; present only when updated. */
+    sha?: string;
+    /** True when a merge first rewrote the branch on top of `main` (the pull request had conflicted). */
+    updated?: boolean;
+    /** The merge commit on `main`; present only when merged. */
+    commit?: {
+        sha: string;
+        url: string;
+    };
 }
 /** `GET /panel/api/state`: read live from `main`, not from the compiled snapshot. */
 export interface PanelState {

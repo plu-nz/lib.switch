@@ -6,6 +6,7 @@ The panel, enabled by the `panel` option of `createSwitchApp` and `createSwitchW
 - [cookies.ts](cookies.ts): cookie parsing and serialisation.
 - [github.ts](github.ts): GitHub REST client and the repository operations the panel needs; maps failures to panel errors.
 - [changes.ts](changes.ts): validates a change, edits the file, and routes it to a direct commit or a pull request.
+- [pulls.ts](pulls.ts): accepting (merging), discarding (closing), and updating the panel's pull requests, with the guards and the replay of a conflicting one (uses [../../flags/replay.ts](../../flags/replay.ts)).
 - [state.ts](state.ts): reads flags and pull requests for `GET /panel/api/state` and deploy runs for `GET /panel/api/deploys`.
 - [instance.ts](instance.ts): validates the content of `.switch/instance.json`.
 - [assets.ts](assets.ts): the asset map type, the CSP, and the headers of panel responses.

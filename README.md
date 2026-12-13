@@ -20,7 +20,7 @@ Status: 0.5.0, the kit, the panel and the backends (key lists, the TypeScript an
   ```
 
 - **Server** (`@plunz/switch/server`): `createSwitchApp(snapshot, { secret })` returns a runtime-neutral Hono app serving the HTTP API with token auth and ETag. `parseSnapshot` is exported too.
-- **Instance kit**: `switch init <dir>` scaffolds an instance, `switch provision` creates its Worker secrets, and `.github/workflows/instance-*.yml` are reusable workflows (check, deploy, toggle). See [docs/adopting.md](docs/adopting.md).
+- **Instance kit**: `switch init <dir>` scaffolds an instance, `switch provision` creates its Worker secrets, and `.github/workflows/instance-*.yml` are reusable workflows (check, deploy, toggle, cleanup). See [docs/adopting.md](docs/adopting.md).
 - **Panel**: the Worker also serves a web app at `/` where signed-in users (GitHub App, their own token) change flags, open pull requests for protected environments, and follow the deploy. Enabled by passing `.switch/instance.json` to `createSwitchWorker`; `switch github-app` and `switch provision --panel` set it up. See [docs/adopting.md](docs/adopting.md#the-panel).
 - **Cloudflare Worker** (`@plunz/switch/cloudflare`): `createSwitchWorker(snapshot)` wires the server to the Worker `env`. `@plunz/switch/worker` is a deprecated alias.
 - **Backend SDK** (`@plunz/switch/backend`): `createSwitchBackend({ project, environment, defaults, source })` with `fromGitHub` (snapshot branch, token or read-only App) or `fromServer` (`/v1/rules`) answers `isEnabled` synchronously, polls with conditional requests, and falls back to the last good rules, then the defaults.
