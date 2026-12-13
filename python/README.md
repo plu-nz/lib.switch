@@ -11,7 +11,7 @@ Releases are GitHub Releases of `plu-nz/lib.switch`; there is no PyPI package. E
 ```toml
 # pyproject.toml (uv)
 [project]
-dependencies = ["plunz-switch[github-app]==0.6.0"]
+dependencies = ["plunz-switch[github-app]==0.7.0"]
 
 [[tool.uv.index]]
 name = "plunz-switch"
@@ -30,12 +30,12 @@ url = "https://plu-nz.github.io/lib.switch/simple/"
 priority = "explicit"
 
 [tool.poetry.dependencies]
-plunz-switch = { version = "0.6.0", source = "plunz-switch", extras = ["github-app"] }
+plunz-switch = { version = "0.7.0", source = "plunz-switch", extras = ["github-app"] }
 ```
 
 ```text
 # requirements.txt (pip); the hash is the content of the release's .sha256 file
-plunz-switch[github-app] @ https://github.com/plu-nz/lib.switch/releases/download/v0.6.0/plunz_switch-0.6.0-py3-none-any.whl \
+plunz-switch[github-app] @ https://github.com/plu-nz/lib.switch/releases/download/v0.7.0/plunz_switch-0.7.0-py3-none-any.whl \
     --hash=sha256:<sha256 of the wheel>
 ```
 
