@@ -211,7 +211,7 @@ def test_constructor_validation() -> None:
         Backend(
             project="stock",
             environment="dev",
-            defaults={"a": 1},  # type: ignore[dict-item]
+            defaults={"a": None},  # type: ignore[dict-item]
             source=source,
             autostart=False,
         )

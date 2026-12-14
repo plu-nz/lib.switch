@@ -3,6 +3,7 @@
  * `switch check` and the panel state. Runtime-neutral; the clock is the caller's.
  */
 import type { PanelFinding } from "../contract.js";
+import { isMultivariateFlag } from "./multivariate.js";
 import type { FlagsFile } from "./parse.js";
 
 /** True when `value` is a real calendar date written `YYYY-MM-DD`. */
@@ -24,6 +25,9 @@ interface RawState {
   rollout?: number;
   allow?: string[];
   deny?: string[];
+  serve?: string;
+  split?: Record<string, number>;
+  targets?: Record<string, string[]>;
 }
 
 /** Findings of one flag at `today` (`YYYY-MM-DD`, UTC). Permanent flags never have any. */
@@ -36,7 +40,10 @@ export function flagFindings(file: FlagsFile, flag: string, today: string): Pane
   const expires = body["expires"];
   if (lifetime === "temporary" && typeof expires === "string" && expires < today) findings.push("expired");
   const states = file.environments.map((env) => body[env] as RawState);
-  const allOn = states.every((s) => s.enabled && (s.rollout ?? 100) === 100 && !s.allow?.length && !s.deny?.length);
+  // Boolean: fully on everywhere. Multivariate: enabled everywhere, one variant, no split or targets.
+  const allOn = isMultivariateFlag(body)
+    ? states.every((s) => s.enabled && s.serve !== undefined && s.serve === states[0]?.serve && !s.split && !Object.keys(s.targets ?? {}).length)
+    : states.every((s) => s.enabled && (s.rollout ?? 100) === 100 && !s.allow?.length && !s.deny?.length);
   if (allOn) findings.push("ready_to_remove");
   return findings;
 }
@@ -47,7 +54,8 @@ export function unusedSegments(file: FlagsFile): string[] {
   for (const body of Object.values(file.flags)) {
     for (const env of file.environments) {
       const s = body[env] as RawState;
-      for (const item of [...(s.allow ?? []), ...(s.deny ?? [])]) if (item.startsWith("@")) used.add(item.slice(1));
+      const items = [...(s.allow ?? []), ...(s.deny ?? []), ...Object.values(s.targets ?? {}).flat()];
+      for (const item of items) if (item.startsWith("@")) used.add(item.slice(1));
     }
   }
   return Object.keys(file.segments ?? {})

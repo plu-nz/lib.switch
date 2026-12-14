@@ -240,6 +240,30 @@ flags:
 
 The reference must be quoted, a segment cannot reference a segment, and an unused segment is a warning. The compiler expands the references, so the snapshot, the SDKs and the backends see plain keys and need no upgrade. The panel shows segment names and counts and never edits membership; edit the YAML.
 
+## Multivariate flags (0.9)
+
+A flag can serve a string, a number or JSON value instead of on and off. Give it a `type` and 2 to 20 named `variants`, and say what it serves when disabled (`off`) and, per environment, what it serves when enabled:
+
+```yaml
+flags:
+  checkout_layout:
+    description: Checkout layout.
+    type: string                # boolean (the default) | string | number | json
+    variants:
+      control: "v1"
+      compact: "v2"
+    off: control
+    dev:  { enabled: true, serve: compact }
+    prod: { enabled: true, split: { control: 90, compact: 10 }, targets: { compact: ["@beta_testers"] } }
+```
+
+- **Types.** A string is at most 1,000 characters; a number is finite (integers and decimals are one type); a JSON value is an object or array of at most 4,096 bytes. A project file holds at most 256 KiB of variant values in total. Variant names are lowercase letters, digits and underscores, starting with a letter (up to 31 characters).
+- **Evaluation order.** Disabled serves `off`. Otherwise a key listed under `targets` gets that variant; then `split` (without a key it serves `off`, with one the variants are taken in ascending order of their names and the first whose cumulative weight passes the key's bucket wins); otherwise `serve`. `targets` accept keys and `"@segment"` references, and a key can be under one variant only. A state with `serve` or `split` never has `rollout`, `allow` or `deny`.
+- **Split order caveat.** The order of a split is the alphabetical order of the variant names, so changing weights only moves the keys whose bucket crosses a boundary, but adding or renaming a variant can change the order and move more keys.
+- **Reading values.** Client SDK: `client.get("checkout_layout")` returns the value, typed by the default you pass (`defaults: { checkout_layout: "v1" }`); a server value of another kind reads as the default. Backend SDKs: `backend.get("checkout_layout", key)` in TypeScript and `backend.get("checkout_layout", key)` in Python evaluate locally; `isEnabled` and `is_enabled` read boolean flags only. In Python, `defaults` accept `bool`, `str`, `int`, `float`, `dict` and `list`, and a `bool` is never a number.
+- **The panel** creates string and number flags (with their variants), switches an environment between `serve` and a `split`, and edits `targets`. JSON values are shown and read only: write them in YAML. `switch set ... --serve <variant>` and `--split a:50,b:50` do the same from the CLI; `--rollout` is for boolean flags and fails on a multivariate one, in the Toggle workflow too (its `enabled` input works on every type).
+- A multivariate flag is ready to remove when every environment is enabled, serves the same variant and has no split or targets.
+
 ## Rotate a token
 
 ```bash
@@ -253,6 +277,12 @@ It replaces that secret and prints the new token. Update the application, since 
 Change the tarball URL in `package.json` and the tag in the three `uses:` lines of `.github/workflows/` to the same new version, run `pnpm install`, commit the lockfile, and read the [changelog](../CHANGELOG.md) first (0.x minor versions may break). Verify the new tarball with `gh attestation verify` as above.
 
 Parent: [../README.md](../README.md)
+
+## Upgrading to 0.9
+- Nothing is required: an instance without multivariate flags compiles to the same snapshot (`schemaVersion` 2) and answers the same `/v1/flags` and `/v1/rules` bodies as 0.8. `type`, `variants` and `off` are now accepted as flag keys (0.8 refused them as "reserved for a later version"); the environment names stay reserved.
+- **Upgrade every Node server before adding the first multivariate flag.** A flag of another type than boolean makes the snapshot `schemaVersion` 3. A 0.8 Node server or image refuses that version and keeps serving its last good snapshot (it never goes down, but it also never sees the change). Cloudflare Workers are redeployed with the instance, so they pick the new engine with it. Order: pin `@v0.9.0` in the callers and the tarball, redeploy, upgrade every Node server and image to 0.9, and only then add the first string, number or JSON flag.
+- Apps do not need to change: a 0.8 client or backend (TypeScript or Python) against a 0.9 instance keeps serving booleans and the defaults of multivariate flags. Upgrade the SDK of an app to read their values with `get`.
+- The panel App needs no new permission.
 
 ## Upgrading to 0.8
 - The only breaking change: the environment names `lifetime`, `expires`, `type`, `variants` and `off` are now reserved, next to `description`. `switch check` fails and names an environment that uses one; rename it in `environments`, in every flags file, and in `switch.config.yaml` (and the token secrets `SWITCH_TOKEN_<PROJECT>_<ENV>` if you provisioned them under that name). `type`, `variants` and `off` are also errors as flag keys until a later version uses them.

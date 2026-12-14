@@ -47,11 +47,13 @@ addopts = "-ra --strict-markers"
 [tool.mypy]
 strict = true
 files = ["src", "tests"]
+exclude = ["tests/fixtures_v08/"]
 python_version = "3.11"
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+extend-exclude = ["tests/fixtures_v08"]
 src = ["src", "tests"]
 
 [tool.ruff.lint]

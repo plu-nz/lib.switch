@@ -403,3 +403,221 @@ describe("lifecycle and segments", () => {
     setLocale("en");
   });
 });
+
+describe("multivariate flags", () => {
+  const multiState = () => {
+    const s = makeState();
+    const flags = s.projects["shop"]!.flags;
+    flags["layout"] = {
+      description: "Checkout layout",
+      findings: [],
+      type: "string",
+      variants: { compact: "v2", control: "v1" },
+      off: "control",
+      states: {
+        staging: { enabled: true, rollout: 100, serve: "compact", targets: { control: ["u1", "@beta"] } },
+        production: { enabled: false, rollout: 100, split: { compact: 30, control: 70 } },
+      },
+    };
+    flags["settings"] = {
+      description: "Scanner settings",
+      findings: [],
+      type: "json",
+      variants: { basic: { retries: 1, hosts: ["a", "b"] }, full: [1, 2, 3] },
+      off: "basic",
+      states: {
+        staging: { enabled: true, rollout: 100, serve: "full" },
+        production: { enabled: false, rollout: 100, serve: "basic" },
+      },
+    };
+    return s;
+  };
+  const row = (root: Element, name: string) =>
+    [...root.querySelectorAll(".sw-flag")].find((r) => r.querySelector(".sw-flag__name")?.textContent === name)!;
+  const field = (dialog: Element, label: string) => {
+    const l = [...dialog.querySelectorAll("label")].find((e) => e.textContent?.trim() === label);
+    return dialog.querySelector<HTMLInputElement>(`#${CSS.escape(l!.getAttribute("for")!)}`)!;
+  };
+  const submit = async (root: Element) => {
+    root.querySelector("dialog form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await tick();
+  };
+  const radio = (root: Element, text: string) =>
+    [...root.querySelectorAll<HTMLInputElement>('dialog input[type="radio"]')].find((i) => i.parentElement?.textContent?.includes(text))!;
+
+  it("shows the type, the variants and the rule of each environment, JSON read only", async () => {
+    const { root } = await mount(multiState());
+    const layout = row(root, "layout");
+    expect(layout.querySelector("[data-type]")?.textContent).toBe("Text");
+    expect(layout.textContent).toContain('compact = "v2"');
+    expect(layout.textContent).toContain('control = "v1" (off)');
+    const cells = [...layout.querySelectorAll(".sw-env")].map((c) => c.querySelector(".sw-pct")?.textContent);
+    expect(cells).toEqual(["compact", "compact 30% · control 70%"]);
+    expect(layout.querySelector(".sw-env .sw-meter")).toBeNull();
+    expect(layout.querySelector(".sw-env__meta .sw-chip")?.textContent).toBe("2 targeted");
+    const json = row(root, "settings");
+    expect(json.querySelector("[data-type]")?.textContent).toBe("JSON (read only)");
+    expect(json.textContent).toContain('basic = {"retries":1,"hosts":["a","b"]}');
+    expect(row(root, "banner").querySelector("[data-type]")).toBeNull();
+  });
+
+  it("serves another variant and sends only the serve", async () => {
+    const { root, api } = await mount(multiState());
+    click(root.querySelector('button[aria-label^="Change layout / staging"]')!);
+    await tick();
+    const dialog = root.querySelector("dialog")!;
+    expect(dialog.textContent).not.toContain("Rollout");
+    expect(dialog.textContent).toContain("shop/staging/layout: On compact → On compact");
+    const select = dialog.querySelector<HTMLSelectElement>("select")!;
+    select.value = "control";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    expect(dialog.textContent).toContain("On compact → On control");
+    await submit(root);
+    expect(api.changes[0]).toMatchObject({ type: "set", environment: "staging", flag: "layout", serve: "control" });
+    expect(api.changes[0]).not.toHaveProperty("split");
+    expect(api.changes[0]).not.toHaveProperty("rollout");
+  });
+
+  it("switches an environment from a serve to a split and checks the weights", async () => {
+    const { root, api } = await mount(multiState());
+    click(root.querySelector('button[aria-label^="Change layout / staging"]')!);
+    await tick();
+    const dialog = root.querySelector("dialog")!;
+    click(radio(root, "Split by percentage"));
+    await tick();
+    const compact = field(dialog, "Share of compact");
+    const control = field(dialog, "Share of control");
+    expect(compact.value).toBe("100");
+    expect(control.value).toBe("0");
+    type(compact, "60");
+    await tick();
+    expect(dialog.textContent).toContain("(now 60)");
+    expect(dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+    await submit(root);
+    expect(api.changes).toHaveLength(0);
+    type(control, "40");
+    await tick();
+    expect(dialog.textContent).not.toContain("(now");
+    await submit(root);
+    expect(api.changes[0]).toMatchObject({ type: "set", environment: "staging", flag: "layout", split: { compact: 60, control: 40 } });
+    expect(api.changes[0]).not.toHaveProperty("serve");
+  });
+
+  it("switches a split back to a serve", async () => {
+    const { root, api } = await mount(multiState());
+    click(root.querySelector('button[aria-label^="Change layout / production"]')!);
+    await tick();
+    const dialog = root.querySelector("dialog")!;
+    expect(radio(root, "Split by percentage").checked).toBe(true);
+    expect(field(dialog, "Share of compact").value).toBe("30");
+    click(radio(root, "One variant"));
+    await tick();
+    await submit(root);
+    expect(api.changes[0]).toMatchObject({ type: "set", environment: "production", flag: "layout", serve: "control" });
+  });
+
+  it("edits the targets, sending the whole map, and refuses a key under two variants", async () => {
+    const { root, api } = await mount(multiState());
+    click(root.querySelector('button[aria-label^="Change layout / staging"]')!);
+    await tick();
+    const dialog = root.querySelector("dialog")!;
+    expect(field(dialog, "Keys that always get control").value).toBe("u1 @beta");
+    type(field(dialog, "Keys that always get compact"), "u1, u2");
+    await tick();
+    expect(dialog.textContent).toContain("u1 is listed under more than one variant");
+    expect(dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+    type(field(dialog, "Keys that always get compact"), "u2");
+    type(field(dialog, "Keys that always get control"), "@beta bad key,");
+    await tick();
+    type(field(dialog, "Keys that always get control"), "@beta");
+    await tick();
+    await submit(root);
+    expect(api.changes[0]).toMatchObject({ type: "set", flag: "layout", targets: { compact: ["u2"], control: ["@beta"] } });
+    expect(api.changes[0]).not.toHaveProperty("serve");
+  });
+
+  it("clears the targets with an empty map", async () => {
+    const { root, api } = await mount(multiState());
+    click(root.querySelector('button[aria-label^="Change layout / staging"]')!);
+    await tick();
+    type(field(root.querySelector("dialog")!, "Keys that always get control"), "");
+    await tick();
+    await submit(root);
+    expect(api.changes[0]).toMatchObject({ type: "set", flag: "layout", targets: {} });
+  });
+
+  it("creates a string flag with its variants and the variant served when on", async () => {
+    const { root, api } = await mount();
+    click(button(root, "New flag"));
+    await tick();
+    const dialog = root.querySelector("dialog")!;
+    type(field(dialog, "Name"), "greeting");
+    type(field(dialog, "Description"), "The greeting");
+    const type1 = field(dialog, "Type") as unknown as HTMLSelectElement;
+    type1.value = "string";
+    type1.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    type(field(dialog, "Variant 1: name"), "hello");
+    type(field(dialog, "Variant 1: value"), "Hello!");
+    type(field(dialog, "Variant 2: name"), "bye");
+    type(field(dialog, "Variant 2: value"), "Bye!");
+    await tick();
+    const off = field(dialog, "Variant served when the flag is off") as unknown as HTMLSelectElement;
+    off.value = "bye";
+    off.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    click(dialog.querySelector('[role="switch"][aria-label="staging: Off"]')!);
+    await tick();
+    await submit(root);
+    expect(api.changes[0]).toMatchObject({
+      type: "create_flag",
+      flag: "greeting",
+      flagType: "string",
+      variants: { hello: "Hello!", bye: "Bye!" },
+      off: "bye",
+      states: { staging: { enabled: true, serve: "bye" } },
+    });
+  });
+
+  it("creates a number flag and refuses an incomplete variant list", async () => {
+    const { root, api } = await mount();
+    click(button(root, "New flag"));
+    await tick();
+    const dialog = root.querySelector("dialog")!;
+    type(field(dialog, "Name"), "retries");
+    type(field(dialog, "Description"), "Retries");
+    const kind = field(dialog, "Type") as unknown as HTMLSelectElement;
+    kind.value = "number";
+    kind.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    type(field(dialog, "Variant 1: name"), "few");
+    type(field(dialog, "Variant 1: value"), "1");
+    type(field(dialog, "Variant 2: name"), "many");
+    type(field(dialog, "Variant 2: value"), "abc");
+    await tick();
+    await submit(root);
+    expect(api.changes).toHaveLength(0);
+    expect(dialog.textContent).toContain("Give 2 to 20 variants");
+    type(field(dialog, "Variant 2: value"), "2.5");
+    await tick();
+    await submit(root);
+    expect(api.changes[0]).toMatchObject({ type: "create_flag", flagType: "number", variants: { few: 1, many: 2.5 }, off: "few" });
+  });
+
+  it("offers no type other than boolean, text and number when creating a flag", async () => {
+    const { root } = await mount();
+    click(button(root, "New flag"));
+    await tick();
+    const values = [...root.querySelectorAll<HTMLOptionElement>("dialog select option")].map((o) => o.value).filter((v) => ["boolean", "string", "number", "json"].includes(v));
+    expect(values).toEqual(["boolean", "string", "number"]);
+  });
+
+  it("is read only without push permission", async () => {
+    const state = multiState();
+    state.canPush = false;
+    const { root } = await mount(state);
+    expect(root.querySelectorAll('[role="switch"]')).toHaveLength(0);
+    expect(row(root, "layout").textContent).toContain("compact 30% · control 70%");
+  });
+});

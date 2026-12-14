@@ -15,6 +15,8 @@ import { t } from "./i18n/index.js";
 import { isSerious } from "./filters.js";
 import { isRealDate } from "../../flags/lifecycle.js";
 import { IconAlert, IconCommit, IconPower, IconPullRequest } from "./icons.js";
+import { RuleFields, VariantEditor, createRuleForm, parseTargets, parseVariants, parseWeights, variantNames, type VariantRow } from "./variant-fields.js";
+import { ruleText } from "./variants.js";
 type Env = PanelState["environments"][string];
 export interface DialogProps {
   onClose: () => void;
@@ -90,21 +92,40 @@ const expiresOk = (lifetime: Lifetime, expires: string): boolean => lifetime !==
 export function ChangeDialog(
   props: DialogProps & { project: string; data: PanelProject; flag: string; environment: string; policy: Env; enabled: boolean },
 ) {
-  const current = () => props.data.flags[props.flag]!.states[props.environment]!;
+  const flagInfo = () => props.data.flags[props.flag]!;
+  const current = () => flagInfo().states[props.environment]!;
+  const multi = () => flagInfo().type !== undefined;
+  const form = createRuleForm(flagInfo(), current());
+  const names = () => variantNames(flagInfo());
+  const weights = () => parseWeights(form, names());
+  const targets = () => parseTargets(form, names());
+  // What the rule would be, in the shapes the API takes.
+  const nextServe = () => (form.mode() === "serve" ? form.serve() : undefined);
+  const nextSplit = () => (form.mode() === "split" ? weights().split : undefined);
+  const ruleChanged = () =>
+    multi() &&
+    (form.mode() === "serve"
+      ? current().serve !== form.serve()
+      : current().split === undefined || JSON.stringify(Object.entries(current().split ?? {}).sort()) !== JSON.stringify(Object.entries(nextSplit() ?? {}).sort()));
+  const targetsChanged = () =>
+    multi() && JSON.stringify(Object.entries(current().targets ?? {}).sort()) !== JSON.stringify(Object.entries(targets().targets).sort());
+  const ruleValid = () => !multi() || ((form.mode() === "serve" || nextSplit() !== undefined) && targets().problem === undefined);
   const [enabled, setEnabled] = createSignal(props.enabled);
   const [rollout, setRollout] = createSignal(String(current().rollout));
   const [route, setRoute] = createSignal<"policy" | "pull_request" | "emergency_off">("policy");
   const rolloutValue = createMemo(() => (/^\d{1,3}$/.test(rollout().trim()) ? Number(rollout()) : NaN));
-  const rolloutValid = () => Number.isInteger(rolloutValue()) && rolloutValue() >= 0 && rolloutValue() <= 100;
+  const rolloutValid = () => multi() || (Number.isInteger(rolloutValue()) && rolloutValue() >= 0 && rolloutValue() <= 100);
   const enabledChanged = () => enabled() !== current().enabled;
-  const rolloutChanged = () => rolloutValid() && rolloutValue() !== current().rollout;
-  const changed = () => enabledChanged() || rolloutChanged();
+  const rolloutChanged = () => !multi() && rolloutValid() && rolloutValue() !== current().rollout;
+  const variantChanged = () => (ruleChanged() || targetsChanged()) && ruleValid();
+  const changed = () => enabledChanged() || rolloutChanged() || variantChanged();
   const emergency = () =>
     props.policy.change === "pull_request" &&
     props.policy.emergency_off &&
     current().enabled &&
     !enabled() &&
-    !rolloutChanged();
+    !rolloutChanged() &&
+    !variantChanged();
   const effectiveRoute = () => (route() === "emergency_off" && !emergency() ? "policy" : route());
   const confirm = () =>
     effectiveRoute() === "emergency_off"
@@ -114,7 +135,7 @@ export function ChangeDialog(
         : t("change.confirmDirect");
   const submit = async (e: Event) => {
     e.preventDefault();
-    if (!changed() || !rolloutValid() || props.busy) return;
+    if (!changed() || !rolloutValid() || !ruleValid() || props.busy) return;
     const change: PanelChange = {
       type: "set",
       project: props.project,
@@ -123,6 +144,9 @@ export function ChangeDialog(
       flag: props.flag,
       ...(enabledChanged() ? { enabled: enabled() } : {}),
       ...(rolloutChanged() ? { rollout: rolloutValue() } : {}),
+      ...(variantChanged() && ruleChanged() && form.mode() === "serve" ? { serve: form.serve() } : {}),
+      ...(variantChanged() && ruleChanged() && form.mode() === "split" && nextSplit() ? { split: nextSplit()! } : {}),
+      ...(variantChanged() && targetsChanged() ? { targets: targets().targets } : {}),
       ...(effectiveRoute() === "policy" ? {} : { route: effectiveRoute() as "pull_request" | "emergency_off" }),
     };
     if (await props.onSubmit(change)) props.onClose();
@@ -146,8 +170,10 @@ export function ChangeDialog(
             project: props.project,
             environment: props.environment,
             flag: props.flag,
-            from: `${onOff(current().enabled)} ${current().rollout}%`,
-            to: `${onOff(enabled())} ${rolloutValid() ? rolloutValue() : "?"}%`,
+            from: multi() ? `${onOff(current().enabled)} ${ruleText(current())}` : `${onOff(current().enabled)} ${current().rollout}%`,
+            to: multi()
+              ? `${onOff(enabled())} ${form.mode() === "serve" ? form.serve() : nextSplit() ? ruleText({ enabled: true, rollout: 100, split: nextSplit()! }) : "?"}`
+              : `${onOff(enabled())} ${rolloutValid() ? rolloutValue() : "?"}%`,
           })}
         </p>
         <fieldset class="sw-fieldset">
@@ -164,16 +190,28 @@ export function ChangeDialog(
             </For>
           </div>
         </fieldset>
-        <Field
-          label={t("change.rollout")}
-          hint={t("change.rolloutHint")}
-          mono
-          suffix="%"
-          inputmode="numeric"
-          value={rollout()}
-          onInput={setRollout}
-          error={rolloutValid() ? undefined : t("change.invalidRollout")}
-        />
+        <Show
+          when={multi()}
+          fallback={
+            <Field
+              label={t("change.rollout")}
+              hint={t("change.rolloutHint")}
+              mono
+              suffix="%"
+              inputmode="numeric"
+              value={rollout()}
+              onInput={setRollout}
+              error={rolloutValid() ? undefined : t("change.invalidRollout")}
+            />
+          }
+        >
+          <RuleFields
+            flag={flagInfo()}
+            form={form}
+            weightsError={form.mode() === "split" && nextSplit() === undefined ? t("variant.weightsInvalid", { total: weights().total }) : undefined}
+            targetsError={targets().problem}
+          />
+        </Show>
         <Show
           when={changed()}
           fallback={
@@ -231,7 +269,7 @@ export function ChangeDialog(
           confirm={confirm()}
           onCancel={props.onClose}
           danger={effectiveRoute() === "emergency_off"}
-          disabled={!changed() || !rolloutValid() || props.busy}
+          disabled={!changed() || !rolloutValid() || !ruleValid() || props.busy}
         />
       </form>
     </Modal>
@@ -246,15 +284,24 @@ export function CreateFlagDialog(props: DialogProps & { project: string; project
   const [states, setStates] = createSignal<Record<string, boolean>>({});
   const [lifetime, setLifetime] = createSignal<Lifetime>("");
   const [expires, setExpires] = createSignal("");
+  const [flagType, setFlagType] = createSignal<"boolean" | "string" | "number">("boolean");
+  const [rows, setRows] = createSignal<VariantRow[]>([{ name: "", value: "" }, { name: "", value: "" }]);
+  const [off, setOff] = createSignal("");
+  const variants = () => (flagType() === "boolean" ? undefined : parseVariants(flagType() as "string" | "number", rows()));
+  const offName = () => (off() in (variants() ?? {}) ? off() : Object.keys(variants() ?? {})[0] ?? "");
+  const variantsOk = () => flagType() === "boolean" || variants() !== undefined;
+  const typeId = createUniqueId();
   const names = () => Object.keys(props.projects).sort();
   const nameOk = () => FLAG_RE.test(name()) && !(name() in data().flags);
   const descOk = () => description().trim().length >= 1 && description().length <= MAX_DESCRIPTION_LENGTH;
   const submit = async (e: Event) => {
     e.preventDefault();
     setTouched(true);
-    if (!nameOk() || !descOk() || !expiresOk(lifetime(), expires()) || props.busy) return;
+    if (!nameOk() || !descOk() || !expiresOk(lifetime(), expires()) || !variantsOk() || props.busy) return;
     const initial = Object.fromEntries(
-      data().environments.filter((env) => states()[env]).map((env) => [env, { enabled: true }]),
+      data()
+        .environments.filter((env) => states()[env])
+        .map((env) => [env, flagType() === "boolean" ? { enabled: true } : { enabled: true, serve: offName() }]),
     );
     const ok = await props.onSubmit({
       type: "create_flag",
@@ -264,6 +311,7 @@ export function CreateFlagDialog(props: DialogProps & { project: string; project
       description: description().trim(),
       ...(lifetime() === "" ? {} : { lifetime: lifetime() as "temporary" | "permanent" }),
       ...(lifetime() === "temporary" && expires() !== "" ? { expires: expires() } : {}),
+      ...(flagType() === "boolean" ? {} : { flagType: flagType() as "string" | "number", variants: variants()!, off: offName() }),
       ...(Object.keys(initial).length ? { states: initial } : {}),
     });
     if (ok) props.onClose();
@@ -301,6 +349,24 @@ export function CreateFlagDialog(props: DialogProps & { project: string; project
           onExpires={setExpires}
           error={touched() && !expiresOk(lifetime(), expires()) ? t("lifetime.expiresInvalid") : undefined}
         />
+        <div class="sw-field">
+          <label for={typeId} class="sw-field__label">{t("create.type")}</label>
+          <select id={typeId} class="sw-select" value={flagType()} onChange={(e) => setFlagType(e.currentTarget.value as "boolean" | "string" | "number")}>
+            <option value="boolean" selected={flagType() === "boolean"}>{t("create.typeBoolean")}</option>
+            <option value="string" selected={flagType() === "string"}>{t("create.typeString")}</option>
+            <option value="number" selected={flagType() === "number"}>{t("create.typeNumber")}</option>
+          </select>
+        </div>
+        <Show when={flagType() !== "boolean"}>
+          <VariantEditor
+            type={flagType() as "string" | "number"}
+            rows={rows()}
+            onRows={setRows}
+            off={offName()}
+            onOff={setOff}
+            error={touched() && !variantsOk() ? t("create.variantsInvalid") : undefined}
+          />
+        </Show>
         <fieldset class="sw-fieldset">
           <legend>{t("create.initial")}</legend>
           <div class="sw-initial">

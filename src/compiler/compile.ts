@@ -2,10 +2,12 @@ import {
   LOCAL_REVISION,
   REVISION_RE,
   SNAPSHOT_SCHEMA_VERSION,
+  SNAPSHOT_SCHEMA_VERSION_MULTIVARIATE,
   type EnvironmentFlags,
   type Snapshot,
 } from "../contract.js";
 import { normalizeState } from "../rules.js";
+import { buildMultivariateState, isMultivariateFlag } from "../flags/multivariate.js";
 import { expandState } from "../flags/segments.js";
 import { CompileError } from "../flags/errors.js";
 import { checkFileWith, type FlagsFile, type SourceFile } from "../flags/parse.js";
@@ -77,12 +79,19 @@ function sortedRecord<T>(entries: Iterable<[string, T]>): Record<string, T> {
 
 export function buildSnapshot(files: readonly FlagsFile[], revision: string): Snapshot {
   const projects: Snapshot["projects"] = {};
+  let multivariate = false;
   for (const file of [...files].sort((a, b) => (a.project < b.project ? -1 : 1))) {
     const environments: Record<string, EnvironmentFlags> = {};
     for (const env of [...file.environments].sort()) {
       const flags: EnvironmentFlags = {};
       for (const name of Object.keys(file.flags).sort()) {
-        const state = file.flags[name]?.[env] as { enabled: boolean; rollout?: number; allow?: string[]; deny?: string[] };
+        const body = file.flags[name] as Record<string, unknown>;
+        if (isMultivariateFlag(body)) {
+          multivariate = true;
+          flags[name] = buildMultivariateState(body, body[env] as Record<string, unknown>, file.segments);
+          continue;
+        }
+        const state = body[env] as { enabled: boolean; rollout?: number; allow?: string[]; deny?: string[] };
         // Segment references are expanded here, so the snapshot only ever holds keys.
         const { allow, deny } = expandState(state, file.segments);
         flags[name] = normalizeState({ enabled: state.enabled, rollout: state.rollout ?? 100, allow, deny });
@@ -91,7 +100,8 @@ export function buildSnapshot(files: readonly FlagsFile[], revision: string): Sn
     }
     projects[file.project] = { environments: sortedRecord(Object.entries(environments)) };
   }
-  return { schemaVersion: SNAPSHOT_SCHEMA_VERSION, revision, projects };
+  // Version 3 only when a multivariate flag needs it; otherwise the bytes are those of 0.8.
+  return { schemaVersion: multivariate ? SNAPSHOT_SCHEMA_VERSION_MULTIVARIATE : SNAPSHOT_SCHEMA_VERSION, revision, projects };
 }
 
 /** Compact, deterministic JSON text of a snapshot. */

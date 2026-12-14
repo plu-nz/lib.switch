@@ -1,8 +1,9 @@
 /** Runtime-neutral parsing and validation of flags files. The schema validator is injected. */
 import type { ErrorObject } from "ajv";
 import { parseDocument, visit } from "yaml";
-import { RESERVED_ENVIRONMENTS, RESERVED_FLAG_KEYS } from "../contract.js";
+import { RESERVED_ENVIRONMENTS } from "../contract.js";
 import { isRealDate } from "./lifecycle.js";
+import { booleanFlagProblems, flagTypeOf, isMultivariateFlag, multivariateFlagProblems, projectSizeProblems } from "./multivariate.js";
 import { expandState, isReference, type Segments } from "./segments.js";
 
 export interface FlagsFile {
@@ -11,8 +12,9 @@ export interface FlagsFile {
   /** Named segments of rollout keys (0.8). Absent when the file has none. */
   segments?: Segments;
   /**
-   * Flag name to its body: `description`, optional `lifetime` and `expires`, and one state per
-   * environment. `allow` and `deny` still hold segment references; see `expandState`.
+   * Flag name to its body: `description`, optional `lifetime` and `expires`, for multivariate flags
+   * `type`, `variants` and `off`, and one state per environment. `allow`, `deny` and `targets` still
+   * hold segment references; see `expandState`.
    */
   flags: Record<string, Record<string, unknown>>;
 }
@@ -56,10 +58,6 @@ export function parseYamlText(text: string): { value?: unknown; problems: string
 /** Formats Ajv errors as `<path>: <message>` lines. */
 export function schemaProblems(errors: readonly ErrorObject[] | null | undefined): string[] {
   const problems = (errors ?? []).map((e) => {
-    if (e.keyword === "additionalProperties" && /^\/flags\/[^/]+$/.test(e.instancePath)) {
-      const key = String(e.params["additionalProperty"]);
-      if (RESERVED_FLAG_KEYS.includes(key)) return `${e.instancePath}: "${key}" is reserved for a later version`;
-    }
     const extra =
       e.keyword === "additionalProperties" ? ` (${String(e.params["additionalProperty"])})` : "";
     return `${e.instancePath || "/"}: ${e.message ?? "invalid"}${extra}`;
@@ -112,23 +110,33 @@ export function parseFlagsTextWith(validate: SchemaValidator, text: string): Par
     for (const env of expected) {
       if (!defined.includes(env)) problems.push(`/flags/${name}: missing environment "${env}"`);
     }
+    const multivariate = isMultivariateFlag(flag);
+    const hasNested = Object.values(file.segments ?? {}).some((s) => s.keys.some(isReference));
     for (const env of defined) {
       if (!expected.includes(env)) {
         problems.push(`/flags/${name}: environment "${env}" is not listed in environments`);
       }
+      if (multivariate) continue;
       const state = flag[env] as { allow?: string[]; deny?: string[] };
-      const hasNested = Object.values(file.segments ?? {}).some((s) => s.keys.some(isReference));
       // Nested segment references are reported above; expanding would only repeat them.
       if (!hasNested) {
         for (const problem of expandState(state, file.segments).problems) problems.push(`/flags/${name}/${env}: ${problem}`);
       }
     }
+    if (multivariate) {
+      // Nested references are reported above; expanding the targets would only repeat them.
+      problems.push(...multivariateFlagProblems(name, flag, hasNested ? [] : expected.filter((e) => defined.includes(e)), file.segments));
+    } else {
+      if (flagTypeOf(flag) !== "boolean") problems.push(`/flags/${name}: unknown type "${flagTypeOf(flag)}"`);
+      problems.push(...booleanFlagProblems(name, flag, expected.filter((e) => defined.includes(e))));
+    }
   }
+  problems.push(...projectSizeProblems(file.flags));
   return problems.length > 0 ? { problems } : { data: file, problems };
 }
 
 /** Keys of a flag body that are not environments. */
-const FLAG_FIELDS: readonly string[] = ["description", "lifetime", "expires"];
+export const FLAG_FIELDS: readonly string[] = ["description", "lifetime", "expires", "type", "variants", "off"];
 
 export type CheckFile = (file: SourceFile) => { data?: FlagsFile; problems: string[] };
 

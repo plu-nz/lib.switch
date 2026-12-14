@@ -15,7 +15,8 @@ from ._poll import (
     SyncRunner,
     clamp_interval,
 )
-from .rollout import is_enabled, is_valid_key
+from ._values import FlagValue, check_defaults, resolve
+from .rollout import is_enabled, is_valid_key, variant_value
 from .rules import ENVIRONMENT_RE, PROJECT_RE, Rules, parse_rules, parse_rules_text
 from .sources import RulesSource
 
@@ -28,7 +29,7 @@ class _BackendBase:
         *,
         project: str,
         environment: str,
-        defaults: Mapping[str, bool],
+        defaults: Mapping[str, FlagValue],
         source: RulesSource,
         poll_seconds: float,
         initial: object,
@@ -39,11 +40,9 @@ class _BackendBase:
             raise ValueError("invalid project name")
         if ENVIRONMENT_RE.fullmatch(environment) is None:
             raise ValueError("invalid environment name")
-        if not all(isinstance(v, bool) for v in defaults.values()):
-            raise TypeError("defaults must map flag names to booleans")
         self._project = project
         self._environment = environment
-        self._defaults = dict(defaults)
+        self._defaults = check_defaults(defaults)
         self._source = source
         self._timeout = timeout
         self._transport = transport
@@ -75,8 +74,32 @@ class _BackendBase:
         rules = self._poller.value
         state = None if rules is None else rules["flags"].get(flag)
         if state is None:
-            return self._defaults.get(flag, False)
+            default = self._defaults.get(flag, False)
+            return default if isinstance(default, bool) else False
         return is_enabled(flag, state, key if is_valid_key(key) else None)
+
+    def get(self, flag: str, key: str | None = None) -> FlagValue:
+        """The value of a flag, evaluated locally. Never raises and never waits for the network.
+
+        A boolean for a boolean flag, the value of the variant for a multivariate one (a ``str``, a
+        number, a ``dict`` or a ``list``). A value whose kind differs from the default's is replaced
+        by the default, and so is a flag the rules do not know (``False`` when it has no default).
+        A key that is not 1 to 128 printable ASCII characters counts as no key.
+        """
+        default: FlagValue = self._defaults.get(flag, False)
+        rules = self._poller.value
+        if rules is None:
+            return default
+        usable = key if is_valid_key(key) else None
+        state = rules["flags"].get(flag)
+        if state is not None:
+            value: FlagValue = resolve(is_enabled(flag, state, usable), default)
+            return value
+        variant = rules.get("multivariate", {}).get(flag)
+        if variant is not None:
+            value = resolve(variant_value(flag, variant, usable), default)
+            return value
+        return default
 
     def revision(self) -> str | None:
         """The revision of the rules in use, or ``None`` before any rules arrived."""
@@ -101,7 +124,7 @@ class Backend(_BackendBase):
         *,
         project: str,
         environment: str,
-        defaults: Mapping[str, bool],
+        defaults: Mapping[str, FlagValue],
         source: RulesSource,
         poll_seconds: float = DEFAULT_POLL_SECONDS,
         initial: object = None,
@@ -157,7 +180,7 @@ class AsyncBackend(_BackendBase):
         *,
         project: str,
         environment: str,
-        defaults: Mapping[str, bool],
+        defaults: Mapping[str, FlagValue],
         source: RulesSource,
         poll_seconds: float = DEFAULT_POLL_SECONDS,
         initial: object = None,

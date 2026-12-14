@@ -3,8 +3,8 @@
  * project and environment, refreshed by conditional polling, and answers `isEnabled` synchronously.
  * Runtime-neutral: Workers, Node, Bun and Deno (no Node APIs, no logging).
  */
-import { ENVIRONMENT_RE, PROJECT_RE, type RulesDocument } from "../contract.js";
-import { isEnabledSync } from "../rollout.js";
+import { ENVIRONMENT_RE, PROJECT_RE, type FlagValue, type RulesDocument } from "../contract.js";
+import { isEnabledSync, variantValueSync } from "../rollout.js";
 import { parseRules } from "../rules.js";
 import { MAX_BACKOFF_MS, backoffDelay } from "./backoff.js";
 import type { SwitchSource } from "./sources.js";
@@ -24,7 +24,7 @@ export const DEFAULT_POLL_MS = 60_000;
 export const MIN_POLL_MS = 15_000;
 export { MAX_BACKOFF_MS };
 
-export interface SwitchBackendOptions<D extends Record<string, boolean>> {
+export interface SwitchBackendOptions<D extends Record<string, FlagValue>> {
   project: string;
   environment: string;
   /** What each flag answers until rules arrive, and for a flag the rules do not mention. */
@@ -37,11 +37,20 @@ export interface SwitchBackendOptions<D extends Record<string, boolean>> {
   fetch?: typeof fetch;
 }
 
-export interface SwitchBackend<D extends Record<string, boolean>> {
+export interface SwitchBackend<D extends Record<string, FlagValue>> {
   /** Resolves after the first load attempt, successful or not. Never rejects. */
   ready: Promise<void>;
-  /** Synchronous and local. Fail-safe: the last good rules, else `defaults`. */
+  /**
+   * Synchronous and local. Fail-safe: the last good rules, else `defaults`. Reads boolean flags
+   * only: on a multivariate flag it answers the default (`false` when that is not a boolean).
+   */
   isEnabled<K extends keyof D & string>(flag: K, key?: string): boolean;
+  /**
+   * The value of a flag, typed by `defaults`: a boolean for a boolean flag, the value of the
+   * variant for a multivariate one. A value whose kind (boolean, string, number, array, object)
+   * differs from the default's is replaced by the default. Same fail-safe rules as `isEnabled`.
+   */
+  get<K extends keyof D & string>(flag: K, key?: string): D[K];
   /** The commit of the rules in use, or undefined while only defaults answer. */
   revision(): string | undefined;
   /** Calls `fn` after each change of the rules. Returns the unsubscribe function. */
@@ -61,7 +70,15 @@ function accepted(value: unknown, project: string, environment: string): RulesDo
   }
 }
 
-export function createSwitchBackend<D extends Record<string, boolean>>(
+type Kind = "boolean" | "string" | "number" | "array" | "object" | "null";
+
+function kindOf(value: unknown): Kind {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  return typeof value === "object" ? "object" : (typeof value as Kind);
+}
+
+export function createSwitchBackend<D extends Record<string, FlagValue>>(
   options: SwitchBackendOptions<D>,
 ): SwitchBackend<D> {
   const { project, environment, defaults, source } = options;
@@ -158,8 +175,20 @@ export function createSwitchBackend<D extends Record<string, boolean>>(
     ready,
     isEnabled(flag, key) {
       const state = rules?.flags[flag];
-      if (state === undefined) return defaults[flag] ?? false;
+      if (state === undefined) {
+        const fallback = defaults[flag];
+        return typeof fallback === "boolean" ? fallback : false;
+      }
       return isEnabledSync(flag, state, key);
+    },
+    get(flag, key) {
+      const fallback = (Object.hasOwn(defaults, flag) ? defaults[flag] : false) as D[typeof flag];
+      const bool = rules?.flags[flag];
+      const variant = rules?.multivariate?.[flag];
+      const value: FlagValue | undefined =
+        bool !== undefined ? isEnabledSync(flag, bool, key) : variant !== undefined ? variantValueSync(flag, variant, key) : undefined;
+      if (value === undefined) return fallback;
+      return (kindOf(value) === kindOf(fallback) ? value : fallback) as D[typeof flag];
     },
     revision: () => rules?.revision,
     subscribe(fn) {

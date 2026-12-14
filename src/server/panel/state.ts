@@ -11,6 +11,7 @@ import {
   type PanelState,
 } from "../../contract.js";
 import { flagFindings, todayUtc, unusedSegments } from "../../flags/lifecycle.js";
+import { isMultivariateFlag } from "../../flags/multivariate.js";
 import { expandState } from "../../flags/segments.js";
 import { checkFile } from "../../flags/standalone.js";
 import { PanelFailure } from "./failure.js";
@@ -46,8 +47,15 @@ export async function loadState(api: RepoApi, instance: InstanceData, now: () =>
     for (const [flag, body] of Object.entries(data.flags)) {
       const states: PanelFlag["states"] = {};
       for (const env of data.environments) {
-        const s = body[env] as { enabled: boolean; rollout?: number; allow?: string[]; deny?: string[] };
+        const s = body[env] as { enabled: boolean; rollout?: number; allow?: string[]; deny?: string[]; serve?: string; split?: Record<string, number>; targets?: Record<string, string[]> };
         states[env] = { enabled: s.enabled, rollout: s.rollout ?? 100 };
+        if (isMultivariateFlag(body)) {
+          // A multivariate state is shown whole: the rule and the targets are edited in the panel.
+          if (s.serve !== undefined) states[env].serve = s.serve;
+          if (s.split !== undefined) states[env].split = s.split;
+          if (s.targets !== undefined && Object.values(s.targets).some((l) => l.length > 0)) states[env].targets = s.targets;
+          continue;
+        }
         // The lists are shown as counts (after expanding segments) and the segment names; they are edited in YAML, never through the panel.
         const expanded = expandState(s, data.segments);
         if (expanded.allow.length > 0) states[env].allow = expanded.allow.length;
@@ -56,6 +64,11 @@ export async function loadState(api: RepoApi, instance: InstanceData, now: () =>
         if (expanded.denySegments.length > 0) states[env].denySegments = expanded.denySegments;
       }
       const entry: PanelFlag = { description: String(body["description"]), findings: flagFindings(data, flag, today), states };
+      if (isMultivariateFlag(body)) {
+        entry.type = body["type"] as "string" | "number" | "json";
+        entry.variants = body["variants"] as NonNullable<PanelFlag["variants"]>;
+        entry.off = String(body["off"]);
+      }
       if (body["lifetime"] !== undefined) entry.lifetime = body["lifetime"] as "temporary" | "permanent";
       if (body["expires"] !== undefined) entry.expires = String(body["expires"]);
       flags[flag] = entry;

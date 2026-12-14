@@ -5,10 +5,177 @@ var FLAG_RE = /^[a-z][a-z0-9_]{0,62}$/;
 var LIST_KEY_RE = /^[\x21-\x3F\x41-\x7E]{1,128}$/;
 var MAX_LIST_KEYS = 500;
 var REVISION_RE = /^(?:[0-9a-f]{40}|local)$/;
+var MULTIVARIATE_TYPES = ["string", "number", "json"];
+var VARIANT_RE = /^[a-z][a-z0-9_]{0,30}$/;
+var MIN_VARIANTS = 2;
+var MAX_VARIANTS = 20;
+var MAX_STRING_VARIANT_LENGTH = 1e3;
+var MAX_JSON_VARIANT_BYTES = 4096;
+var MAX_VARIANT_BYTES_PER_PROJECT = 256 * 1024;
 var RULES_PATH = "/v1/rules";
 var RULES_SCHEMA_VERSION = 1;
 var DEFAULT_SNAPSHOT_BRANCH = "switch-snapshot";
 var REPOSITORY_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
+
+// src/rules.ts
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function listProblems(name, value) {
+  if (!Array.isArray(value)) return [`${name} must be an array`];
+  const problems = [];
+  if (value.length > MAX_LIST_KEYS) problems.push(`${name} holds more than ${MAX_LIST_KEYS} keys`);
+  const seen = /* @__PURE__ */ new Set();
+  for (const key of value) {
+    if (typeof key !== "string" || !LIST_KEY_RE.test(key)) {
+      problems.push(`${name} has a key that is not 1 to 128 printable ASCII characters without "@"`);
+      break;
+    }
+    if (seen.has(key)) {
+      problems.push(`${name} repeats a key`);
+      break;
+    }
+    seen.add(key);
+  }
+  return problems;
+}
+function stateProblems(state) {
+  if (!isRecord(state) || typeof state["enabled"] !== "boolean" || !Number.isInteger(state["rollout"]) || state["rollout"] < 0 || state["rollout"] > 100) {
+    return ["not a valid state"];
+  }
+  const problems = [];
+  for (const list of ["allow", "deny"]) {
+    if (state[list] !== void 0) problems.push(...listProblems(list, state[list]));
+  }
+  if (problems.length === 0 && Array.isArray(state["allow"]) && Array.isArray(state["deny"])) {
+    const deny = new Set(state["deny"]);
+    if (state["allow"].some((k) => deny.has(k))) problems.push("a key is in both allow and deny");
+  }
+  return problems;
+}
+var encoder = new TextEncoder();
+function jsonBytes(value) {
+  return encoder.encode(JSON.stringify(value)).length;
+}
+function variantValueProblems(type, name, value) {
+  if (type === "string") {
+    if (typeof value !== "string") return [`variant "${name}" must be a string`];
+    if ([...value].length > MAX_STRING_VARIANT_LENGTH) return [`variant "${name}" is longer than ${MAX_STRING_VARIANT_LENGTH} characters`];
+    return [];
+  }
+  if (type === "number") {
+    if (typeof value !== "number") return [`variant "${name}" must be a number`];
+    if (!Number.isFinite(value)) return [`variant "${name}" must be a finite number`];
+    return [];
+  }
+  if (!isRecord(value) && !Array.isArray(value)) return [`variant "${name}" must be a JSON object or array`];
+  if (jsonBytes(value) > MAX_JSON_VARIANT_BYTES) return [`variant "${name}" is larger than ${MAX_JSON_VARIANT_BYTES} bytes in compact form`];
+  return [];
+}
+var MULTIVARIATE_MEMBERS = ["type", "variants", "off", "enabled", "serve", "split", "targets"];
+function definitionProblems(type, variants, off) {
+  const problems = [];
+  const names = [];
+  if (!isRecord(variants)) problems.push("variants must be an object");
+  else {
+    names.push(...Object.keys(variants));
+    if (names.length < MIN_VARIANTS || names.length > MAX_VARIANTS) {
+      problems.push(`variants must hold ${MIN_VARIANTS} to ${MAX_VARIANTS} entries (found ${names.length})`);
+    }
+    for (const name of names) {
+      if (!VARIANT_RE.test(name)) problems.push(`variant name "${name}" must match ${VARIANT_RE.source}`);
+      problems.push(...variantValueProblems(type, name, variants[name]));
+    }
+  }
+  if (typeof off !== "string") problems.push("off is required and names a variant");
+  else if (!names.includes(off)) problems.push(`off "${off}" is not a variant`);
+  return problems;
+}
+function stateRuleProblems(state, names) {
+  const problems = [];
+  for (const member of Object.keys(state)) {
+    if (["rollout", "allow", "deny"].includes(member)) problems.push(`a multivariate state cannot have ${member}; use serve, split or targets`);
+    else if (!MULTIVARIATE_MEMBERS.includes(member)) problems.push(`unknown member "${member}"`);
+  }
+  if (typeof state["enabled"] !== "boolean") problems.push("enabled must be a boolean");
+  const serve = state["serve"];
+  const split = state["split"];
+  if (serve !== void 0) {
+    if (typeof serve !== "string") problems.push("serve must name a variant");
+    else if (!names.includes(serve)) problems.push(`serve "${serve}" is not a variant`);
+  }
+  if (serve !== void 0 && split !== void 0) problems.push("a state cannot have both serve and split");
+  if (state["enabled"] === true && serve === void 0 && split === void 0) problems.push("an enabled state needs serve or split");
+  if (split !== void 0) {
+    if (!isRecord(split)) problems.push("split must map variant names to weights");
+    else {
+      let sum = 0;
+      for (const [name, weight] of Object.entries(split)) {
+        if (!names.includes(name)) problems.push(`split names "${name}", which is not a variant`);
+        if (!Number.isInteger(weight) || weight < 0 || weight > 100) {
+          problems.push(`split weight of "${name}" must be an integer from 0 to 100`);
+        } else sum += weight;
+      }
+      if (sum !== 100) problems.push(`split weights must sum to 100 (found ${sum})`);
+    }
+  }
+  const targets = state["targets"];
+  if (targets !== void 0) {
+    if (!isRecord(targets)) problems.push("targets must map variant names to key lists");
+    else {
+      const owner = /* @__PURE__ */ new Map();
+      for (const [name, keys] of Object.entries(targets)) {
+        if (!names.includes(name)) problems.push(`targets names "${name}", which is not a variant`);
+        const listed = listProblems(`targets.${name}`, keys);
+        problems.push(...listed);
+        if (listed.length > 0) continue;
+        for (const key of keys) {
+          const other = owner.get(key);
+          if (other !== void 0 && other !== name) problems.push(`a key is targeted at both "${other}" and "${name}"`);
+          else owner.set(key, name);
+        }
+      }
+      if (owner.size > MAX_LIST_KEYS) problems.push(`targets hold more than ${MAX_LIST_KEYS} keys`);
+    }
+  }
+  return problems;
+}
+function multivariateProblems(state) {
+  if (!isRecord(state)) return ["not a valid multivariate state"];
+  const type = state["type"];
+  if (typeof type !== "string" || !MULTIVARIATE_TYPES.includes(type)) return [`type must be one of ${MULTIVARIATE_TYPES.join(", ")}`];
+  const variants = state["variants"];
+  const names = isRecord(variants) ? Object.keys(variants) : [];
+  return [...definitionProblems(type, variants, state["off"]), ...stateRuleProblems(state, names)];
+}
+function parseRules(value) {
+  const fail = (what) => {
+    throw new Error(`invalid rules: ${what}`);
+  };
+  if (!isRecord(value)) return fail("not an object");
+  if (value["schemaVersion"] !== RULES_SCHEMA_VERSION) return fail(`unsupported schemaVersion; expected ${RULES_SCHEMA_VERSION}`);
+  if (typeof value["revision"] !== "string" || !REVISION_RE.test(value["revision"])) return fail("revision");
+  if (typeof value["project"] !== "string" || !PROJECT_RE.test(value["project"])) return fail("project");
+  if (typeof value["environment"] !== "string" || !ENVIRONMENT_RE.test(value["environment"])) return fail("environment");
+  const flags = value["flags"];
+  if (!isRecord(flags)) return fail("flags");
+  for (const [name, state] of Object.entries(flags)) {
+    if (!FLAG_RE.test(name)) return fail(`flag name "${name}"`);
+    const problems = stateProblems(state);
+    if (problems.length > 0) return fail(`state of "${name}": ${problems.join("; ")}`);
+  }
+  const variants = value["multivariate"];
+  if (variants !== void 0) {
+    if (!isRecord(variants)) return fail("multivariate");
+    for (const [name, state] of Object.entries(variants)) {
+      if (!FLAG_RE.test(name)) return fail(`flag name "${name}"`);
+      if (Object.hasOwn(flags, name)) return fail(`"${name}" is in both flags and multivariate`);
+      const problems = multivariateProblems(state);
+      if (problems.length > 0) return fail(`state of "${name}": ${problems.join("; ")}`);
+    }
+  }
+  return value;
+}
 
 // src/client/sha256.ts
 var SHA256_K = new Uint32Array([
@@ -126,7 +293,7 @@ function sha256HexSync(text) {
 }
 
 // src/rollout.ts
-var encoder = new TextEncoder();
+var encoder2 = new TextEncoder();
 function bucketSync(flag, key) {
   return parseInt(sha256HexSync(`${flag}:${key}`).slice(0, 8), 16) % 100;
 }
@@ -140,60 +307,30 @@ function isEnabledSync(flag, state, key) {
   if (key === void 0) return false;
   return bucketSync(flag, key) < state.rollout;
 }
-
-// src/rules.ts
-function isRecord(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function listProblems(name, value) {
-  if (!Array.isArray(value)) return [`${name} must be an array`];
-  const problems = [];
-  if (value.length > MAX_LIST_KEYS) problems.push(`${name} holds more than ${MAX_LIST_KEYS} keys`);
-  const seen = /* @__PURE__ */ new Set();
-  for (const key of value) {
-    if (typeof key !== "string" || !LIST_KEY_RE.test(key)) {
-      problems.push(`${name} has a key that is not 1 to 128 printable ASCII characters without "@"`);
-      break;
+function chooseVariant(state, key, bucketOf) {
+  if (!state.enabled) return state.off;
+  if (key !== void 0 && state.targets) {
+    for (const name of Object.keys(state.targets).sort()) {
+      if (state.targets[name]?.includes(key)) return name;
     }
-    if (seen.has(key)) {
-      problems.push(`${name} repeats a key`);
-      break;
+  }
+  if (state.split) {
+    if (key === void 0) return state.off;
+    const b = bucketOf();
+    let cumulative = 0;
+    for (const name of Object.keys(state.split).sort()) {
+      cumulative += state.split[name] ?? 0;
+      if (cumulative > b) return name;
     }
-    seen.add(key);
+    return state.off;
   }
-  return problems;
+  return state.serve ?? state.off;
 }
-function stateProblems(state) {
-  if (!isRecord(state) || typeof state["enabled"] !== "boolean" || !Number.isInteger(state["rollout"]) || state["rollout"] < 0 || state["rollout"] > 100) {
-    return ["not a valid state"];
-  }
-  const problems = [];
-  for (const list of ["allow", "deny"]) {
-    if (state[list] !== void 0) problems.push(...listProblems(list, state[list]));
-  }
-  if (problems.length === 0 && Array.isArray(state["allow"]) && Array.isArray(state["deny"])) {
-    const deny = new Set(state["deny"]);
-    if (state["allow"].some((k) => deny.has(k))) problems.push("a key is in both allow and deny");
-  }
-  return problems;
+function variantNameSync(flag, state, key) {
+  return chooseVariant(state, key, () => bucketSync(flag, key));
 }
-function parseRules(value) {
-  const fail = (what) => {
-    throw new Error(`invalid rules: ${what}`);
-  };
-  if (!isRecord(value)) return fail("not an object");
-  if (value["schemaVersion"] !== RULES_SCHEMA_VERSION) return fail(`unsupported schemaVersion; expected ${RULES_SCHEMA_VERSION}`);
-  if (typeof value["revision"] !== "string" || !REVISION_RE.test(value["revision"])) return fail("revision");
-  if (typeof value["project"] !== "string" || !PROJECT_RE.test(value["project"])) return fail("project");
-  if (typeof value["environment"] !== "string" || !ENVIRONMENT_RE.test(value["environment"])) return fail("environment");
-  const flags = value["flags"];
-  if (!isRecord(flags)) return fail("flags");
-  for (const [name, state] of Object.entries(flags)) {
-    if (!FLAG_RE.test(name)) return fail(`flag name "${name}"`);
-    const problems = stateProblems(state);
-    if (problems.length > 0) return fail(`state of "${name}": ${problems.join("; ")}`);
-  }
-  return value;
+function variantValueSync(flag, state, key) {
+  return state.variants[variantNameSync(flag, state, key)];
 }
 
 // src/backend/backoff.ts
@@ -206,7 +343,7 @@ function backoffDelay(failures, pollMs, retryAfterMs) {
 }
 
 // src/backend/auth.ts
-var encoder2 = new TextEncoder();
+var encoder3 = new TextEncoder();
 function base64url(bytes) {
   let binary = "";
   for (const b of bytes) binary += String.fromCharCode(b);
@@ -268,10 +405,10 @@ async function importKey(pem) {
 }
 async function signJwt(key, appId, nowMs) {
   const iat = Math.floor(nowMs / 1e3) - 60;
-  const header = base64url(encoder2.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
-  const payload = base64url(encoder2.encode(JSON.stringify({ iat, exp: iat + 60 + 540, iss: String(appId) })));
+  const header = base64url(encoder3.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+  const payload = base64url(encoder3.encode(JSON.stringify({ iat, exp: iat + 60 + 540, iss: String(appId) })));
   const data = `${header}.${payload}`;
-  const signature = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, encoder2.encode(data)));
+  const signature = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, encoder3.encode(data)));
   return `${data}.${base64url(signature)}`;
 }
 var REFRESH_MARGIN_MS = 5 * 60 * 1e3;
@@ -452,6 +589,11 @@ function accepted(value, project, environment) {
     return void 0;
   }
 }
+function kindOf(value) {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  return typeof value === "object" ? "object" : typeof value;
+}
 function createSwitchBackend(options) {
   const { project, environment, defaults, source } = options;
   if (!PROJECT_RE.test(project)) throw new Error(`switch backend: invalid project "${project}"`);
@@ -534,8 +676,19 @@ function createSwitchBackend(options) {
     ready,
     isEnabled(flag, key) {
       const state = rules?.flags[flag];
-      if (state === void 0) return defaults[flag] ?? false;
+      if (state === void 0) {
+        const fallback = defaults[flag];
+        return typeof fallback === "boolean" ? fallback : false;
+      }
       return isEnabledSync(flag, state, key);
+    },
+    get(flag, key) {
+      const fallback = Object.hasOwn(defaults, flag) ? defaults[flag] : false;
+      const bool = rules?.flags[flag];
+      const variant = rules?.multivariate?.[flag];
+      const value = bool !== void 0 ? isEnabledSync(flag, bool, key) : variant !== void 0 ? variantValueSync(flag, variant, key) : void 0;
+      if (value === void 0) return fallback;
+      return kindOf(value) === kindOf(fallback) ? value : fallback;
     },
     revision: () => rules?.revision,
     subscribe(fn) {

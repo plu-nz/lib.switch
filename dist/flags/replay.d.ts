@@ -21,6 +21,10 @@ export type FlagOp = {
     environment: string;
     enabled?: boolean;
     rollout?: number;
+    /** Multivariate flags: the variant served, or the weights (one of the two), and the whole `targets` map. */
+    serve?: string;
+    split?: Record<string, number>;
+    targets?: Record<string, string[]>;
 };
 /** `main` changed what the pull request changes, to something else: nothing can be merged by guessing. */
 export declare class ReplayConflict extends Error {

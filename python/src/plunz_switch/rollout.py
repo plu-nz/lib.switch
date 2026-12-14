@@ -9,7 +9,7 @@ from typing import Any
 
 _KEY_RE = re.compile(r"[\x21-\x7E]{1,128}")
 
-__all__ = ["bucket", "evaluate", "is_enabled", "is_valid_key"]
+__all__ = ["bucket", "evaluate", "is_enabled", "is_valid_key", "variant_name", "variant_value"]
 
 
 def is_valid_key(key: object) -> bool:
@@ -43,6 +43,39 @@ def is_enabled(flag: str, state: Mapping[str, Any], key: str | None = None) -> b
     if key is None:
         return False
     return bucket(flag, key) < int(rollout)
+
+
+def variant_name(flag: str, state: Mapping[str, Any], key: str | None = None) -> str:
+    """The variant a multivariate state serves (see docs/contract.md, "Flag types").
+
+    A disabled state serves ``off``; a key in ``targets[v]`` serves ``v``; a ``split`` serves
+    ``off`` without a key and otherwise the first variant, in ascending code-point order of the
+    names, whose cumulative weight exceeds the key's bucket; else ``serve``.
+    """
+    if not state["enabled"]:
+        return str(state["off"])
+    targets = state.get("targets")
+    if key is not None and targets:
+        for name in sorted(targets):
+            if key in targets[name]:
+                return str(name)
+    split = state.get("split")
+    if split is not None:
+        if key is None:
+            return str(state["off"])
+        slot = bucket(flag, key)
+        cumulative = 0
+        for name in sorted(split):
+            cumulative += int(split[name])
+            if cumulative > slot:
+                return str(name)
+        return str(state["off"])
+    return str(state.get("serve", state["off"]))
+
+
+def variant_value(flag: str, state: Mapping[str, Any], key: str | None = None) -> Any:
+    """The value a multivariate state evaluates to: the value of the variant, never its name."""
+    return state["variants"][variant_name(flag, state, key)]
 
 
 def evaluate(flags: Mapping[str, Mapping[str, Any]], key: str | None = None) -> dict[str, bool]:

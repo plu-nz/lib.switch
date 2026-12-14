@@ -37,6 +37,17 @@
       "additionalProperties": {
         "$ref": "#/$defs/flag"
       }
+    },
+    "multivariate": {
+      "type": "object",
+      "description": "Multivariate flags (0.9): a name is never also in flags. Absent when the environment has none.",
+      "maxProperties": 200,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{0,62}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/multivariate"
+      }
     }
   },
   "$defs": {
@@ -71,6 +82,67 @@
       "items": {
         "type": "string",
         "pattern": "^[\\x21-\\x3F\\x41-\\x7E]{1,128}$"
+      }
+    },
+    "multivariate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "variants",
+        "off",
+        "enabled"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "string",
+            "number",
+            "json"
+          ]
+        },
+        "variants": {
+          "type": "object",
+          "minProperties": 2,
+          "maxProperties": 20,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,30}$"
+          }
+        },
+        "off": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,30}$"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "serve": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,30}$"
+        },
+        "split": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 20,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,30}$"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "targets": {
+          "type": "object",
+          "maxProperties": 20,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,30}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/keys"
+          }
+        }
       }
     }
   }

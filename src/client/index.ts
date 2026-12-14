@@ -7,7 +7,7 @@ import {
   KEY_RE,
 } from "../contract.js";
 import { sha256HexSync } from "./sha256.js";
-import type { SwitchCache, SwitchClient, SwitchClientOptions } from "../contract.js";
+import type { FlagValue, SwitchCache, SwitchClient, SwitchClientOptions } from "../contract.js";
 
 export type { SwitchCache, SwitchClient, SwitchClientOptions } from "../contract.js";
 
@@ -54,18 +54,35 @@ function write(store: Store, name: string, value: string): void {
   }
 }
 
-/** Every boolean the server sent; filtering by `defaults` happens only in `get`. */
-function booleans(raw: unknown): Record<string, boolean> {
-  const out: Record<string, boolean> = {};
-  if (raw && typeof raw === "object") {
+type Kind = "boolean" | "string" | "number" | "array" | "object";
+
+/** The kind of a flag value, or undefined for `null` and anything that is not JSON. */
+function kindOf(value: unknown): Kind | undefined {
+  if (typeof value === "boolean") return "boolean";
+  if (typeof value === "string") return "string";
+  if (typeof value === "number") return Number.isFinite(value) ? "number" : undefined;
+  if (Array.isArray(value)) return "array";
+  if (value !== null && typeof value === "object") return "object";
+  return undefined;
+}
+
+/** Every value the server sent that is a boolean, string, number, array or object; filtering by `defaults` happens only in `get`. */
+function values(raw: unknown): Record<string, FlagValue> {
+  const out: Record<string, FlagValue> = {};
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
     for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-      if (typeof v === "boolean") out[k] = v;
+      if (kindOf(v) !== undefined) out[k] = v as FlagValue;
     }
   }
   return out;
 }
 
-export function createSwitchClient<D extends Record<string, boolean>>(
+/** Equality of two flag values (deep for arrays and objects). */
+function same(a: FlagValue | undefined, b: FlagValue | undefined): boolean {
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
+}
+
+export function createSwitchClient<D extends Record<string, FlagValue>>(
   options: SwitchClientOptions<D>,
 ): SwitchClient<D> {
   const defaults = options.defaults;
@@ -78,7 +95,7 @@ export function createSwitchClient<D extends Record<string, boolean>>(
   const store: Store = options.storage ?? (options.storage === null ? memoryStore() : defaultStore());
   const doFetch: typeof fetch = options.fetch ?? ((...args) => globalThis.fetch(...args));
 
-  let overlay: Record<string, boolean> = {};
+  let overlay: Record<string, FlagValue> = {};
   let etag = "";
   let revision = "";
   let failures = 0;
@@ -93,13 +110,17 @@ export function createSwitchClient<D extends Record<string, boolean>>(
   const fingerprint = token ? sha256HexSync(`${baseUrl}\n${token}`).slice(0, 32) : "";
   const cacheName = `${CACHE_STORAGE_NAME}:${fingerprint}`;
 
-  function resolved(flags: Record<string, boolean>, k: string): boolean {
-    return Object.hasOwn(flags, k) ? (flags[k] as boolean) : (defaults[k] as boolean);
+  /** The server's value when its kind matches the default's, else the default. */
+  function resolved(flags: Record<string, FlagValue>, k: string): FlagValue {
+    const fallback = defaults[k] as FlagValue;
+    if (!Object.hasOwn(flags, k)) return fallback;
+    const value = flags[k] as FlagValue;
+    return kindOf(value) === kindOf(fallback) ? value : fallback;
   }
 
   /** True when any flag listed in `defaults` resolves differently. */
-  function differs(a: Record<string, boolean>, b: Record<string, boolean>): boolean {
-    return Object.keys(defaults).some((k) => resolved(a, k) !== resolved(b, k));
+  function differs(a: Record<string, FlagValue>, b: Record<string, FlagValue>): boolean {
+    return Object.keys(defaults).some((k) => !same(resolved(a, k), resolved(b, k)));
   }
 
   function notify(): void {
@@ -118,7 +139,7 @@ export function createSwitchClient<D extends Record<string, boolean>>(
       try {
         const cache = JSON.parse(raw) as Partial<SwitchCache>;
         if (cache && typeof cache === "object" && typeof cache.etag === "string") {
-          overlay = booleans(cache.flags);
+          overlay = values(cache.flags);
           etag = cache.etag;
           revision = typeof cache.revision === "string" ? cache.revision : "";
         }
@@ -228,7 +249,7 @@ export function createSwitchClient<D extends Record<string, boolean>>(
     }
     try {
       const body = (await res.json()) as { flags?: unknown; revision?: unknown };
-      const flags = booleans(body.flags);
+      const flags = values(body.flags);
       const newEtag = res.headers.get("ETag") ?? "";
       const newRevision = typeof body.revision === "string" ? body.revision : "";
       const changed = differs(overlay, flags);
@@ -286,8 +307,8 @@ export function createSwitchClient<D extends Record<string, boolean>>(
   return {
     get(k) {
       const name = k as string;
-      if (!Object.hasOwn(defaults, name)) return false;
-      return resolved(overlay, name);
+      if (!Object.hasOwn(defaults, name)) return false as D[typeof k];
+      return resolved(overlay, name) as D[typeof k];
     },
     subscribe(fn) {
       listeners.add(fn);

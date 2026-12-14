@@ -6,6 +6,10 @@ Vitest suites, run with `pnpm test`.
 - [rollout.test.ts](rollout.test.ts): vectors, evaluation rules, ETag and `If-None-Match` handling, name patterns.
 - [compiler.test.ts](compiler.test.ts): golden snapshot, schema violations, cross-checks, revision precedence, CLI, and `set` formatting preservation.
 - [lifecycle-segments.test.ts](lifecycle-segments.test.ts): 0.8: a 0.7 file compiles byte-identically, lifecycle fields, reserved names, segment expansion and its errors, `switch check` findings on a fixed clock, and `switch set` preserving references.
+- [multivariate.test.ts](multivariate.test.ts): 0.9: the `multivariate` vectors and `multivariateInstance`, compile, every error, rules and schema parity, snapshots (`schemaVersion` 2 byte for byte without multivariate flags, 3 with).
+- [multivariate-sdk.test.ts](multivariate-sdk.test.ts): client `get` typing and kind matching, backend `get`.
+- [compat-0.8.test.ts](compat-0.8.test.ts): the unchanged 0.8.0 client and backend bundles ([fixtures/v0.8/](fixtures/v0.8/README.md)) against a 0.9 instance.
+- [multivariate-editing.test.ts](multivariate-editing.test.ts): 0.9 editing: `setFlag` and `createFlag` on multivariate flags, replay, the panel API (state, serve, split, targets, create, pull request update), `switch set --serve/--split`, the toggle workflow.
 - [conformance.ts](conformance.ts): the HTTP API suite, parameterized by a runtime adapter: auth, isolation, ETag and 304, keys, rollout distribution, CORS, routing, reserved paths, logging. Not a test file itself.
 - [cloudflare.test.ts](cloudflare.test.ts): runs the conformance suite on the Cloudflare adapter.
 - [server.test.ts](server.test.ts): `createSwitchApp` and its `secret` option.

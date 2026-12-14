@@ -7,8 +7,9 @@ export interface FlagsFile {
     /** Named segments of rollout keys (0.8). Absent when the file has none. */
     segments?: Segments;
     /**
-     * Flag name to its body: `description`, optional `lifetime` and `expires`, and one state per
-     * environment. `allow` and `deny` still hold segment references; see `expandState`.
+     * Flag name to its body: `description`, optional `lifetime` and `expires`, for multivariate flags
+     * `type`, `variants` and `off`, and one state per environment. `allow`, `deny` and `targets` still
+     * hold segment references; see `expandState`.
      */
     flags: Record<string, Record<string, unknown>>;
 }
@@ -41,6 +42,8 @@ export declare function reservedEnvironmentProblems(names: unknown, path: string
  * `checkFileWith` and `compile.ts`.
  */
 export declare function parseFlagsTextWith(validate: SchemaValidator, text: string): ParseResult;
+/** Keys of a flag body that are not environments. */
+export declare const FLAG_FIELDS: readonly string[];
 export type CheckFile = (file: SourceFile) => {
     data?: FlagsFile;
     problems: string[];

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from typing import Any, NotRequired, TypedDict
 
@@ -14,8 +15,15 @@ PROJECT_RE = re.compile(r"[a-z][a-z0-9]{0,30}")
 ENVIRONMENT_RE = PROJECT_RE
 _FLAG_RE = re.compile(r"[a-z][a-z0-9_]{0,62}")
 _LIST_KEY_RE = re.compile(r"[\x21-\x3F\x41-\x7E]{1,128}")
+_VARIANT_RE = re.compile(r"[a-z][a-z0-9_]{0,30}")
+MIN_VARIANTS = 2
+MAX_VARIANTS = 20
+MAX_STRING_VARIANT_LENGTH = 1000
+MAX_JSON_VARIANT_BYTES = 4096
+_MULTIVARIATE_TYPES = ("string", "number", "json")
+_MULTIVARIATE_MEMBERS = ("type", "variants", "off", "enabled", "serve", "split", "targets")
 
-__all__ = ["RuleState", "Rules", "parse_rules", "parse_rules_text"]
+__all__ = ["MultivariateState", "RuleState", "Rules", "parse_rules", "parse_rules_text"]
 
 
 class RuleState(TypedDict):
@@ -25,12 +33,25 @@ class RuleState(TypedDict):
     deny: NotRequired[list[str]]
 
 
+class MultivariateState(TypedDict):
+    """The state of a string, number or json flag, self-contained (0.9)."""
+
+    type: str
+    variants: dict[str, Any]
+    off: str
+    enabled: bool
+    serve: NotRequired[str]
+    split: NotRequired[dict[str, int]]
+    targets: NotRequired[dict[str, list[str]]]
+
+
 class Rules(TypedDict):
     schemaVersion: int
     revision: str
     project: str
     environment: str
     flags: dict[str, RuleState]
+    multivariate: NotRequired[dict[str, MultivariateState]]
 
 
 def _is_int(value: object) -> bool:
@@ -65,6 +86,90 @@ def _state_problem(state: object) -> str | None:
             return problem
     if set(state.get("allow", ())) & set(state.get("deny", ())):
         return "a key is in both allow and deny"
+    return None
+
+
+def _variant_value_problem(kind: str, name: str, value: object) -> str | None:
+    if kind == "string":
+        if not isinstance(value, str):
+            return f'variant "{name}" must be a string'
+        if len(value) > MAX_STRING_VARIANT_LENGTH:
+            return f'variant "{name}" is longer than {MAX_STRING_VARIANT_LENGTH} characters'
+        return None
+    if kind == "number":
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            return f'variant "{name}" must be a number'
+        if not math.isfinite(value):
+            return f'variant "{name}" must be a finite number'
+        return None
+    if not isinstance(value, dict | list):
+        return f'variant "{name}" must be a JSON object or array'
+    size = len(json.dumps(value, separators=(",", ":"), ensure_ascii=False).encode())
+    if size > MAX_JSON_VARIANT_BYTES:
+        return f'variant "{name}" is larger than {MAX_JSON_VARIANT_BYTES} bytes in compact form'
+    return None
+
+
+def _multivariate_problem(state: object) -> str | None:
+    """The first problem of a multivariate state (worded like the TypeScript validator), or None."""
+    if not isinstance(state, dict):
+        return "not a valid multivariate state"
+    kind = state.get("type")
+    if not isinstance(kind, str) or kind not in _MULTIVARIATE_TYPES:
+        return "type must be one of string, number, json"
+    for member in state:
+        if member in ("rollout", "allow", "deny"):
+            return f"a multivariate state cannot have {member}"
+        if member not in _MULTIVARIATE_MEMBERS:
+            return f'unknown member "{member}"'
+    if not isinstance(state.get("enabled"), bool):
+        return "enabled must be a boolean"
+    variants = state.get("variants")
+    if not isinstance(variants, dict):
+        return "variants must be an object"
+    if not MIN_VARIANTS <= len(variants) <= MAX_VARIANTS:
+        return f"variants must hold {MIN_VARIANTS} to {MAX_VARIANTS} entries"
+    for name, value in variants.items():
+        if _VARIANT_RE.fullmatch(name) is None:
+            return f'variant name "{name}" is not valid'
+        if problem := _variant_value_problem(kind, name, value):
+            return problem
+    off = state.get("off")
+    if not isinstance(off, str) or off not in variants:
+        return "off must name a variant"
+    serve = state.get("serve")
+    split = state.get("split")
+    if serve is not None and (not isinstance(serve, str) or serve not in variants):
+        return "serve must name a variant"
+    if serve is not None and split is not None:
+        return "a state cannot have both serve and split"
+    if state["enabled"] and serve is None and split is None:
+        return "an enabled state needs serve or split"
+    if split is not None:
+        if not isinstance(split, dict):
+            return "split must map variant names to weights"
+        for name, weight in split.items():
+            if name not in variants:
+                return f'split names "{name}", which is not a variant'
+            if not _is_int(weight) or not 0 <= weight <= 100:
+                return f'split weight of "{name}" must be an integer from 0 to 100'
+        if sum(split.values()) != 100:
+            return "split weights must sum to 100"
+    targets = state.get("targets")
+    if targets is not None:
+        if not isinstance(targets, dict):
+            return "targets must map variant names to key lists"
+        owner: dict[str, str] = {}
+        for name, keys in targets.items():
+            if name not in variants:
+                return f'targets names "{name}", which is not a variant'
+            if problem := _list_problem(f"targets.{name}", keys):
+                return problem
+            for key in keys:
+                if owner.setdefault(key, name) != name:
+                    return f'a key is targeted at both "{owner[key]}" and "{name}"'
+        if len(owner) > MAX_LIST_KEYS:
+            return f"targets hold more than {MAX_LIST_KEYS} keys"
     return None
 
 
@@ -105,6 +210,18 @@ def parse_rules(value: object) -> Rules:
         "environment": value["environment"],
         "flags": flags,
     }
+    multivariate = value.get("multivariate")
+    if multivariate is not None:
+        if not isinstance(multivariate, dict):
+            raise fail("multivariate")
+        for name, state in multivariate.items():
+            if _FLAG_RE.fullmatch(name) is None:
+                raise fail(f'flag name "{name}"')
+            if name in flags:
+                raise fail(f'"{name}" is in both flags and multivariate')
+            if problem := _multivariate_problem(state):
+                raise fail(f'state of "{name}": {problem}')
+        rules["multivariate"] = multivariate
     return rules
 
 

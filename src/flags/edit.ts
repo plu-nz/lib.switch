@@ -7,6 +7,7 @@
 import { isMap, isScalar, parseDocument, type YAMLMap } from "yaml";
 import { FLAG_RE, MAX_DESCRIPTION_LENGTH, MAX_FLAGS_PER_PROJECT, PROJECT_RE } from "../contract.js";
 import { CompileError } from "./errors.js";
+import { isMultivariateFlag } from "./multivariate.js";
 import type { CheckFile, FlagsFile } from "./parse.js";
 
 interface Edit {
@@ -66,12 +67,54 @@ export interface SetOptions {
   flag: string;
   enabled?: boolean | undefined;
   rollout?: number | undefined;
+  /** Multivariate flags: the variant served (replaces a `split`). */
+  serve?: string | undefined;
+  /** Multivariate flags: weights per variant, summing to 100 (replaces a `serve`). */
+  split?: Record<string, number> | undefined;
+  /** Multivariate flags: the whole `targets` map (variant to keys and `@segment` references); `{}` removes it. */
+  targets?: Record<string, string[]> | undefined;
 }
 
-/** Changes `enabled` and/or `rollout` for one flag and environment, and re-validates the result. */
+// ---- text of a multivariate state ---------------------------------------------------------------
+
+/** A multivariate state as written in a flags file. */
+export interface MultivariateStateInput {
+  enabled: boolean;
+  serve?: string | undefined;
+  split?: Record<string, number> | undefined;
+  targets?: Record<string, string[]> | undefined;
+}
+
+/** A variant name as a YAML scalar: plain, unless YAML would read it as a boolean or null. */
+function nameText(name: string): string {
+  return /^(true|false|null)$/.test(name) ? JSON.stringify(name) : name;
+}
+
+/** The canonical flow text of a multivariate state: `{ enabled: true, split: { a: 50, b: 50 }, targets: { a: ["k"] } }`. */
+export function multivariateStateText(state: MultivariateStateInput): string {
+  if (state.serve !== undefined && state.split !== undefined) {
+    throw new CompileError(["a state cannot have both serve and split"]);
+  }
+  const parts = [`enabled: ${state.enabled}`];
+  if (state.serve !== undefined) parts.push(`serve: ${nameText(state.serve)}`);
+  if (state.split !== undefined) {
+    parts.push(`split: { ${Object.entries(state.split).map(([name, weight]) => `${nameText(name)}: ${weight}`).join(", ")} }`);
+  }
+  const targets = Object.entries(state.targets ?? {}).filter(([, keys]) => keys.length > 0);
+  if (targets.length > 0) {
+    parts.push(`targets: { ${targets.map(([name, keys]) => `${nameText(name)}: [${keys.map((k) => JSON.stringify(k)).join(", ")}]`).join(", ")} }`);
+  }
+  return `{ ${parts.join(", ")} }`;
+}
+
+/** Changes `enabled`, `rollout` (boolean flags), `serve`, `split` and `targets` (multivariate flags) of one flag and environment, and re-validates the result. */
 export function setFlagWith(check: CheckFile, text: string, opts: SetOptions): string {
-  if (opts.enabled === undefined && opts.rollout === undefined) {
-    throw new CompileError(["nothing to set: pass --enabled and/or --rollout"]);
+  const variantEdit = opts.serve !== undefined || opts.split !== undefined || opts.targets !== undefined;
+  if (opts.enabled === undefined && opts.rollout === undefined && !variantEdit) {
+    throw new CompileError(["nothing to set: pass --enabled, --rollout, --serve, --split or --targets"]);
+  }
+  if (opts.serve !== undefined && opts.split !== undefined) {
+    throw new CompileError(["pass either --serve or --split, not both"]);
   }
   if (opts.rollout !== undefined && !(Number.isInteger(opts.rollout) && opts.rollout >= 0 && opts.rollout <= 100)) {
     throw new CompileError(["--rollout must be an integer from 0 to 100"]);
@@ -83,9 +126,29 @@ export function setFlagWith(check: CheckFile, text: string, opts: SetOptions): s
   if (!Object.hasOwn(before.flags, opts.flag)) {
     throw new CompileError([`${opts.name}: unknown flag "${opts.flag}"`]);
   }
+  const body = before.flags[opts.flag] ?? {};
+  const multivariate = isMultivariateFlag(body);
+  if (multivariate && opts.rollout !== undefined) {
+    throw new CompileError([`${opts.name}: ${opts.flag} is a multivariate flag and has no rollout; use serve, split or targets`]);
+  }
+  if (!multivariate && variantEdit) {
+    throw new CompileError([`${opts.name}: ${opts.flag} is a boolean flag; serve, split and targets apply to multivariate flags`]);
+  }
   const doc = parseDocument(text, { uniqueKeys: true });
   const state = doc.getIn(["flags", opts.flag, opts.env], true);
   if (!isMap(state)) throw new CompileError([`${opts.name}: ${opts.flag}.${opts.env} is not a mapping`]);
+  if (variantEdit) {
+    // The state is rewritten whole, in the canonical flow form.
+    const range = state.range;
+    if (!range) throw new CompileError([`${opts.name}: cannot edit ${opts.flag}.${opts.env}`]);
+    const was = (body[opts.env] ?? {}) as MultivariateStateInput;
+    const rule = opts.serve !== undefined ? { serve: opts.serve } : opts.split !== undefined ? { split: opts.split } : { serve: was.serve, split: was.split };
+    const targets = opts.targets !== undefined ? opts.targets : was.targets;
+    const written = multivariateStateText({ enabled: opts.enabled ?? was.enabled, ...rule, targets });
+    const next = applyEdits(text, [{ at: range[0], end: state.flow ? range[1] : nodeEndOf(text, range[1]), text: written }]);
+    validated(check, opts.name, next);
+    return next;
+  }
   const edits: Edit[] = [];
   const eol = eolOf(text);
   // A new key is inserted before the first one, so a trailing `allow`/`deny` list is never in the way.
@@ -117,8 +180,12 @@ export function setFlagWith(check: CheckFile, text: string, opts: SetOptions): s
 
 export interface FlagState {
   enabled: boolean;
-  /** Integer 0 to 100; omitted means 100. */
+  /** Integer 0 to 100; omitted means 100. Boolean flags only. */
   rollout?: number | undefined;
+  /** Multivariate flags only. */
+  serve?: string | undefined;
+  split?: Record<string, number> | undefined;
+  targets?: Record<string, string[]> | undefined;
 }
 
 export interface CreateFlagOptions {
@@ -129,7 +196,11 @@ export interface CreateFlagOptions {
   /** Written after the description when given. `expires` needs `temporary`. */
   lifetime?: "temporary" | "permanent" | undefined;
   expires?: string | undefined;
-  /** Initial state per environment; missing environments are off. */
+  /** A string or number flag (0.9); JSON flags are written in YAML. Needs `variants` and `off`. */
+  type?: "string" | "number" | undefined;
+  variants?: Record<string, string | number> | undefined;
+  off?: string | undefined;
+  /** Initial state per environment; missing environments are off (and serve `off` on a multivariate flag). */
   states?: Record<string, FlagState> | undefined;
 }
 
@@ -150,6 +221,10 @@ function checkDescription(description: string): void {
 }
 
 function stateText(state: FlagState): string {
+  if (state.serve !== undefined || state.split !== undefined || state.targets !== undefined) {
+    if (state.rollout !== undefined) throw new CompileError(["a multivariate state cannot have rollout"]);
+    return multivariateStateText({ enabled: state.enabled, serve: state.serve, split: state.split, targets: state.targets });
+  }
   const rollout = state.rollout;
   if (rollout !== undefined && !(Number.isInteger(rollout) && rollout >= 0 && rollout <= 100)) {
     throw new CompileError(["rollout must be an integer from 0 to 100"]);
@@ -184,7 +259,21 @@ export function createFlagWith(check: CheckFile, text: string, opts: CreateFlagO
     `${indent}  description: ${JSON.stringify(opts.description)}`,
     ...(opts.lifetime === undefined ? [] : [`${indent}  lifetime: ${opts.lifetime}`]),
     ...(opts.expires === undefined ? [] : [`${indent}  expires: ${opts.expires}`]),
-    ...before.environments.map((env) => `${indent}  ${env}: ${stateText(opts.states?.[env] ?? { enabled: false })}`),
+    ...(opts.type === undefined
+      ? []
+      : [
+          `${indent}  type: ${opts.type}`,
+          `${indent}  variants:`,
+          ...Object.entries(opts.variants ?? {}).map(
+            ([name, value]) => `${indent}    ${nameText(name)}: ${typeof value === "string" ? JSON.stringify(value) : String(value)}`,
+          ),
+          ...(opts.off === undefined ? [] : [`${indent}  off: ${nameText(opts.off)}`]),
+        ]),
+    ...before.environments.map((env) => {
+      const given = opts.states?.[env];
+      const initial = given ?? (opts.type !== undefined && opts.off !== undefined ? { enabled: false, serve: opts.off } : { enabled: false });
+      return `${indent}  ${env}: ${stateText(initial)}`;
+    }),
   ];
   const block = lines.join(eol);
   let next: string;

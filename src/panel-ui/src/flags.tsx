@@ -8,6 +8,7 @@ import { isSerious, type ProjectView } from "./filters.js";
 import { Button } from "@plunz/storybook";
 import { flagsCount, keysCount } from "./format.js";
 import type { Store } from "./store.js";
+import { VariantSummary, ruleText, targetsCount } from "./variants.js";
 export function RolloutMeter(props: { value: number }) {
   return (
     <svg class="sw-meter" aria-hidden="true" viewBox="0 0 100 4" preserveAspectRatio="none">
@@ -25,6 +26,8 @@ function EnvCell(props: {
   enabledActions: boolean;
   open: (d: Dialog) => void;
   project: string;
+  /** A multivariate flag: the cell shows the rule instead of the rollout. */
+  multivariate?: boolean;
 }) {
   const effective = () => (props.state.enabled ? props.state.rollout : 0);
   const target = (enabled: boolean): Dialog => ({ kind: "change", project: props.project, flag: props.flag, environment: props.env, enabled });
@@ -41,8 +44,10 @@ function EnvCell(props: {
           when={props.canPush}
           fallback={
             <span class="sw-env__readonly">
-              <RolloutMeter value={effective()} />
-              <span class="sw-env__pct">{props.state.rollout}%</span>
+              <Show when={!props.multivariate} fallback={<span class="sw-env__pct sw-mono">{ruleText(props.state)}</span>}>
+                <RolloutMeter value={effective()} />
+                <span class="sw-env__pct">{props.state.rollout}%</span>
+              </Show>
               <span class="sw-env__state" data-on={props.state.enabled ? "true" : "false"}>
                 {props.state.enabled ? t("flag.on") : t("flag.off")}
               </span>
@@ -53,13 +58,16 @@ function EnvCell(props: {
             type="button"
             class="sw-pct"
             data-on={props.state.enabled ? "true" : "false"}
+            data-variant={props.multivariate ? "true" : undefined}
             disabled={!props.enabledActions}
-            title={t("flag.rollout", { percent: props.state.rollout })}
-            aria-label={`${t("flag.change")} ${props.flag} / ${props.env} (${props.state.rollout}%)`}
+            title={props.multivariate ? t("flag.variantRule", { rule: ruleText(props.state) }) : t("flag.rollout", { percent: props.state.rollout })}
+            aria-label={`${t("flag.change")} ${props.flag} / ${props.env} (${props.multivariate ? ruleText(props.state) : `${props.state.rollout}%`})`}
             onClick={() => props.open(target(props.state.enabled))}
           >
-            <RolloutMeter value={effective()} />
-            <span class="sw-pct__value">{props.state.rollout}%</span>
+            <Show when={!props.multivariate} fallback={<span class="sw-pct__value">{ruleText(props.state)}</span>}>
+              <RolloutMeter value={effective()} />
+              <span class="sw-pct__value">{props.state.rollout}%</span>
+            </Show>
           </button>
           <SwitchButton
             on={props.state.enabled}
@@ -69,6 +77,11 @@ function EnvCell(props: {
           />
         </Show>
       </div>
+      <Show when={targetsCount(props.state) > 0}>
+        <div class="sw-env__meta">
+          <span class="sw-chip" title={t("flag.targets", { count: targetsCount(props.state) })}>{t("chip.targets", { count: targetsCount(props.state) })}</span>
+        </div>
+      </Show>
       <Show when={props.state.allow || props.state.deny || props.state.allowSegments || props.state.denySegments}>
         <div class="sw-env__meta">
           <Show when={props.state.allow}>
@@ -212,6 +225,7 @@ function FlagRow(props: { store: Store; state: PanelState; project: string; flag
         <h3 class="sw-flag__name">{props.flag}</h3>
         <p class="sw-flag__desc">{info().description}</p>
         <LifecycleBadges flag={info()} />
+        <VariantSummary flag={info()} />
       </div>
       <ul class="sw-envs">
         <For each={data().environments}>
@@ -222,6 +236,7 @@ function FlagRow(props: { store: Store; state: PanelState; project: string; flag
               env={env}
               state={info().states[env]!}
               serious={isSerious(props.state.environments, env)}
+              multivariate={info().type !== undefined}
               canPush={props.state.canPush}
               enabledActions={can()}
               open={props.open}

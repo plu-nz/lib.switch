@@ -4,6 +4,7 @@ The package. Parent: [../../README.md](../../README.md).
 
 - `__init__.py`: public API.
 - `rollout.py`: `bucket`, `is_enabled`, `evaluate`; mirrors `src/rollout.ts`.
+- `_values.py`: kind matching of default and value for `get`.
 - `rules.py`: rules document validation; mirrors `src/rules.ts`.
 - `backend.py`: `Backend`, `AsyncBackend`.
 - `client.py`: `Client`, `AsyncClient` (`/v1/flags`).
