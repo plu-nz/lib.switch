@@ -220,6 +220,26 @@ if backend.is_enabled("opening_csv", user_id):
 
 `prod` is marked `change: pull_request` and `emergency_off: true` in the generated config. Version 0.2 validated these fields; it does not enforce them yet.
 
+## Lifecycle and segments
+
+Flags can say how long they should live. Add `lifetime: temporary` (optionally with `expires: 2027-02-28`, a real date, allowed only with `temporary`) or `lifetime: permanent` under the flag's `description`, or set them in the panel when creating or editing a flag. `switch check` then warns, never fails, about flags that are expired (past `expires` in UTC), ready to remove (every environment is fully on with no lists, and the flag is not `permanent`; a flag that is off everywhere is not reported, because it cannot be told apart from a new one), and, as a count, flags with no `lifetime`. Permanent flags (kill switches, entitlements) never produce a warning. The panel shows the same as badges and the filters "Expired" and "Ready to remove". Neither field reaches the snapshot, `/v1/flags` or `/v1/rules`.
+
+Segments name a list of rollout keys once per project file and reference it from `allow` and `deny`:
+
+```yaml
+segments:
+  beta_testers:
+    description: Pilot stores.
+    keys: [k_9f2a, k_77c1]
+flags:
+  beta_search:
+    description: New search.
+    dev:  { enabled: true }
+    prod: { enabled: true, rollout: 0, allow: ["@beta_testers", k_aa01] }
+```
+
+The reference must be quoted, a segment cannot reference a segment, and an unused segment is a warning. The compiler expands the references, so the snapshot, the SDKs and the backends see plain keys and need no upgrade. The panel shows segment names and counts and never edits membership; edit the YAML.
+
 ## Rotate a token
 
 ```bash
@@ -233,6 +253,11 @@ It replaces that secret and prints the new token. Update the application, since 
 Change the tarball URL in `package.json` and the tag in the three `uses:` lines of `.github/workflows/` to the same new version, run `pnpm install`, commit the lockfile, and read the [changelog](../CHANGELOG.md) first (0.x minor versions may break). Verify the new tarball with `gh attestation verify` as above.
 
 Parent: [../README.md](../README.md)
+
+## Upgrading to 0.8
+- The only breaking change: the environment names `lifetime`, `expires`, `type`, `variants` and `off` are now reserved, next to `description`. `switch check` fails and names an environment that uses one; rename it in `environments`, in every flags file, and in `switch.config.yaml` (and the token secrets `SWITCH_TOKEN_<PROJECT>_<ENV>` if you provisioned them under that name). `type`, `variants` and `off` are also errors as flag keys until a later version uses them.
+- Pin `@v0.8.0` in every caller workflow and the tarball. Apps keep their SDK versions; nothing in the snapshot, `/v1/flags` or `/v1/rules` changes.
+- Optional: classify flags with `lifetime`, and move shared key lists into `segments`.
 
 ## Upgrading to 0.4.2
 - Run the checks before every deploy. In `.github/workflows/deploy.yml` add a `check` job and make `publish` need it (use the same `@v...` ref as the other jobs):

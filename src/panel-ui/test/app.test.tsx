@@ -130,7 +130,7 @@ describe("App", () => {
     await tick();
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     const items = [...root.querySelectorAll('[role="menu"] [role="menuitem"]')].map((e) => e.textContent);
-    expect(items).toEqual(["Edit description", "Delete"]);
+    expect(items).toEqual(["Edit flag", "Delete"]);
     trigger.parentElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await tick();
     expect(root.querySelector('[role="menu"]')).toBeNull();
@@ -285,5 +285,121 @@ describe("App", () => {
     await store.init();
     await tick();
     expect(root.querySelector('a[href="/panel/auth/login"]')).not.toBeNull();
+  });
+});
+
+describe("lifecycle and segments", () => {
+  const lifecycleState = () => {
+    const s = makeState();
+    const flags = s.projects["shop"]!.flags;
+    flags["checkout"]!.lifetime = "temporary";
+    flags["checkout"]!.expires = "2026-01-01";
+    flags["checkout"]!.findings = ["expired"];
+    flags["banner"]!.lifetime = "permanent";
+    flags["banner"]!.findings = ["ready_to_remove"];
+    flags["checkout"]!.states["production"] = { enabled: true, rollout: 10, allow: 3, allowSegments: ["beta_testers"], deny: 1, denySegments: ["blocked"] };
+    s.projects["shop"]!.segments = {
+      beta_testers: { description: "Pilot stores.", keys: 2, used: true },
+      idle: { description: "Nobody.", keys: 1, used: false },
+    };
+    return s;
+  };
+  it("shows lifetime, expiry and finding badges", async () => {
+    const { root } = await mount(lifecycleState());
+    const rows = [...root.querySelectorAll(".sw-flag")];
+    const checkout = rows.find((r) => r.querySelector(".sw-flag__name")?.textContent === "checkout")!;
+    expect(checkout.querySelector(".sw-flag__badges")?.textContent).toContain("Temporary until 2026-01-01");
+    expect(checkout.querySelector('[data-finding="expired"]')?.textContent).toBe("Expired");
+    const banner = rows.find((r) => r.querySelector(".sw-flag__name")?.textContent === "banner")!;
+    expect(banner.querySelector(".sw-flag__badges")?.textContent).toContain("Permanent");
+    expect(banner.querySelector('[data-finding="ready_to_remove"]')?.textContent).toBe("Ready to remove");
+  });
+  it("filters by Expired and by Ready to remove", async () => {
+    const { root } = await mount(lifecycleState());
+    click(button(root, "Expired"));
+    await tick();
+    expect([...root.querySelectorAll(".sw-flag__name")].map((e) => e.textContent)).toEqual(["checkout"]);
+    click(button(root, "Expired"));
+    await tick();
+    click(button(root, "Ready to remove"));
+    await tick();
+    expect([...root.querySelectorAll(".sw-flag__name")].map((e) => e.textContent)).toEqual(["banner"]);
+  });
+  it("shows segment names on the cells and the project's segments read only", async () => {
+    const { root } = await mount(lifecycleState());
+    const chips = [...root.querySelectorAll(".sw-env__meta .sw-chip")].map((e) => e.textContent);
+    expect(chips).toEqual(expect.arrayContaining(["3 allow", "1 deny", "@beta_testers", "@blocked"]));
+    const list = root.querySelector(".sw-segments")!;
+    expect(list.textContent).toContain("@beta_testers");
+    expect(list.textContent).toContain("2 keys");
+    expect(list.textContent).toContain("@idle");
+    expect(list.textContent).toContain("not used");
+    expect(list.querySelector("input, button")).toBeNull();
+  });
+  it("sets lifetime and expires when creating a flag", async () => {
+    const { root, api } = await mount();
+    click(button(root, "New flag"));
+    await tick();
+    const dialog = root.querySelector("dialog")!;
+    const inputs = dialog.querySelectorAll<HTMLInputElement>('input[type="text"]');
+    type(inputs[0]!, "fresh");
+    type(inputs[1]!, "Fresh flag");
+    const select = dialog.querySelector<HTMLSelectElement>("select")!;
+    expect(dialog.querySelector('input[type="date"]')).toBeNull();
+    select.value = "temporary";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    type(dialog.querySelector<HTMLInputElement>('input[type="date"]')!, "2027-02-28");
+    await tick();
+    dialog.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await tick();
+    expect(api.changes[0]).toMatchObject({ type: "create_flag", flag: "fresh", lifetime: "temporary", expires: "2027-02-28" });
+  });
+  it("edits lifetime and expires of an existing flag and sends only what changed", async () => {
+    const { root, api } = await mount(lifecycleState());
+    click(root.querySelector<HTMLButtonElement>('button[aria-label="Actions for checkout"]')!);
+    await tick();
+    click(root.querySelector<HTMLElement>('[role="menuitem"]')!);
+    await tick();
+    const dialog = root.querySelector("dialog")!;
+    const date = dialog.querySelector<HTMLInputElement>('input[type="date"]')!;
+    expect(date.value).toBe("2026-01-01");
+    type(date, "2027-06-30");
+    await tick();
+    dialog.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await tick();
+    expect(api.changes[0]).toEqual({ type: "describe_flag", project: "shop", sha: "f1", flag: "checkout", description: "New checkout", expires: "2027-06-30" });
+  });
+  it("removes both fields when the lifetime is cleared", async () => {
+    const { root, api } = await mount(lifecycleState());
+    click(root.querySelector<HTMLButtonElement>('button[aria-label="Actions for checkout"]')!);
+    await tick();
+    click(root.querySelector<HTMLElement>('[role="menuitem"]')!);
+    await tick();
+    const dialog = root.querySelector("dialog")!;
+    const select = dialog.querySelector<HTMLSelectElement>("select")!;
+    select.value = "";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await tick();
+    dialog.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await tick();
+    expect(api.changes[0]).toMatchObject({ lifetime: null, expires: null });
+  });
+  it("speaks Portuguese and Spanish", async () => {
+    for (const [locale, word] of [["pt", "Expirada"], ["es", "Vencida"]] as const) {
+      const state = lifecycleState();
+      setLocale(locale);
+      const api = fakeApi(state);
+      const store = createStore({ api, pollMs: 5 });
+      const root = document.createElement("div");
+      document.body.append(root);
+      dispose?.();
+      dispose = render(() => <App store={store} />, root);
+      await store.init();
+      await tick();
+      expect(root.querySelector('[data-finding="expired"]')?.textContent).toBe(word);
+      document.body.innerHTML = "";
+    }
+    setLocale("en");
   });
 });

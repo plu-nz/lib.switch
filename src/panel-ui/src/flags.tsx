@@ -1,12 +1,12 @@
 import { For, Show, createSignal, createUniqueId } from "solid-js";
-import type { PanelFlagState, PanelState } from "../../contract.js";
+import type { PanelFlag, PanelFlagState, PanelProject, PanelState } from "../../contract.js";
 import { SwitchButton } from "./components.js";
 import type { Dialog } from "./dialog-types.js";
 import { t } from "./i18n/index.js";
 import { IconMore, IconPencil, IconPlus, IconShield, IconTrash } from "./icons.js";
 import { isSerious, type ProjectView } from "./filters.js";
 import { Button } from "@plunz/storybook";
-import { flagsCount } from "./format.js";
+import { flagsCount, keysCount } from "./format.js";
 import type { Store } from "./store.js";
 export function RolloutMeter(props: { value: number }) {
   return (
@@ -69,7 +69,7 @@ function EnvCell(props: {
           />
         </Show>
       </div>
-      <Show when={props.state.allow || props.state.deny}>
+      <Show when={props.state.allow || props.state.deny || props.state.allowSegments || props.state.denySegments}>
         <div class="sw-env__meta">
           <Show when={props.state.allow}>
             <span class="sw-chip" title={t("flag.allow", { count: props.state.allow! })}>{t("chip.allow", { count: props.state.allow! })}</span>
@@ -77,6 +77,12 @@ function EnvCell(props: {
           <Show when={props.state.deny}>
             <span class="sw-chip" title={t("flag.deny", { count: props.state.deny! })}>{t("chip.deny", { count: props.state.deny! })}</span>
           </Show>
+          <For each={props.state.allowSegments ?? []}>
+            {(name) => <span class="sw-chip" title={t("flag.segmentAllow", { name })}>{`@${name}`}</span>}
+          </For>
+          <For each={props.state.denySegments ?? []}>
+            {(name) => <span class="sw-chip" title={t("flag.segmentDeny", { name })}>{`@${name}`}</span>}
+          </For>
         </div>
       </Show>
     </li>
@@ -151,6 +157,51 @@ function OverflowMenu(props: { flag: string; disabled: boolean; open: (d: "descr
     </div>
   );
 }
+/** Lifetime, expiry and findings of a flag, as badges under its description. */
+export function LifecycleBadges(props: { flag: PanelFlag }) {
+  return (
+    <Show when={props.flag.lifetime || props.flag.findings.length > 0}>
+      <p class="sw-flag__badges">
+        <Show when={props.flag.lifetime}>
+          <span class="sw-badge" data-lifetime={props.flag.lifetime}>
+            {props.flag.lifetime === "permanent"
+              ? t("badge.permanent")
+              : props.flag.expires
+                ? t("badge.temporaryUntil", { date: props.flag.expires })
+                : t("badge.temporary")}
+          </span>
+        </Show>
+        <Show when={props.flag.findings.includes("expired")}>
+          <span class="sw-badge" data-finding="expired">{t("badge.expired")}</span>
+        </Show>
+        <Show when={props.flag.findings.includes("ready_to_remove")}>
+          <span class="sw-badge" data-finding="ready_to_remove">{t("badge.readyToRemove")}</span>
+        </Show>
+      </p>
+    </Show>
+  );
+}
+/** The named segments of a project, read only: they are edited in YAML. */
+export function SegmentsList(props: { segments: NonNullable<PanelProject["segments"]> }) {
+  return (
+    <div class="sw-segments">
+      <p class="sw-hint">{t("segments.title")}</p>
+      <ul class="sw-segments__list">
+        <For each={Object.keys(props.segments).sort()}>
+          {(name) => (
+            <li class="sw-segments__item" title={props.segments[name]!.description}>
+              <span class="sw-chip">{`@${name}`}</span>
+              <span class="sw-hint">{keysCount(props.segments[name]!.keys)}</span>
+              <Show when={!props.segments[name]!.used}>
+                <span class="sw-hint">{t("segments.unused")}</span>
+              </Show>
+            </li>
+          )}
+        </For>
+      </ul>
+    </div>
+  );
+}
 function FlagRow(props: { store: Store; state: PanelState; project: string; flag: string; open: (d: Dialog) => void }) {
   const data = () => props.state.projects[props.project]!;
   const info = () => data().flags[props.flag]!;
@@ -160,6 +211,7 @@ function FlagRow(props: { store: Store; state: PanelState; project: string; flag
       <div class="sw-flag__main">
         <h3 class="sw-flag__name">{props.flag}</h3>
         <p class="sw-flag__desc">{info().description}</p>
+        <LifecycleBadges flag={info()} />
       </div>
       <ul class="sw-envs">
         <For each={data().environments}>
@@ -207,6 +259,7 @@ export function ProjectSection(props: {
             : t("project.flagsOf", { count: props.view.flags.length, total: props.view.total })}
         </span>
       </div>
+      <Show when={props.state.projects[props.view.project]!.segments}>{(segments) => <SegmentsList segments={segments()} />}</Show>
       <div class="sw-table">
         <Show when={props.view.total > 0}>
           <div class="sw-table__head" aria-hidden="true">

@@ -10,7 +10,7 @@ const withFlags = () => {
   s.projects["blog"] = {
     sha: "f2",
     environments: ["staging", "production"],
-    flags: { comments: { description: "Reader comments", states: { staging: { enabled: false, rollout: 100 }, production: { enabled: false, rollout: 100 } } } },
+    flags: { comments: { description: "Reader comments", findings: [], states: { staging: { enabled: false, rollout: 100 }, production: { enabled: false, rollout: 100 } } } },
   };
   return s;
 };
@@ -40,7 +40,7 @@ describe("filters", () => {
     const s = withFlags();
     expect(partialRollout(s.projects["shop"]!.flags["checkout"]!)).toBe(true);
     expect(partialRollout(s.projects["shop"]!.flags["banner"]!)).toBe(false);
-    expect(partialRollout({ description: "d", states: { a: { enabled: false, rollout: 50 } } })).toBe(false);
+    expect(partialRollout({ description: "d", findings: [], states: { a: { enabled: false, rollout: 50 } } })).toBe(false);
   });
   it("lists projects and flags sorted, and drops projects without a match while filtering", () => {
     const s = withFlags();

@@ -1,8 +1,9 @@
 # src/flags
 Runtime-neutral handling of flags files, shared by the CLI (`src/compiler/`) and the panel server (`src/server/panel/`). No Node APIs. The schema validator is injected, so the CLI uses runtime Ajv and the Worker the generated standalone validator.
 - [errors.ts](errors.ts): `CompileError` (a list of problems).
-- [parse.ts](parse.ts): YAML parsing (duplicate keys, anchors, and aliases are errors), schema problems, the environment cross-check, and `checkFileWith`.
-- [edit.ts](edit.ts): comment-preserving edits by source range: `set`, create, describe, and delete a flag, and render a new project file. Every result is validated before it is returned.
+- [parse.ts](parse.ts): YAML parsing (duplicate keys, anchors, and aliases are errors), schema problems, the cross-checks (environments, reserved names, dates, segment references), and `checkFileWith`.
+- [segments.ts](segments.ts): named segments of rollout keys and the expansion of `@name` references in `allow` and `deny`. [lifecycle.ts](lifecycle.ts): the date check and the findings (expired, ready to remove, unused segments), computed from a file and a UTC date.
+- [edit.ts](edit.ts): comment-preserving edits by source range: `set`, create, describe, set the lifecycle of, and delete a flag, and render a new project file. Every result is validated before it is returned.
 - [replay.ts](replay.ts): semantic replay of a panel pull request onto a newer `main`: the flag-level operations between the merge base and the head, applied with the editors above; a real conflict (same flag, environment, and field changed to a different value) throws `ReplayConflict`.
 - [toggle-workflow.ts](toggle-workflow.ts): the generated `.github/workflows/toggle.yml` (dropdowns of flags and environments), its marker, and the comparison with an existing file. [engine.ts](engine.ts): the repository that publishes the reusable workflows.
 - [standalone.ts](standalone.ts): the same operations bound to the generated validator, for the Worker.

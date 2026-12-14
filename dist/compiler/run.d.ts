@@ -18,6 +18,8 @@ export interface CliIo {
     };
     /** Stops `serve` (SIGINT and SIGTERM in the bin); without it `serve` runs until the process ends. */
     signal?: AbortSignal;
+    /** The clock `switch check` uses for expiry warnings (UTC date). Default: the system clock. */
+    now?: () => Date;
 }
 /** Files of the snapshot branch: the snapshot, the instance data when known, and one rules document per project and environment. */
 export declare function branchLayout(snapshot: Snapshot, instance: string | undefined): Record<string, string>;

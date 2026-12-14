@@ -71,3 +71,49 @@ describe("replayFile", () => {
     expect(() => run(base, head, base + flag("y"))).toThrow(/allow or deny/);
   });
 });
+
+describe("replayFile with lifecycle fields and segments", () => {
+  const SEG = "segments:\n  beta_testers:\n    description: Pilot stores.\n    keys: [k_9f2a]\n";
+  const withSeg = (flags: string): string => `# Pallet flags\nproject: pallet\nenvironments: [dev, prod]\n${SEG}flags:${flags}`;
+  const life = (name: string, extra: string, prod = '{ enabled: true, rollout: 0, allow: ["@beta_testers", k_aa01] }'): string =>
+    `\n  ${name}:\n    description: "${name}"\n${extra}    dev: { enabled: true }\n    prod: ${prod}`;
+
+  it("replays a lifecycle edit onto a newer main and keeps segments and references byte for byte", () => {
+    const base = withSeg(life("x", "") + "\n" + life("y", "").replace("  y:", "  y:") + "\n");
+    const head = base.replace('  x:\n    description: "x"\n', '  x:\n    description: "x"\n    lifetime: temporary\n    expires: 2027-02-28\n');
+    const current = base.replace("rollout: 0", "rollout: 10");
+    const result = run(base, head, current);
+    expect(result.ops).toEqual([{ type: "lifecycle", flag: "x", lifetime: "temporary", expires: "2027-02-28" }]);
+    expect(result.text).toBe(
+      current.replace('  x:\n    description: "x"\n', '  x:\n    description: "x"\n    lifetime: temporary\n    expires: 2027-02-28\n'),
+    );
+    expect(result.text).toContain(SEG);
+    expect(result.text).toContain('allow: ["@beta_testers", k_aa01]');
+  });
+
+  it("replays a rollout change without touching references", () => {
+    const base = withSeg(life("x", "lifetime: permanent\n".replace(/^/, "    ")) + "\n");
+    const head = base.replace("rollout: 0", "rollout: 30");
+    const current = base.replace('description: "x"', 'description: "x"').replace("dev: { enabled: true }", "dev: { enabled: false }");
+    const result = run(base, head, current);
+    expect(result.text).toBe(current.replace("rollout: 0", "rollout: 30"));
+  });
+
+  it("refuses a lifecycle edit that main changed differently, and a pull request that edits segments", () => {
+    const base = withSeg(life("x", "") + "\n");
+    const mark = '  x:\n    description: "x"\n';
+    const head = base.replace(mark, mark + "    lifetime: temporary\n");
+    const current = base.replace(mark, mark + "    lifetime: permanent\n");
+    expect(() => run(base, head, current)).toThrow(ReplayConflict);
+    const editsSegment = base.replace("keys: [k_9f2a]", "keys: [k_9f2a, k_new]");
+    expect(() => run(base, editsSegment, base.replace("rollout: 0", "rollout: 5"))).toThrow(/edits segments/);
+  });
+
+  it("creates a flag with its lifecycle fields when main lacks it", () => {
+    const base = withSeg(life("x", "") + "\n");
+    const head = base + life("z", "    lifetime: temporary\n    expires: 2027-01-31\n", "{ enabled: false }").replace("dev: { enabled: true }", "dev: { enabled: false }") + "\n";
+    const current = base.replace("rollout: 0", "rollout: 5");
+    const result = run(base, head, current);
+    expect(result.text).toContain("  z:\n    description: \"z\"\n    lifetime: temporary\n    expires: 2027-01-31\n");
+  });
+});

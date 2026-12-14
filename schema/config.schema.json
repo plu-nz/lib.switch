@@ -56,7 +56,14 @@
       "propertyNames": {
         "pattern": "^[a-z][a-z0-9]{0,30}$",
         "not": {
-          "const": "description"
+          "enum": [
+            "description",
+            "lifetime",
+            "expires",
+            "type",
+            "variants",
+            "off"
+          ]
         }
       },
       "additionalProperties": {

@@ -10,11 +10,14 @@ import {
   type PanelProject,
   type PanelState,
 } from "../../contract.js";
+import { flagFindings, todayUtc, unusedSegments } from "../../flags/lifecycle.js";
+import { expandState } from "../../flags/segments.js";
 import { checkFile } from "../../flags/standalone.js";
 import { PanelFailure } from "./failure.js";
 import type { RepoApi } from "./github.js";
 const MAX_CONFLICT_LOOKUPS = 20;
-export async function loadState(api: RepoApi, instance: InstanceData): Promise<PanelState> {
+export async function loadState(api: RepoApi, instance: InstanceData, now: () => Date = () => new Date()): Promise<PanelState> {
+  const today = todayUtc(now());
   const [repo, head, open] = await Promise.all([
     api.repo(),
     api.head(MAIN_BRANCH),
@@ -45,13 +48,27 @@ export async function loadState(api: RepoApi, instance: InstanceData): Promise<P
       for (const env of data.environments) {
         const s = body[env] as { enabled: boolean; rollout?: number; allow?: string[]; deny?: string[] };
         states[env] = { enabled: s.enabled, rollout: s.rollout ?? 100 };
-        // The lists are shown as counts only and are edited in YAML, never through the panel.
-        if (s.allow && s.allow.length > 0) states[env].allow = s.allow.length;
-        if (s.deny && s.deny.length > 0) states[env].deny = s.deny.length;
+        // The lists are shown as counts (after expanding segments) and the segment names; they are edited in YAML, never through the panel.
+        const expanded = expandState(s, data.segments);
+        if (expanded.allow.length > 0) states[env].allow = expanded.allow.length;
+        if (expanded.deny.length > 0) states[env].deny = expanded.deny.length;
+        if (expanded.allowSegments.length > 0) states[env].allowSegments = expanded.allowSegments;
+        if (expanded.denySegments.length > 0) states[env].denySegments = expanded.denySegments;
       }
-      flags[flag] = { description: String(body["description"]), states };
+      const entry: PanelFlag = { description: String(body["description"]), findings: flagFindings(data, flag, today), states };
+      if (body["lifetime"] !== undefined) entry.lifetime = body["lifetime"] as "temporary" | "permanent";
+      if (body["expires"] !== undefined) entry.expires = String(body["expires"]);
+      flags[flag] = entry;
     }
-    projects[data.project] = { sha: file.sha, environments: data.environments, flags };
+    const project: PanelProject = { sha: file.sha, environments: data.environments, flags };
+    if (data.segments && Object.keys(data.segments).length > 0) {
+      const unused = new Set(unusedSegments(data));
+      project.segments = {};
+      for (const [name, segment] of Object.entries(data.segments)) {
+        project.segments[name] = { description: segment.description, keys: segment.keys.length, used: !unused.has(name) };
+      }
+    }
+    projects[data.project] = project;
   }
   return {
     repository: instance.repository,

@@ -6,6 +6,7 @@ import {
   type Snapshot,
 } from "../contract.js";
 import { normalizeState } from "../rules.js";
+import { expandState } from "../flags/segments.js";
 import { CompileError } from "../flags/errors.js";
 import { checkFileWith, type FlagsFile, type SourceFile } from "../flags/parse.js";
 import { parseFlagsText } from "./validate.js";
@@ -82,7 +83,9 @@ export function buildSnapshot(files: readonly FlagsFile[], revision: string): Sn
       const flags: EnvironmentFlags = {};
       for (const name of Object.keys(file.flags).sort()) {
         const state = file.flags[name]?.[env] as { enabled: boolean; rollout?: number; allow?: string[]; deny?: string[] };
-        flags[name] = normalizeState({ ...state, rollout: state.rollout ?? 100 });
+        // Segment references are expanded here, so the snapshot only ever holds keys.
+        const { allow, deny } = expandState(state, file.segments);
+        flags[name] = normalizeState({ enabled: state.enabled, rollout: state.rollout ?? 100, allow, deny });
       }
       environments[env] = flags;
     }

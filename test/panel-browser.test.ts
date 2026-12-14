@@ -462,3 +462,91 @@ describe.skipIf(!browser || !shots)("panel screenshots by width", () => {
     }
   }
 });
+
+const LIFECYCLE = `project: stock
+environments: [dev, prod]
+segments:
+  beta_testers:
+    description: "Pilot stores"
+    keys: [k_9f2a, k_77c1]
+  unused_one:
+    description: "Nobody"
+    keys: [k_1]
+flags:
+  opening_csv:
+    description: "Export the opening stock as CSV"
+    lifetime: temporary
+    expires: 2020-01-31
+    dev: { enabled: true }
+    prod: { enabled: true, rollout: 10, allow: ["@beta_testers", k_aa01] }
+  kill_switch:
+    description: "Stops everything"
+    lifetime: permanent
+    dev: { enabled: true }
+    prod: { enabled: true }
+  new_scanner:
+    description: "Scanner v2"
+    dev: { enabled: true, rollout: 40 }
+    prod: { enabled: false }
+`;
+
+describe.skipIf(!browser)("panel lifecycle and segments", () => {
+  for (const scheme of SCHEMES) {
+    it(`shows badges, filters and segments, edits lifecycle, and passes axe in the ${scheme} theme`, async () => {
+      freshWorker();
+      gh.branches["main"] = { "flags/stock.yaml": LIFECYCLE };
+      const context = await newContext(browser as Browser, { colorScheme: scheme, viewport: { width: 390, height: 844 } });
+      const page = await context.newPage();
+      await signIn(page);
+      await page.getByText("Temporary until 2020-01-31").waitFor();
+      expect(await page.locator('[data-finding="expired"]').count()).toBe(1);
+      expect(await page.getByText("Permanent", { exact: true }).count()).toBe(1);
+      await page.getByText("@beta_testers").first().waitFor();
+      expect(await page.getByText("not used").count()).toBe(1);
+      expect(await axeViolations(page)).toEqual([]);
+      await page.getByRole("button", { name: "Expired" }).click();
+      expect(await page.locator(".sw-flag__name").allTextContents()).toEqual(["opening_csv"]);
+      await page.getByRole("button", { name: "Expired" }).click();
+      // Edit: change the expiry and see the pull request keep the segment and its reference.
+      await openMenuItem(page, "opening_csv", "Edit flag");
+      await dialog(page).getByLabel("Expires on").fill("2031-02-28");
+      await dialog(page).locator("button[type=submit]:not([disabled])").waitFor();
+      await page.waitForTimeout(400); // the button fades in when it becomes enabled
+      expect(await axeViolations(page)).toEqual([]);
+      await dialog(page).getByRole("button", { name: "Save" }).click();
+      await dialog(page).waitFor({ state: "detached" });
+      await page.getByText(/Pull request #1 opened|Committed/).first().waitFor();
+      const written = gh.branches[gh.pulls[0]?.head as string]?.["flags/stock.yaml"] as string;
+      expect(written).toBe(LIFECYCLE.replace("expires: 2020-01-31", "expires: 2031-02-28"));
+      // Create: the lifetime select reveals the date field.
+      await page.getByRole("button", { name: "New flag" }).click();
+      await dialog(page).getByLabel("Lifetime").selectOption("temporary");
+      await dialog(page).getByLabel("Expires on").waitFor();
+      expect(await axeViolations(page)).toEqual([]);
+      await context.close();
+    });
+  }
+});
+
+describe.skipIf(!browser)("panel row layout", () => {
+  it("centres the flag actions button on the environment cells at desktop width, with and without chips", async () => {
+    freshWorker();
+    gh.branches["main"] = { "flags/stock.yaml": LIFECYCLE };
+    const context = await newContext(browser as Browser, { viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await signIn(page);
+    await page.getByText("@beta_testers").first().waitFor();
+    const rows = page.locator(".sw-flag");
+    expect(await rows.count()).toBe(3);
+    let withChips = 0;
+    for (let i = 0; i < 3; i++) {
+      const row = rows.nth(i);
+      if ((await row.locator(".sw-env__meta").count()) > 0) withChips++;
+      const menu = (await row.locator(".sw-flag__menu .sw-iconbtn").boundingBox())!;
+      const cell = (await row.locator(".sw-env").first().boundingBox())!;
+      expect(Math.abs(menu.y + menu.height / 2 - (cell.y + cell.height / 2))).toBeLessThanOrEqual(1);
+    }
+    expect(withChips).toBe(1);
+    await context.close();
+  });
+});

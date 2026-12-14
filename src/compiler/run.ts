@@ -32,6 +32,7 @@ import { renderInstance } from "./templates.js";
 import { TOGGLE_WORKFLOW_PATH } from "../flags/toggle-workflow.js";
 import { inspectToggle, writeToggle } from "./toggle.js";
 import { setFlag } from "./set.js";
+import { lifecycleReport, todayUtc } from "../flags/lifecycle.js";
 import { createSwitchNodeServer, fetchBranchFile, githubAuthFromEnv, type SnapshotSource } from "../runtimes/node/index.js";
 import { generateServerToken, generateToken } from "./token.js";
 
@@ -50,6 +51,8 @@ export interface CliIo {
   exec?: (command: string, args: string[], input?: string) => { status: number | null; stdout: string };
   /** Stops `serve` (SIGINT and SIGTERM in the bin); without it `serve` runs until the process ends. */
   signal?: AbortSignal;
+  /** The clock `switch check` uses for expiry warnings (UTC date). Default: the system clock. */
+  now?: () => Date;
 }
 
 const USAGE = `Usage:
@@ -196,6 +199,23 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         }
         const tail = checkConfig ? `; ${CONFIG_FILE} ok` : "";
         io.stdout(`ok: ${data.length} project${data.length === 1 ? "" : "s"} (${data.map((d) => d.project).join(", ")})${tail}\n`);
+        // Lifecycle findings are warnings, never failures: they must not block a deploy.
+        const today = todayUtc(io.now?.() ?? new Date());
+        for (const file of data) {
+          const report = lifecycleReport(file, today);
+          for (const e of report.expired) {
+            io.stderr(`warning: ${file.project}/${e.flag} expired on ${e.expires}; remove the flag or move its expiry date\n`);
+          }
+          for (const flag of report.readyToRemove) {
+            io.stderr(`warning: ${file.project}/${flag} is ready to remove: every environment is fully on\n`);
+          }
+          for (const name of report.unusedSegments) {
+            io.stderr(`warning: ${file.project}: segment "${name}" is not referenced by any allow or deny\n`);
+          }
+          if (report.unclassified > 0) {
+            io.stderr(`warning: ${file.project}: ${report.unclassified} flag${report.unclassified === 1 ? " has" : "s have"} no lifetime; set lifetime: temporary or permanent\n`);
+          }
+        }
         return 0;
       }
       case "compile": {

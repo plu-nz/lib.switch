@@ -1,10 +1,19 @@
 /** Runtime-neutral parsing and validation of flags files. The schema validator is injected. */
 import type { ErrorObject } from "ajv";
 import { parseDocument, visit } from "yaml";
+import { RESERVED_ENVIRONMENTS, RESERVED_FLAG_KEYS } from "../contract.js";
+import { isRealDate } from "./lifecycle.js";
+import { expandState, isReference, type Segments } from "./segments.js";
 
 export interface FlagsFile {
   project: string;
   environments: string[];
+  /** Named segments of rollout keys (0.8). Absent when the file has none. */
+  segments?: Segments;
+  /**
+   * Flag name to its body: `description`, optional `lifetime` and `expires`, and one state per
+   * environment. `allow` and `deny` still hold segment references; see `expandState`.
+   */
   flags: Record<string, Record<string, unknown>>;
 }
 
@@ -26,7 +35,14 @@ export type SchemaValidator = ((data: unknown) => boolean) & { errors?: ErrorObj
 export function parseYamlText(text: string): { value?: unknown; problems: string[] } {
   const doc = parseDocument(text, { uniqueKeys: true });
   if (doc.errors.length > 0) {
-    return { problems: doc.errors.map((e) => `YAML: ${e.message.replace(/\s+/g, " ")}`) };
+    return {
+      problems: doc.errors.map((e) => {
+        const message = e.message.replace(/\s+/g, " ");
+        // A segment reference such as @beta_testers cannot start a plain scalar.
+        const hint = message.includes("reserved character @") ? ' (a segment reference must be quoted: "@name")' : "";
+        return `YAML: ${message}${hint}`;
+      }),
+    };
   }
   let anchored = false;
   visit(doc, {
@@ -40,6 +56,10 @@ export function parseYamlText(text: string): { value?: unknown; problems: string
 /** Formats Ajv errors as `<path>: <message>` lines. */
 export function schemaProblems(errors: readonly ErrorObject[] | null | undefined): string[] {
   const problems = (errors ?? []).map((e) => {
+    if (e.keyword === "additionalProperties" && /^\/flags\/[^/]+$/.test(e.instancePath)) {
+      const key = String(e.params["additionalProperty"]);
+      if (RESERVED_FLAG_KEYS.includes(key)) return `${e.instancePath}: "${key}" is reserved for a later version`;
+    }
     const extra =
       e.keyword === "additionalProperties" ? ` (${String(e.params["additionalProperty"])})` : "";
     return `${e.instancePath || "/"}: ${e.message ?? "invalid"}${extra}`;
@@ -47,24 +67,48 @@ export function schemaProblems(errors: readonly ErrorObject[] | null | undefined
   return problems.length > 0 ? problems : ["/: invalid"];
 }
 
+/** One problem per reserved name used as an environment name (`path` is the JSON pointer of the list or map). */
+export function reservedEnvironmentProblems(names: unknown, path: string): string[] {
+  if (!Array.isArray(names) && (typeof names !== "object" || names === null)) return [];
+  const list = Array.isArray(names) ? names : Object.keys(names);
+  return list
+    .filter((n): n is string => typeof n === "string" && RESERVED_ENVIRONMENTS.includes(n))
+    .map((n) => `${path}: environment name "${n}" is reserved (flag-level keys: ${RESERVED_ENVIRONMENTS.join(", ")}); rename the environment`);
+}
+
 /**
  * Parses YAML text (duplicate keys, anchors and aliases are errors), validates it with `validate`,
  * and runs the cross-checks that a schema cannot express: every flag defines exactly the listed
- * environments. Filename and uniqueness checks live in `checkFileWith` and `compile.ts`.
+ * environments, dates exist, and segment references resolve. Filename and uniqueness checks live in
+ * `checkFileWith` and `compile.ts`.
  */
 export function parseFlagsTextWith(validate: SchemaValidator, text: string): ParseResult {
   const parsed = parseYamlText(text);
   if (parsed.problems.length > 0) return { problems: parsed.problems };
   const data = parsed.value;
-  if (!validate(data)) return { problems: schemaProblems(validate.errors) };
+  if (!validate(data)) {
+    const reserved = reservedEnvironmentProblems((data as { environments?: unknown } | null)?.environments, "/environments");
+    // The schema rejects reserved names too, with a less helpful message; the named one replaces it.
+    const rest = (validate.errors ?? []).filter((e) => !(reserved.length > 0 && e.keyword === "not" && e.instancePath.startsWith("/environments/")));
+    return { problems: [...reserved, ...(rest.length > 0 ? schemaProblems(rest) : [])] };
+  }
   const file = data as FlagsFile;
 
   const problems: string[] = [];
   const expected = [...file.environments].sort();
+  for (const [name, segment] of Object.entries(file.segments ?? {})) {
+    for (const key of segment.keys) {
+      if (isReference(key)) problems.push(`/segments/${name}: a segment cannot reference another segment ("${key}")`);
+    }
+  }
   for (const [name, flag] of Object.entries(file.flags)) {
     const defined = Object.keys(flag)
-      .filter((k) => k !== "description")
+      .filter((k) => !FLAG_FIELDS.includes(k))
       .sort();
+    if (flag["expires"] !== undefined) {
+      if (flag["lifetime"] !== "temporary") problems.push(`/flags/${name}: expires is allowed only with lifetime: temporary`);
+      else if (!isRealDate(String(flag["expires"]))) problems.push(`/flags/${name}/expires: "${String(flag["expires"])}" is not a real date (YYYY-MM-DD)`);
+    }
     for (const env of expected) {
       if (!defined.includes(env)) problems.push(`/flags/${name}: missing environment "${env}"`);
     }
@@ -72,15 +116,19 @@ export function parseFlagsTextWith(validate: SchemaValidator, text: string): Par
       if (!expected.includes(env)) {
         problems.push(`/flags/${name}: environment "${env}" is not listed in environments`);
       }
-      const { allow, deny } = flag[env] as { allow?: string[]; deny?: string[] };
-      if (allow && deny) {
-        const denied = new Set(deny);
-        if (allow.some((k) => denied.has(k))) problems.push(`/flags/${name}/${env}: a key is in both allow and deny`);
+      const state = flag[env] as { allow?: string[]; deny?: string[] };
+      const hasNested = Object.values(file.segments ?? {}).some((s) => s.keys.some(isReference));
+      // Nested segment references are reported above; expanding would only repeat them.
+      if (!hasNested) {
+        for (const problem of expandState(state, file.segments).problems) problems.push(`/flags/${name}/${env}: ${problem}`);
       }
     }
   }
   return problems.length > 0 ? { problems } : { data: file, problems };
 }
+
+/** Keys of a flag body that are not environments. */
+const FLAG_FIELDS: readonly string[] = ["description", "lifetime", "expires"];
 
 export type CheckFile = (file: SourceFile) => { data?: FlagsFile; problems: string[] };
 

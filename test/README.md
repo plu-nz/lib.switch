@@ -5,6 +5,7 @@ Vitest suites, run with `pnpm test`.
 - [vectors.json](vectors.json): shared test vectors (bucket, ETag, token hash). They were computed independently in Python; the TypeScript implementation must reproduce them. If one ever mismatches, recompute with an independent tool and find out which side is wrong before changing the file.
 - [rollout.test.ts](rollout.test.ts): vectors, evaluation rules, ETag and `If-None-Match` handling, name patterns.
 - [compiler.test.ts](compiler.test.ts): golden snapshot, schema violations, cross-checks, revision precedence, CLI, and `set` formatting preservation.
+- [lifecycle-segments.test.ts](lifecycle-segments.test.ts): 0.8: a 0.7 file compiles byte-identically, lifecycle fields, reserved names, segment expansion and its errors, `switch check` findings on a fixed clock, and `switch set` preserving references.
 - [conformance.ts](conformance.ts): the HTTP API suite, parameterized by a runtime adapter: auth, isolation, ETag and 304, keys, rollout distribution, CORS, routing, reserved paths, logging. Not a test file itself.
 - [cloudflare.test.ts](cloudflare.test.ts): runs the conformance suite on the Cloudflare adapter.
 - [server.test.ts](server.test.ts): `createSwitchApp` and its `secret` option.
@@ -21,7 +22,7 @@ Vitest suites, run with `pnpm test`.
 - [flags-replay.test.ts](flags-replay.test.ts): the semantic replay of a pull request onto a newer `main` (operations, real conflicts, already applied, comments).
 - [panel.test.ts](panel.test.ts): the panel against a mocked GitHub: sign-in, session and refresh, request protection, state, changes and routing, deploys, assets.
 - [panel-pulls.test.ts](panel-pulls.test.ts): accepting, discarding, and updating pull requests from the panel against the mocked GitHub: guards, merge methods, protection, branch deletion, and the replay of conflicting pull requests.
-- [panel-browser.test.ts](panel-browser.test.ts): headless Chromium against the built Worker and the mock GitHub: sign-in, changes, emergency off, conflict, delete, create, language, sign-out. Also runs axe-core in both themes. Skipped when Chromium cannot launch; `SWITCH_PANEL_SHOTS=<dir>` also saves mobile screenshots. Set `SWITCH_PANEL_SHOTS=<dir>` to also save screenshots at 375, 768 and 1280 px, light and dark.
+- [panel-browser.test.ts](panel-browser.test.ts): headless Chromium against the built Worker and the mock GitHub: sign-in, changes, emergency off, conflict, delete, create, language, sign-out, lifecycle badges and filters, and lifecycle editing. Also runs axe-core in both themes. Skipped when Chromium cannot launch; `SWITCH_PANEL_SHOTS=<dir>` also saves mobile screenshots. Set `SWITCH_PANEL_SHOTS=<dir>` to also save screenshots at 375, 768 and 1280 px, light and dark.
 - [ui-budget.test.ts](ui-budget.test.ts): the panel assets stay under 150 KB gzipped, hashed, without `eval`.
 - [github-app.test.ts](github-app.test.ts): the registration URL parameters and `switch github-app`.
 - [github-mock.ts](github-mock.ts): the in-memory GitHub REST and OAuth used by the panel tests.
