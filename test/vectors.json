@@ -191,5 +191,679 @@
   "rules": {
     "text": "{\"schemaVersion\":1,\"revision\":\"0123456789abcdef0123456789abcdef01234567\",\"project\":\"stock\",\"environment\":\"dev\",\"flags\":{\"new_scanner\":{\"enabled\":true,\"rollout\":50,\"allow\":[\"a\"],\"deny\":[\"b\"]},\"opening_csv\":{\"enabled\":true,\"rollout\":100}}}",
     "etag": "W/\"e153eecedb427fd9b0d25401c6ad5cb9\""
+  },
+  "multivariate": [
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": false,
+        "serve": "compact"
+      },
+      "key": "a",
+      "variant": "control",
+      "value": "v1",
+      "note": "a disabled flag serves off, even with serve"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": false,
+        "split": {
+          "compact": 50,
+          "control": 50
+        },
+        "targets": {
+          "compact": [
+            "a"
+          ]
+        }
+      },
+      "key": "a",
+      "variant": "control",
+      "value": "v1",
+      "note": "a disabled flag serves off, even for a targeted key"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": true,
+        "serve": "compact"
+      },
+      "variant": "compact",
+      "value": "v2",
+      "note": "serve without a key"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": true,
+        "serve": "compact"
+      },
+      "key": "a",
+      "variant": "compact",
+      "value": "v2",
+      "note": "serve with a key"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": true,
+        "serve": "control",
+        "targets": {
+          "compact": [
+            "a"
+          ]
+        }
+      },
+      "key": "a",
+      "variant": "compact",
+      "value": "v2",
+      "note": "a targeted key gets its variant"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": true,
+        "serve": "control",
+        "targets": {
+          "compact": [
+            "a"
+          ]
+        }
+      },
+      "key": "b",
+      "variant": "control",
+      "value": "v1",
+      "note": "a key outside the targets gets serve"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": true,
+        "serve": "control",
+        "targets": {
+          "compact": [
+            "a"
+          ]
+        }
+      },
+      "variant": "control",
+      "value": "v1",
+      "note": "targets do not apply without a key"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": true,
+        "split": {
+          "compact": 0,
+          "control": 100
+        },
+        "targets": {
+          "compact": [
+            "k21"
+          ]
+        }
+      },
+      "key": "k21",
+      "variant": "compact",
+      "value": "v2",
+      "note": "targets beat the split"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": true,
+        "split": {
+          "compact": 50,
+          "control": 50
+        }
+      },
+      "variant": "control",
+      "value": "v1",
+      "note": "a split without a key serves off"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": true,
+        "split": {
+          "compact": 100
+        }
+      },
+      "variant": "control",
+      "value": "v1",
+      "note": "a split without a key serves off, even at 100"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": true,
+        "split": {
+          "compact": 50,
+          "control": 50
+        }
+      },
+      "key": "k43",
+      "variant": "compact",
+      "value": "v2",
+      "note": "bucket 0 is under the first cumulative weight (compact is first in code-point order); key k43"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": true,
+        "split": {
+          "compact": 50,
+          "control": 50
+        }
+      },
+      "key": "k66",
+      "variant": "compact",
+      "value": "v2",
+      "note": "bucket 49 is under 50"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": true,
+        "split": {
+          "compact": 50,
+          "control": 50
+        }
+      },
+      "key": "k2",
+      "variant": "control",
+      "value": "v1",
+      "note": "bucket 50 is not under 50: the next variant"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": true,
+        "split": {
+          "compact": 50,
+          "control": 50
+        }
+      },
+      "key": "k21",
+      "variant": "control",
+      "value": "v1",
+      "note": "bucket 99 is the last bucket of the last variant"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": true,
+        "split": {
+          "compact": 100
+        }
+      },
+      "key": "k21",
+      "variant": "compact",
+      "value": "v2",
+      "note": "a split of 100 serves everyone"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": true,
+        "split": {
+          "compact": 0,
+          "control": 100
+        }
+      },
+      "key": "k43",
+      "variant": "control",
+      "value": "v1",
+      "note": "a zero weight is skipped"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "c_high": "C",
+          "a_low": "A",
+          "b_mid": "B"
+        },
+        "off": "a_low",
+        "enabled": true,
+        "split": {
+          "c_high": 50,
+          "a_low": 20,
+          "b_mid": 30
+        }
+      },
+      "key": "k58",
+      "variant": "a_low",
+      "value": "A",
+      "note": "bucket 19 is under 20 (a_low first, though declared last of the weights)"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "c_high": "C",
+          "a_low": "A",
+          "b_mid": "B"
+        },
+        "off": "a_low",
+        "enabled": true,
+        "split": {
+          "c_high": 50,
+          "a_low": 20,
+          "b_mid": 30
+        }
+      },
+      "key": "k6",
+      "variant": "b_mid",
+      "value": "B",
+      "note": "bucket 20 reaches the second cumulative weight (20 + 30 = 50)"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "c_high": "C",
+          "a_low": "A",
+          "b_mid": "B"
+        },
+        "off": "a_low",
+        "enabled": true,
+        "split": {
+          "c_high": 50,
+          "a_low": 20,
+          "b_mid": 30
+        }
+      },
+      "key": "k66",
+      "variant": "b_mid",
+      "value": "B",
+      "note": "bucket 49 is under 50"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "c_high": "C",
+          "a_low": "A",
+          "b_mid": "B"
+        },
+        "off": "a_low",
+        "enabled": true,
+        "split": {
+          "c_high": 50,
+          "a_low": 20,
+          "b_mid": 30
+        }
+      },
+      "key": "k2",
+      "variant": "c_high",
+      "value": "C",
+      "note": "bucket 50 starts the last variant"
+    },
+    {
+      "flag": "checkout_layout",
+      "state": {
+        "type": "string",
+        "variants": {
+          "c_high": "C",
+          "a_low": "A",
+          "b_mid": "B"
+        },
+        "off": "a_low",
+        "enabled": true,
+        "split": {
+          "c_high": 50,
+          "a_low": 20,
+          "b_mid": 30
+        }
+      },
+      "key": "k21",
+      "variant": "c_high",
+      "value": "C",
+      "note": "bucket 99"
+    },
+    {
+      "flag": "banner_text",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": true,
+        "split": {
+          "compact": 50,
+          "control": 50
+        }
+      },
+      "key": "k45",
+      "variant": "compact",
+      "value": "v2",
+      "note": "another flag name, bucket 10"
+    },
+    {
+      "flag": "banner_text",
+      "state": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": true,
+        "split": {
+          "compact": 50,
+          "control": 50
+        }
+      },
+      "key": "k73",
+      "variant": "control",
+      "value": "v1",
+      "note": "another flag name, bucket 90"
+    },
+    {
+      "flag": "batch_size",
+      "state": {
+        "type": "number",
+        "variants": {
+          "low": 10,
+          "high": 2.5
+        },
+        "off": "low",
+        "enabled": true,
+        "serve": "high"
+      },
+      "variant": "high",
+      "value": 2.5,
+      "note": "a decimal number"
+    },
+    {
+      "flag": "batch_size",
+      "state": {
+        "type": "number",
+        "variants": {
+          "low": 10,
+          "high": 2.5
+        },
+        "off": "low",
+        "enabled": false,
+        "serve": "high"
+      },
+      "key": "a",
+      "variant": "low",
+      "value": 10,
+      "note": "an integer number as off"
+    },
+    {
+      "flag": "layout_config",
+      "state": {
+        "type": "json",
+        "variants": {
+          "basic": {
+            "b": [
+              1,
+              2
+            ],
+            "a": true
+          },
+          "full": [
+            {
+              "x": 1
+            },
+            "y"
+          ]
+        },
+        "off": "basic",
+        "enabled": true,
+        "serve": "full"
+      },
+      "variant": "full",
+      "value": [
+        {
+          "x": 1
+        },
+        "y"
+      ],
+      "note": "a JSON array"
+    },
+    {
+      "flag": "layout_config",
+      "state": {
+        "type": "json",
+        "variants": {
+          "basic": {
+            "b": [
+              1,
+              2
+            ],
+            "a": true
+          },
+          "full": [
+            {
+              "x": 1
+            },
+            "y"
+          ]
+        },
+        "off": "basic",
+        "enabled": true,
+        "serve": "basic"
+      },
+      "key": "a",
+      "variant": "basic",
+      "value": {
+        "a": true,
+        "b": [
+          1,
+          2
+        ]
+      },
+      "note": "a JSON object (compared by value, key order is not significant)"
+    },
+    {
+      "flag": "layout_config",
+      "state": {
+        "type": "json",
+        "variants": {
+          "basic": {
+            "b": [
+              1,
+              2
+            ],
+            "a": true
+          },
+          "full": [
+            {
+              "x": 1
+            },
+            "y"
+          ]
+        },
+        "off": "basic",
+        "enabled": true,
+        "split": {
+          "basic": 50,
+          "full": 50
+        }
+      },
+      "key": "k32",
+      "variant": "basic",
+      "value": {
+        "a": true,
+        "b": [
+          1,
+          2
+        ]
+      },
+      "note": "a JSON split"
+    }
+  ],
+  "multivariateInstance": {
+    "comment": "One environment with a boolean and three multivariate flags, evaluated for the key \"a\"; the 200 body of /v1/flags and the rules document of /v1/rules.",
+    "states": {
+      "new_scanner": {
+        "enabled": true,
+        "rollout": 100
+      },
+      "checkout_layout": {
+        "type": "string",
+        "variants": {
+          "compact": "v2",
+          "control": "v1"
+        },
+        "off": "control",
+        "enabled": true,
+        "split": {
+          "compact": 50,
+          "control": 50
+        },
+        "targets": {
+          "compact": [
+            "a"
+          ]
+        }
+      },
+      "batch_size": {
+        "type": "number",
+        "variants": {
+          "high": 2.5,
+          "low": 10
+        },
+        "off": "low",
+        "enabled": true,
+        "serve": "high"
+      },
+      "layout_config": {
+        "type": "json",
+        "variants": {
+          "basic": {
+            "a": true,
+            "b": [
+              1,
+              2
+            ]
+          },
+          "full": [
+            {
+              "x": 1
+            },
+            "y"
+          ]
+        },
+        "off": "basic",
+        "enabled": true,
+        "serve": "basic"
+      }
+    },
+    "key": "a",
+    "body": "{\"flags\":{\"batch_size\":2.5,\"checkout_layout\":\"v2\",\"layout_config\":{\"a\":true,\"b\":[1,2]},\"new_scanner\":true},\"revision\":\"0123456789abcdef0123456789abcdef01234567\"}",
+    "etag": "W/\"97bca2023278fd9a776178e7f714bb7d\"",
+    "rules": {
+      "text": "{\"schemaVersion\":1,\"revision\":\"0123456789abcdef0123456789abcdef01234567\",\"project\":\"stock\",\"environment\":\"dev\",\"flags\":{\"new_scanner\":{\"enabled\":true,\"rollout\":100}},\"multivariate\":{\"batch_size\":{\"type\":\"number\",\"variants\":{\"high\":2.5,\"low\":10},\"off\":\"low\",\"enabled\":true,\"serve\":\"high\"},\"checkout_layout\":{\"type\":\"string\",\"variants\":{\"compact\":\"v2\",\"control\":\"v1\"},\"off\":\"control\",\"enabled\":true,\"split\":{\"compact\":50,\"control\":50},\"targets\":{\"compact\":[\"a\"]}},\"layout_config\":{\"type\":\"json\",\"variants\":{\"basic\":{\"a\":true,\"b\":[1,2]},\"full\":[{\"x\":1},\"y\"]},\"off\":\"basic\",\"enabled\":true,\"serve\":\"basic\"}}}",
+      "etag": "W/\"46e1fffb1f877d655614998df6663fca\""
+    }
   }
 }

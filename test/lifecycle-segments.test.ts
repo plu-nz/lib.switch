@@ -112,15 +112,16 @@ describe("reserved names", () => {
       expect(config.problems.join("\n")).toContain(`environment name "${name}" is reserved`);
     });
   }
-  for (const key of ["type", "variants", "off"]) {
-    it(`rejects ${key} as a flag key: reserved for a later version`, () => {
-      const text = file(`flags:\n  f:\n    description: x\n    ${key}: string\n    dev: { enabled: true }\n    prod: { enabled: true }\n`);
-      expect(problemsOf(text).join()).toContain(`"${key}" is reserved for a later version`);
-    });
-  }
+  // 0.8 reserved type, variants and off as flag keys; 0.9 accepts them (see multivariate.test.ts).
+  it("type, variants and off are flag fields since 0.9, and an incomplete one names what is missing", () => {
+    const text = file(`flags:\n  f:\n    description: x\n    type: string\n    dev: { enabled: true }\n    prod: { enabled: true }\n`);
+    const joined = problemsOf(text).join("\n");
+    expect(joined).not.toContain("reserved for a later version");
+    expect(joined).toContain("/flags/f: variants must be an object");
+  });
   it("reports the same problems from the generated validator", () => {
     const text = file(`flags:\n  f:\n    description: x\n    type: string\n    dev: { enabled: true }\n    prod: { enabled: true }\n`);
-    expect(parseStandalone(text).problems.join()).toContain('"type" is reserved for a later version');
+    expect(parseStandalone(text).problems.join()).toContain("variants must be an object");
   });
 });
 

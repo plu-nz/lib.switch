@@ -23,7 +23,7 @@ import {
   type Snapshot,
   type SwitchEnv,
 } from "../contract.js";
-import { buildRules, serializeRules, stateProblems } from "../rules.js";
+import { buildRules, isMultivariate, multivariateProblems, serializeRules, stateProblems } from "../rules.js";
 import { etagFor, evaluate, ifNoneMatchMatches, serializeBody, sha256Hex } from "../rollout.js";
 import { baseHeaders, errorResponse, safePath, timingSafeEqual, withCors } from "./http.js";
 import { createPanel, type PanelOptions } from "./panel/index.js";
@@ -99,7 +99,7 @@ export function parseSnapshot(value: unknown): Snapshot {
       if (!isRecord(flags)) return fail(`flags of "${project}/${environment}"`);
       for (const [name, state] of Object.entries(flags)) {
         if (!FLAG_RE.test(name)) return fail(`flag name "${name}"`);
-        const problems = stateProblems(state);
+        const problems = isMultivariate(state) ? multivariateProblems(state) : stateProblems(state);
         if (problems.length > 0) return fail(`state of "${project}/${environment}/${name}": ${problems.join("; ")}`);
       }
     }

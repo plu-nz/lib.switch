@@ -69,7 +69,7 @@ describe("snapshot version 2", () => {
     const v1 = { schemaVersion: 1, revision: REV, projects: { stock: { environments: { dev: { f: { enabled: true, rollout: 100 } } } } } };
     expect(parseSnapshot(v1)).toBe(v1);
     expect(parseSnapshot({ ...v1, schemaVersion: 2 }).schemaVersion).toBe(2);
-    expect(() => parseSnapshot({ ...v1, schemaVersion: 3 })).toThrow(/schemaVersion/);
+    expect(() => parseSnapshot({ ...v1, schemaVersion: 4 })).toThrow(/schemaVersion/);
     const withState = (state: unknown) => ({ ...v1, schemaVersion: 2, projects: { stock: { environments: { dev: { f: state } } } } });
     expect(() => parseSnapshot(withState({ enabled: true, rollout: 100, allow: ["a"], deny: ["b"] }))).not.toThrow();
     for (const bad of [{ allow: "a" }, { allow: ["a", "a"] }, { allow: ["a"], deny: ["a"] }, { deny: ["x@y"] }, { allow: [1] }, { deny: Array.from({ length: 501 }, (_, i) => `k${i}`) }]) {

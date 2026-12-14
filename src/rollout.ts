@@ -2,7 +2,8 @@
  * Rollout evaluation and HTTP caching helpers, built on WebCrypto only so they
  * run unchanged in Workers, browsers, and Node 24.
  */
-import type { EnvironmentFlags, FlagState } from "./contract.js";
+import type { EnvironmentFlags, FlagState, FlagValue, MultivariateState } from "./contract.js";
+import { isMultivariate, sortedJson } from "./rules.js";
 import { sha256HexSync } from "./client/sha256.js";
 
 const encoder = new TextEncoder();
@@ -77,26 +78,79 @@ export function isEnabledSync(
   return bucketSync(flag, key) < state.rollout;
 }
 
+type VariantState = Pick<MultivariateState, "variants" | "off" | "enabled" | "serve" | "split" | "targets">;
+
+/**
+ * The variant a multivariate state serves, given the bucket of the key (`bucketOf` is only called
+ * when the key is present and a split applies). Order: a disabled state serves `off`; a key in
+ * `targets[v]` serves `v`; a `split` serves `off` without a key and otherwise the first variant, in
+ * ascending code-point order of the names, whose cumulative weight exceeds the bucket; else `serve`.
+ */
+function chooseVariant(state: VariantState, key: string | undefined, bucketOf: () => number): string {
+  if (!state.enabled) return state.off;
+  if (key !== undefined && state.targets) {
+    for (const name of Object.keys(state.targets).sort()) {
+      if (state.targets[name]?.includes(key)) return name;
+    }
+  }
+  if (state.split) {
+    if (key === undefined) return state.off;
+    const b = bucketOf();
+    let cumulative = 0;
+    for (const name of Object.keys(state.split).sort()) {
+      cumulative += state.split[name] ?? 0;
+      if (cumulative > b) return name;
+    }
+    return state.off;
+  }
+  return state.serve ?? state.off;
+}
+
+/** The name of the variant a multivariate state serves for `key` (see `variantValue`). */
+export async function variantName(flag: string, state: VariantState, key?: string): Promise<string> {
+  const b = state.enabled && state.split && key !== undefined ? await bucket(flag, key) : 0;
+  return chooseVariant(state, key, () => b);
+}
+
+/** Same as `variantName`, synchronous. */
+export function variantNameSync(flag: string, state: VariantState, key?: string): string {
+  return chooseVariant(state, key, () => bucketSync(flag, key as string));
+}
+
+/** The value a multivariate state evaluates to for `key`: the value of the variant, never its name. */
+export async function variantValue(flag: string, state: MultivariateState, key?: string): Promise<FlagValue> {
+  return state.variants[await variantName(flag, state, key)] as FlagValue;
+}
+
+/** Same as `variantValue`, synchronous. */
+export function variantValueSync(flag: string, state: MultivariateState, key?: string): FlagValue {
+  return state.variants[variantNameSync(flag, state, key)] as FlagValue;
+}
+
 /** Evaluates every flag of one project and environment. Result keys are sorted. */
 export async function evaluate(
   flags: EnvironmentFlags,
   key?: string,
-): Promise<Record<string, boolean>> {
-  const result: Record<string, boolean> = {};
+): Promise<Record<string, FlagValue>> {
+  const result: Record<string, FlagValue> = {};
   for (const name of Object.keys(flags).sort()) {
     const state = flags[name];
-    if (state) result[name] = await isEnabled(name, state, key);
+    if (!state) continue;
+    result[name] = isMultivariate(state) ? await variantValue(name, state, key) : await isEnabled(name, state, key);
   }
   return result;
 }
 
-/** Exact 200 body: sorted flags, then revision, no whitespace. */
+/** Exact 200 body: sorted flags (and keys inside JSON values), then revision, no whitespace. */
 export function serializeBody(
-  flags: Record<string, boolean>,
+  flags: Record<string, FlagValue>,
   revision: string,
 ): string {
-  const sorted: Record<string, boolean> = {};
-  for (const name of Object.keys(flags).sort()) sorted[name] = flags[name] === true;
+  const sorted: Record<string, FlagValue> = {};
+  for (const name of Object.keys(flags).sort()) {
+    const value = flags[name];
+    sorted[name] = typeof value === "boolean" || value === undefined ? value === true : sortedJson(value);
+  }
   return JSON.stringify({ flags: sorted, revision });
 }
 

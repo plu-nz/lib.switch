@@ -35,7 +35,33 @@ flags:
 
 The structure is validated by [../schema/flags.schema.json](../schema/flags.schema.json) (JSON Schema draft 2020-12, `$id` `https://github.com/plu-nz/lib.switch/schema/flags.schema.json`): an object with no extra properties and required `project`, `environments` (non-empty, unique), and `flags` (at most 200, names match the flag pattern). Each flag requires `description` (string, 1 to 300 characters) and holds one state per environment. A state has a required boolean `enabled` and an integer `rollout` from 0 to 100 (default 100), and no other keys.
 
-Because a flag object holds both its fields and environment states, the flag-level keys cannot be environment names: `description`, `lifetime`, `expires` (0.8), and `type`, `variants`, `off` (reserved for multivariate flags, a later version). The same list is `RESERVED_ENVIRONMENTS` in [../src/contract.ts](../src/contract.ts). The schema enforces it with `not: {enum: [...]}` on `environments` items (and on the config's environment names) and a negative lookahead in the flag-level environment pattern; the compiler reports the offending environment by name. An instance that already has an environment with one of these names fails `switch check` until it is renamed. Using `type`, `variants` or `off` as a flag key is an error ("reserved for a later version").
+Because a flag object holds both its fields and environment states, the flag-level keys cannot be environment names: `description`, `lifetime`, `expires` (0.8), and `type`, `variants`, `off` (reserved in 0.8, the fields of multivariate flags since 0.9). The same list is `RESERVED_ENVIRONMENTS` in [../src/contract.ts](../src/contract.ts). The schema enforces it with `not: {enum: [...]}` on `environments` items (and on the config's environment names) and a negative lookahead in the flag-level environment pattern; the compiler reports the offending environment by name. An instance that already has an environment with one of these names fails `switch check` until it is renamed.
+
+### Flag types and multivariate flags (0.9)
+```yaml
+flags:
+  checkout_layout:
+    description: Checkout layout.
+    type: string               # boolean (default) | string | number | json
+    variants:
+      control: "v1"
+      compact: "v2"
+    off: control               # served when the flag is disabled
+    dev:  { enabled: true, serve: compact }
+    prod: { enabled: true, split: { control: 50, compact: 50 }, targets: { compact: ["@beta_testers"] } }
+```
+- `type` absent or `boolean` is the flag of 0.1 to 0.8 (`enabled`, `rollout`, `allow`, `deny`), unchanged. `variants`, `off` and the state members `serve`, `split` and `targets` are errors on it.
+- For `string`, `number` and `json`, `variants` holds 2 to 20 entries named `^[a-z][a-z0-9_]{0,30}$`. Values match the type: a string of at most 1,000 characters; a finite number (integers and decimals are one type; `.inf` and `.nan` are errors); a JSON object or array of at most 4,096 bytes in compact UTF-8 form. All variant values of one project file total at most 256 KB compact. `off` is required and names a variant.
+- A multivariate state has a required `enabled` and none of `rollout`, `allow` or `deny`. When `enabled: true` it needs exactly one of `serve` (a variant name) or `split`; it never has both, and a disabled state may keep either (or neither). `split` maps variant names to integer weights 0 to 100 that sum to 100; an omitted variant weighs 0. `targets` maps variant names to lists of list keys and [segment](#segments-08) references; after expansion a state holds at most 500 distinct keys across its targets, and a key in two variants is an error that names both.
+- `lifetime` and `expires` apply as for boolean flags. A multivariate flag is ready to remove when every environment is enabled, serves the same variant, and has no `split` or `targets`.
+
+Evaluation, shared by the server, the TypeScript SDKs and the Python SDK (`variantValue` in [../src/rollout.ts](../src/rollout.ts); cases in [../test/vectors.json](../test/vectors.json) under `multivariate`), for a multivariate state and an optional key:
+1. `enabled: false` serves `off`.
+2. With a key: a key in `targets[v]` serves `v`.
+3. With `split`: without a key it serves `off`, as a boolean rollout under 100 is false without a key. With a key, `b = bucket(flag, key)` (the function of [Rollout](#key-lists), 0 to 99); the variants are taken in ascending code-point order of their names, and the first variant whose cumulative weight exceeds `b` is served.
+4. Otherwise it serves `serve`.
+
+The result is the value of the variant, not its name. Changing weights moves only the keys whose bucket crosses a boundary; adding or renaming variants can change the order and so move more keys.
 
 ### Lifecycle (0.8)
 ```yaml
@@ -79,6 +105,7 @@ flags:
 - Files named `*.yml` in the flags directory are an error (use `.yaml`); other non-`.yaml` files are ignored.
 - A missing `rollout` becomes 100.
 - `expires` needs `lifetime: temporary` and a real date; a segment cannot reference a segment; every `@name` in `allow` and `deny` names a segment of the file (see [Segments](#segments-08)).
+- Flag types (see [Flag types](#flag-types-and-multivariate-flags-09)): the variant limits and names, values matching `type`, `off`, `serve`, `split` and `targets` naming variants, weights summing to 100, an enabled state with `serve` or `split` (not both), no key in two targets, at most 500 target keys per state, the 256 KB project total, no boolean fields on a multivariate state and no multivariate fields on a boolean one.
 - `allow` and `deny` (see [Key lists](#key-lists)), after expanding segment references: at most 500 keys each, no duplicates within a list, no key in both lists, every key valid for lists, and a list needs a rollout key to matter (a request without a key ignores the lists).
 
 ## Snapshot
@@ -91,7 +118,9 @@ flags:
 
 `revision` is a 40-character lowercase hex commit or `"local"`. Precedence: `--revision` flag, then `GITHUB_SHA`, then `git rev-parse HEAD`, then `"local"`. `createSwitchApp` and `createSwitchWorker` accept `unknown`, validates the snapshot shape at runtime (`schemaVersion` 1, `revision`, names, states), and throws on invalid input, so a JSON import needs no cast.
 
-A state with non-empty `allow` or `deny` carries them in the snapshot, sorted; empty lists are omitted. `schemaVersion` is 2 for every snapshot the 0.4 compiler writes. Servers accept 1 and 2; a snapshot without lists is otherwise identical in both versions.
+A state with non-empty `allow` or `deny` carries them in the snapshot, sorted; empty lists are omitted. `schemaVersion` is 2 for every snapshot the compiler writes, except an instance with at least one multivariate flag, which gets 3 (0.9). Servers accept 1, 2 and 3; a snapshot without lists is otherwise identical in versions 1 and 2, and an instance without multivariate flags compiles to the bytes of 0.8. A 0.8 Node server or image rejects version 3 and keeps its last good snapshot, so upgrade every server before adding the first multivariate flag; a Worker is rebuilt with the compiler and needs nothing extra.
+
+A multivariate state in the snapshot is self-contained, with members in this order and every map sorted by key (inside JSON values too), so bodies and ETags are deterministic: `{"type":"string","variants":{"compact":"v2","control":"v1"},"off":"control","enabled":true,"split":{"compact":50,"control":50}}`, plus `targets` (variant to sorted expanded keys) when non-empty. It sits in the environment next to boolean states; a state with a `type` member is multivariate.
 ### Key lists
 `allow` and `deny` are optional arrays of rollout keys on a state. Evaluation, for a flag state and an optional key (shared by the SDK, the server and the panel; see [../src/rollout.ts](../src/rollout.ts)):
 1. `enabled: false` is false.
@@ -104,7 +133,9 @@ The server-side view of one project and environment, for backend SDKs that evalu
 ```json
 {"schemaVersion":1,"revision":"<40-hex commit or local>","project":"stock","environment":"dev","flags":{"opening_csv":{"enabled":true,"rollout":100}}}
 ```
-Top-level key order is fixed as above; flags are sorted by name; state members are ordered `enabled`, `rollout`, `allow`, `deny`; `allow` and `deny` are written only when non-empty. The schema is [../schema/rules.schema.json](../schema/rules.schema.json), exported as `@plunz/switch/schema/rules.schema.json`. Readers must ignore unknown top-level fields. The golden text and ETag are in `vectors.json` (`rules`).
+Top-level key order is fixed as above; flags are sorted by name; state members are ordered `enabled`, `rollout`, `allow`, `deny`; `allow` and `deny` are written only when non-empty.
+
+Multivariate flags (0.9) go in an optional top-level member `multivariate`, after `flags`, written only when the environment has any: a map of flag name (sorted) to the snapshot state above, members ordered `type`, `variants`, `off`, `enabled`, `serve`, `split`, `targets`. A name is never in both `flags` and `multivariate`. `schemaVersion` stays 1: 0.8 readers ignore the unknown member, so a 0.8 backend keeps reading the document and answers the defaults of the multivariate flags. The schema is [../schema/rules.schema.json](../schema/rules.schema.json), exported as `@plunz/switch/schema/rules.schema.json`. Readers must ignore unknown top-level fields. The golden text and ETag are in `vectors.json` (`rules`, and `multivariateInstance.rules` with a multivariate member).
 ### Branch layout
 `switch compile <dir> --out <file> --branch-dir <dir>` also writes the layout published to the snapshot branch: `snapshot.json`, `instance.json` (when the instance configuration exists), and `<project>/<env>.json` (the rules document), each ending with a newline.
 ## HTTP API
@@ -124,7 +155,7 @@ Reserved paths. `/` and `/panel/` answer `404 not_found` for every method, like 
 
 Request headers: `Authorization: Bearer <token>` (required), `X-Switch-Key` (optional rollout key), `If-None-Match` (optional).
 
-**200** body `{"flags":{...},"revision":"<sha>"}`: flag names sorted, values booleans, no whitespace. It never contains the project, the environment, or rules.
+**200** body `{"flags":{...},"revision":"<sha>"}`: flag names sorted, no whitespace. Values are booleans for boolean flags and, since 0.9, the evaluated value of a multivariate flag: a string, a number, an object or an array (keys sorted at every level). 0.8 browser clients ignore non-boolean values and use their defaults. An instance without multivariate flags answers the same bytes as before. It never contains the project, the environment, or rules.
 
 **304** has no body and carries the same headers as the 200.
 

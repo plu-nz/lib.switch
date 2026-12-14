@@ -23,12 +23,24 @@ export const REVISION_RE = /^(?:[0-9a-f]{40}|local)$/;
 
 /**
  * Environment names that cannot be used because they clash with flag-level keys. `description`,
- * `lifetime` and `expires` are flag fields since 0.8; `type`, `variants` and `off` are reserved for
- * multivariate flags (a later version), so that adding them is not a second breaking change.
+ * `lifetime` and `expires` are flag fields since 0.8; `type`, `variants` and `off` are the flag
+ * fields of multivariate flags (0.9). All six were reserved in 0.8, so 0.9 adds no second breaking change.
  */
 export const RESERVED_ENVIRONMENTS: readonly string[] = ["description", "lifetime", "expires", "type", "variants", "off"];
-/** Flag-level keys that are reserved but not accepted yet: using one is an error. */
-export const RESERVED_FLAG_KEYS: readonly string[] = ["type", "variants", "off"];
+
+/** Flag types: `boolean` (the default) and the multivariate ones. */
+export const FLAG_TYPES: readonly string[] = ["boolean", "string", "number", "json"];
+export const MULTIVARIATE_TYPES: readonly string[] = ["string", "number", "json"];
+/** Variant names. */
+export const VARIANT_RE = /^[a-z][a-z0-9_]{0,30}$/;
+export const MIN_VARIANTS = 2;
+export const MAX_VARIANTS = 20;
+/** A string variant: at most this many characters (code points). */
+export const MAX_STRING_VARIANT_LENGTH = 1000;
+/** A JSON variant: at most this many bytes in compact UTF-8 form. */
+export const MAX_JSON_VARIANT_BYTES = 4096;
+/** All variant values of one project file, compact UTF-8 bytes. Keeps the snapshot bundled into a Worker small. */
+export const MAX_VARIANT_BYTES_PER_PROJECT = 256 * 1024;
 
 /** Segment names follow the flag pattern. */
 export const SEGMENT_RE = /^[a-z][a-z0-9_]{0,62}$/;
@@ -45,8 +57,10 @@ export const MAX_DESCRIPTION_LENGTH = 300;
 
 /** Written by the compiler. Version 2 adds the optional `allow` and `deny` key lists to a state. */
 export const SNAPSHOT_SCHEMA_VERSION = 2;
+/** Written instead of 2 only when the instance has at least one multivariate flag (0.9). */
+export const SNAPSHOT_SCHEMA_VERSION_MULTIVARIATE = 3;
 /** Versions `parseSnapshot` accepts. */
-export const SUPPORTED_SNAPSHOT_VERSIONS: readonly number[] = [1, 2];
+export const SUPPORTED_SNAPSHOT_VERSIONS: readonly number[] = [1, 2, 3];
 export const SNAPSHOT_PATH = ".switch/snapshot.json";
 /** Revision used when no commit can be determined. */
 export const LOCAL_REVISION = "local";
@@ -61,15 +75,41 @@ export interface FlagState {
   deny?: string[];
 }
 
-/** Flag name to state, for one project and environment. */
-export type EnvironmentFlags = Record<string, FlagState>;
+export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+export type JsonObject = { [key: string]: JsonValue };
+export type JsonArray = JsonValue[];
+/** What a flag evaluates to: a boolean, or the value of a variant (never `null`). */
+export type FlagValue = boolean | string | number | JsonObject | JsonArray;
+
+/**
+ * The state of a multivariate flag in an environment (snapshot version 3 and the rules document).
+ * Self-contained: it repeats the flag's `type`, `variants` and `off`. Member order in the text is
+ * `type`, `variants`, `off`, `enabled`, `serve`, `split`, `targets`; every map is sorted by key.
+ */
+export interface MultivariateState {
+  type: "string" | "number" | "json";
+  /** 2 to 20 named values, all of `type`. */
+  variants: Record<string, JsonValue>;
+  /** Variant served when the flag is disabled (and without a key under a split). */
+  off: string;
+  enabled: boolean;
+  /** The variant every key gets, when no `split` is set. */
+  serve?: string;
+  /** Variant name to integer weight 0 to 100; the weights sum to 100. */
+  split?: Record<string, number>;
+  /** Variant name to the keys that always get it; written only when non-empty. */
+  targets?: Record<string, string[]>;
+}
+
+/** Flag name to state, for one project and environment. A state with a `type` member is multivariate. */
+export type EnvironmentFlags = Record<string, FlagState | MultivariateState>;
 
 export interface ProjectSnapshot {
   environments: Record<string, EnvironmentFlags>;
 }
 
 export interface Snapshot {
-  schemaVersion: 1 | typeof SNAPSHOT_SCHEMA_VERSION;
+  schemaVersion: 1 | typeof SNAPSHOT_SCHEMA_VERSION | typeof SNAPSHOT_SCHEMA_VERSION_MULTIVARIATE;
   /** 40-hex commit, or "local". */
   revision: string;
   projects: Record<string, ProjectSnapshot>;
@@ -110,7 +150,7 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
 
 /** Body of a 200 from GET /v1/flags. Never contains project, environment, or rules. */
 export interface FlagsResponse {
-  flags: Record<string, boolean>;
+  flags: Record<string, FlagValue>;
   revision: string;
 }
 
@@ -151,6 +191,8 @@ export interface RulesDocument {
   project: string;
   environment: string;
   flags: Record<string, RulesFlag>;
+  /** Multivariate flags (0.9), after `flags`; absent when the environment has none. A name is never in both. */
+  multivariate?: Record<string, MultivariateState>;
 }
 
 // ---- Runtime adapters (types only; implemented in src/runtimes/) -----------
@@ -171,11 +213,11 @@ export const CACHE_STORAGE_NAME = "plunz_switch_cache";
 
 export interface SwitchCache {
   etag: string;
-  flags: Record<string, boolean>;
+  flags: Record<string, FlagValue>;
   revision: string;
 }
 
-export interface SwitchClientOptions<D extends Record<string, boolean>> {
+export interface SwitchClientOptions<D extends Record<string, FlagValue>> {
   /** Origin of the Switch instance, e.g. "https://switch.example.com". Required; there is no default. */
   url: string;
   /** When absent the client returns defaults only and never calls fetch. */
@@ -195,8 +237,9 @@ export interface SwitchClientOptions<D extends Record<string, boolean>> {
   fetch?: typeof fetch;
 }
 
-export interface SwitchClient<D extends Record<string, boolean>> {
-  get<K extends keyof D>(k: K): boolean;
+export interface SwitchClient<D extends Record<string, FlagValue>> {
+  /** The server's value when its kind matches the default's (boolean, string, number, array or object); the default otherwise. */
+  get<K extends keyof D>(k: K): D[K];
   subscribe(fn: () => void): () => void;
   ready: Promise<void>;
   refresh(): Promise<void>;

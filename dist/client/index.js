@@ -1,5 +1,6 @@
 // src/contract.ts
 var KEY_RE = /^[\x21-\x7E]{1,128}$/;
+var MAX_VARIANT_BYTES_PER_PROJECT = 256 * 1024;
 var FLAGS_PATH = "/v1/flags";
 var HEADER_KEY = "X-Switch-Key";
 var DEFAULT_POLL_MS = 3e4;
@@ -156,14 +157,25 @@ function write(store, name, value) {
   } catch {
   }
 }
-function booleans(raw) {
+function kindOf(value) {
+  if (typeof value === "boolean") return "boolean";
+  if (typeof value === "string") return "string";
+  if (typeof value === "number") return Number.isFinite(value) ? "number" : void 0;
+  if (Array.isArray(value)) return "array";
+  if (value !== null && typeof value === "object") return "object";
+  return void 0;
+}
+function values(raw) {
   const out = {};
-  if (raw && typeof raw === "object") {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
     for (const [k, v] of Object.entries(raw)) {
-      if (typeof v === "boolean") out[k] = v;
+      if (kindOf(v) !== void 0) out[k] = v;
     }
   }
   return out;
+}
+function same(a, b) {
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
 function createSwitchClient(options) {
   const defaults = options.defaults;
@@ -189,10 +201,13 @@ function createSwitchClient(options) {
 ${token}`).slice(0, 32) : "";
   const cacheName = `${CACHE_STORAGE_NAME}:${fingerprint}`;
   function resolved(flags, k) {
-    return Object.hasOwn(flags, k) ? flags[k] : defaults[k];
+    const fallback = defaults[k];
+    if (!Object.hasOwn(flags, k)) return fallback;
+    const value = flags[k];
+    return kindOf(value) === kindOf(fallback) ? value : fallback;
   }
   function differs(a, b) {
-    return Object.keys(defaults).some((k) => resolved(a, k) !== resolved(b, k));
+    return Object.keys(defaults).some((k) => !same(resolved(a, k), resolved(b, k)));
   }
   function notify() {
     for (const fn of [...listeners]) {
@@ -208,7 +223,7 @@ ${token}`).slice(0, 32) : "";
       try {
         const cache = JSON.parse(raw);
         if (cache && typeof cache === "object" && typeof cache.etag === "string") {
-          overlay = booleans(cache.flags);
+          overlay = values(cache.flags);
           etag = cache.etag;
           revision = typeof cache.revision === "string" ? cache.revision : "";
         }
@@ -306,7 +321,7 @@ ${token}`).slice(0, 32) : "";
     }
     try {
       const body = await res.json();
-      const flags = booleans(body.flags);
+      const flags = values(body.flags);
       const newEtag = res.headers.get("ETag") ?? "";
       const newRevision = typeof body.revision === "string" ? body.revision : "";
       const changed = differs(overlay, flags);

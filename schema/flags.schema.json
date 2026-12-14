@@ -74,6 +74,26 @@
         "expires": {
           "type": "string",
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "type": {
+          "enum": [
+            "boolean",
+            "string",
+            "number",
+            "json"
+          ]
+        },
+        "variants": {
+          "type": "object",
+          "minProperties": 2,
+          "maxProperties": 20,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,30}$"
+          }
+        },
+        "off": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,30}$"
         }
       },
       "patternProperties": {
@@ -104,6 +124,33 @@
         },
         "deny": {
           "$ref": "#/$defs/keysOrRefs"
+        },
+        "serve": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,30}$"
+        },
+        "split": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 20,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,30}$"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "targets": {
+          "type": "object",
+          "maxProperties": 20,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,30}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/keysOrRefs"
+          }
         }
       }
     },

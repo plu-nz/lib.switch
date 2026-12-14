@@ -94,6 +94,70 @@ describe(`conformance: ${adapter.name}`, () => {
     });
   });
 
+  describe("multivariate flags", () => {
+    const mv = vectors.multivariateInstance;
+    const mvSnapshot = (): Snapshot => ({
+      schemaVersion: 3,
+      revision: REV,
+      projects: { stock: { environments: { dev: mv.states as never } } },
+    });
+    async function mvSetup() {
+      const client = await generateToken("stock", "dev");
+      const server = await generateServerToken("stock", "dev");
+      const env: SwitchEnv = { [client.secretName]: client.hash, [server.secretName]: server.hash };
+      const worker = adapter.create(mvSnapshot());
+      const flags = (headers: Record<string, string> = {}) =>
+        worker.fetch(new Request(ORIGIN + "/v1/flags", { headers: { Authorization: `Bearer ${client.token}`, ...headers } }), env);
+      const rules = (headers: Record<string, string> = {}) =>
+        worker.fetch(new Request(ORIGIN + "/v1/rules", { headers: { Authorization: `Bearer ${server.token}`, ...headers } }), env);
+      return { flags, rules };
+    }
+
+    it("/v1/flags answers mixed values for the key, byte for byte as the vector", async () => {
+      const { flags } = await mvSetup();
+      const res = await flags({ "X-Switch-Key": mv.key });
+      expect(res.status).toBe(200);
+      const text = await res.text();
+      expect(text).toBe(mv.body);
+      expect(res.headers.get("ETag")).toBe(mv.etag);
+      expect(await etagFor(text)).toBe(mv.etag);
+      expect(text).not.toMatch(/variants|split|targets|control|serve/);
+    });
+
+    it("without a key a split serves the off variant, and a 304 follows the body", async () => {
+      const { flags } = await mvSetup();
+      const res = await flags();
+      expect(JSON.parse(await res.text()).flags).toEqual({
+        batch_size: 2.5,
+        checkout_layout: "v1",
+        layout_config: { a: true, b: [1, 2] },
+        new_scanner: true,
+      });
+      const again = await flags({ "X-Switch-Key": mv.key, "If-None-Match": mv.etag });
+      expect(again.status).toBe(304);
+    });
+
+    it("/v1/rules carries the multivariate member after flags, as the vector", async () => {
+      const { rules } = await mvSetup();
+      const res = await rules();
+      const text = await res.text();
+      expect(text).toBe(mv.rules.text);
+      expect(res.headers.get("ETag")).toBe(mv.rules.etag);
+      expect(text.indexOf('"flags"')).toBeLessThan(text.indexOf('"multivariate"'));
+    });
+
+    it("an environment without multivariate flags has no multivariate member", () => {
+      const text = serializeRules(buildRules(snapshot, "lists", "dev"));
+      expect(text).not.toContain("multivariate");
+    });
+
+    it("refuses an invalid multivariate state", () => {
+      const bad = { ...mv.states["checkout_layout"], serve: "nope", split: undefined, targets: undefined };
+      const broken = { ...mvSnapshot(), projects: { stock: { environments: { dev: { f: bad } } } } };
+      expect(() => adapter.create(broken)).toThrow(/invalid snapshot/);
+    });
+  });
+
   describe("GET /v1/rules", () => {
     it("serves the rules document of a server token, with the lists and without CORS", async () => {
       const { rules, serverListsDev } = await setup();
@@ -486,7 +550,7 @@ describe(`conformance: ${adapter.name}`, () => {
 
   describe("factory and logging", () => {
     it("refuses a snapshot with another schemaVersion", () => {
-      expect(() => adapter.create({ ...snapshot, schemaVersion: 3 as never })).toThrow(/schemaVersion/);
+      expect(() => adapter.create({ ...snapshot, schemaVersion: 4 as never })).toThrow(/schemaVersion/);
       expect(() => adapter.create({ ...snapshot, schemaVersion: undefined as never })).toThrow();
     });
 
