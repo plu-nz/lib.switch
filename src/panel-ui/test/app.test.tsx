@@ -51,12 +51,12 @@ describe("App", () => {
   });
   it("shows no change-policy badge in the flag cells, only in the change dialog", async () => {
     const { root } = await mount();
-    expect(root.querySelector(".sw-badge")).toBeNull();
+    expect(root.querySelector(".plz-badge")).toBeNull();
     expect(root.querySelector(".sw-envs")?.textContent).not.toContain("Direct commit");
     expect(root.querySelector(".sw-envs")?.textContent).not.toContain("Pull request");
     click(root.querySelector('[role="switch"]') as Element);
     await tick();
-    expect(root.querySelector("dialog .sw-badge")).not.toBeNull();
+    expect(root.querySelector("dialog .plz-badge")).not.toBeNull();
   });
   it("shows the pull requests", async () => {
     const { root } = await mount();
@@ -65,7 +65,8 @@ describe("App", () => {
   it("is read-only without push permission", async () => {
     const { root } = await mount(makeState({ canPush: false }));
     expect(root.querySelectorAll('[role="switch"]')).toHaveLength(0);
-    expect(root.querySelector('[role="note"]')).not.toBeNull();
+    expect(root.querySelector(".plz-alert")?.textContent).toContain("Read only");
+    expect(root.querySelector(".plz-alert")?.getAttribute("role")).toBe("note");
     expect(root.textContent).toContain("checkout");
   });
   it("narrows the list by search and offers to clear it", async () => {
@@ -107,7 +108,7 @@ describe("App", () => {
     state.projects["shop"]!.flags["checkout"]!.states["production"] = { enabled: true, rollout: 50, allow: 2, deny: 1 };
     const { root } = await mount(state);
     expect(root.querySelectorAll('.sw-env[data-serious="true"]').length).toBe(2);
-    const chips = [...root.querySelectorAll(".sw-chip")];
+    const chips = [...root.querySelectorAll(".sw-env .plz-chip")];
     expect(chips.map((c) => c.textContent)).toEqual(["2 allow", "1 deny"]);
     expect(chips[0]!.getAttribute("title")).toContain("always on");
   });
@@ -170,7 +171,7 @@ describe("App", () => {
     await tick();
     await tick();
     expect(api.changes).toHaveLength(1);
-    const steps = [...root.querySelectorAll(".sw-step")].map((s) => [s.querySelector(".sw-step__label")?.textContent?.trim(), s.getAttribute("data-state")]);
+    const steps = [...root.querySelectorAll(".plz-step")].map((s) => [s.querySelector(".plz-step__label")?.textContent?.trim(), s.getAttribute("data-state")]);
     expect(steps.map((s) => s[0]?.replace(/\s*\(.*\)$/, ""))).toEqual(["Commit", "Deploy", "Live"]);
     expect(root.querySelector(".sw-statuscard")?.textContent).toMatch(/Committed|Live|Waiting/);
     click(button(root, "Dismiss"));
@@ -195,7 +196,7 @@ describe("App", () => {
     await tick();
     const card = root.querySelector(".sw-statuscard")!;
     expect(card.textContent).toContain("Pull request #12 opened.");
-    expect(card.querySelector(".sw-steps")).toBeNull();
+    expect(card.querySelector(".plz-steps")).toBeNull();
     expect(card.querySelector('a[href="https://github.com/a/b/pull/12"]')).not.toBeNull();
   });
   it("offers Accept and Discard on open pull requests, and only to people who can push", async () => {
@@ -235,7 +236,7 @@ describe("App", () => {
     await tick();
     expect(api.pullActions).toEqual([{ action: "close", number: 7, sha: "c".repeat(40) }]);
     expect(root.querySelector(".sw-statuscard")?.textContent).toContain("Pull request #7 discarded.");
-    expect(root.querySelector(".sw-steps")).toBeNull();
+    expect(root.querySelector(".plz-steps")).toBeNull();
   });
   it("marks a conflicting pull request and offers to update it", async () => {
     const state = makeState();
@@ -260,6 +261,8 @@ describe("App", () => {
     await tick();
     expect(root.textContent).toContain('"checkout" in production changed on main');
     expect(root.textContent).toContain("Discard it and make the change again.");
+    const notice = [...root.querySelectorAll(".plz-alert")].find((a) => a.textContent?.includes("changed on main"));
+    expect(notice?.getAttribute("role")).toBe("alert");
   });
   it("says approval has to happen on GitHub when main is protected", async () => {
     const { root, api } = await mount();
@@ -327,7 +330,7 @@ describe("lifecycle and segments", () => {
   });
   it("shows segment names on the cells and the project's segments read only", async () => {
     const { root } = await mount(lifecycleState());
-    const chips = [...root.querySelectorAll(".sw-env__meta .sw-chip")].map((e) => e.textContent);
+    const chips = [...root.querySelectorAll(".sw-env__meta .plz-chip")].map((e) => e.textContent);
     expect(chips).toEqual(expect.arrayContaining(["3 allow", "1 deny", "@beta_testers", "@blocked"]));
     const list = root.querySelector(".sw-segments")!;
     expect(list.textContent).toContain("@beta_testers");
@@ -453,8 +456,8 @@ describe("multivariate flags", () => {
     expect(layout.textContent).toContain('control = "v1" (off)');
     const cells = [...layout.querySelectorAll(".sw-env")].map((c) => c.querySelector(".sw-pct")?.textContent);
     expect(cells).toEqual(["compact", "compact 30% · control 70%"]);
-    expect(layout.querySelector(".sw-env .sw-meter")).toBeNull();
-    expect(layout.querySelector(".sw-env__meta .sw-chip")?.textContent).toBe("2 targeted");
+    expect(layout.querySelector(".sw-env .plz-meter")).toBeNull();
+    expect(layout.querySelector(".sw-env__meta .plz-chip")?.textContent).toBe("2 targeted");
     const json = row(root, "settings");
     expect(json.querySelector("[data-type]")?.textContent).toBe("JSON (read only)");
     expect(json.textContent).toContain('basic = {"retries":1,"hosts":["a","b"]}');

@@ -101,6 +101,7 @@ export const en = {
   "project.flagsOf": "{count} of {total} flags",
   "toolbar.search": "Search flags",
   "toolbar.searchPlaceholder": "Search by name or description",
+  "toolbar.clearSearch": "Clear search",
   "toolbar.project": "Project",
   "toolbar.allProjects": "All projects",
   "toolbar.onInProd": "On in prod",

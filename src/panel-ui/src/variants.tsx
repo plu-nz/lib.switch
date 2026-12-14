@@ -1,5 +1,6 @@
 import { For, Show } from "solid-js";
 import type { JsonValue, PanelFlag, PanelFlagState } from "../../contract.js";
+import { Badge, Chip } from "@plunz/storybook";
 import { t } from "./i18n/index.js";
 
 /** A variant value on one line: strings are quoted, JSON is compact and cut at `max` characters. */
@@ -30,13 +31,13 @@ export function VariantSummary(props: { flag: PanelFlag }) {
   return (
     <Show when={props.flag.type}>
       <p class="sw-flag__badges">
-        <span class="sw-badge" data-type={props.flag.type}>{t(`type.${props.flag.type!}` as "type.string")}</span>
+        <Badge class="sw-badge-type" data-type={props.flag.type}>{t(`type.${props.flag.type!}` as "type.string")}</Badge>
         <For each={Object.entries(props.flag.variants ?? {})}>
           {([name, value]) => (
-            <span class="sw-chip" title={JSON.stringify(value, null, 2)}>
+            <Chip mono title={JSON.stringify(value, null, 2)}>
               {`${name} = ${valueText(value)}`}
               {name === props.flag.off ? ` (${t("variant.off")})` : ""}
-            </span>
+            </Chip>
           )}
         </For>
       </p>

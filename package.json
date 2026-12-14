@@ -60,7 +60,7 @@
   },
   "devDependencies": {
     "@hono/node-server": "2.1.11",
-    "@plunz/storybook": "github:plu-nz/lib.storybook#bf6eb16b3af1e5e03818e8f923c5426ba2fc4d82",
+    "@plunz/storybook": "github:plu-nz/lib.storybook#220cb55bb61683d729466961637eb60a7b40661d",
     "@solidjs/vite-plugin": "3.0.1",
     "@solidjs/web": "2.0.3",
     "@types/node": "24.19.4",

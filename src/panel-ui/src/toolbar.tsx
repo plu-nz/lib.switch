@@ -1,16 +1,9 @@
 import { For, Show } from "solid-js";
-import { Button } from "@plunz/storybook";
+import { Button, Chip, SearchField } from "@plunz/storybook";
 import { flagsCount } from "./format.js";
 import { t } from "./i18n/index.js";
-import { IconChevronDown, IconPlus, IconSearch } from "./icons.js";
+import { IconChevronDown, IconPlus } from "./icons.js";
 import type { Filters } from "./filters.js";
-function FilterChip(props: { pressed: boolean; label: string; onClick: () => void }) {
-  return (
-    <button type="button" class="sw-chipbtn" aria-pressed={props.pressed ? "true" : "false"} onClick={() => props.onClick()}>
-      {props.label}
-    </button>
-  );
-}
 /** New project and New flag; shown in the toolbar from 640px and in a fixed bar below that. */
 export function ActionButtons(props: { busy: boolean; noProjects: boolean; onNewFlag: () => void; onNewProject: () => void }) {
   return (
@@ -37,18 +30,14 @@ export function Toolbar(props: {
   return (
     <div class="sw-toolbar">
       <div class="sw-toolbar__top">
-        <label class="sw-search">
-          <span class="sw-sr">{t("toolbar.search")}</span>
-          <IconSearch size={16} class="sw-search__icon" />
-          <input
-            type="search"
-            class="sw-input"
-            data-icon="true"
-            value={props.filters.query}
-            placeholder={t("toolbar.searchPlaceholder")}
-            onInput={(e) => props.onChange({ ...props.filters, query: e.currentTarget.value })}
-          />
-        </label>
+        <SearchField
+          class="sw-search"
+          label={t("toolbar.search")}
+          clearLabel={t("toolbar.clearSearch")}
+          value={props.filters.query}
+          placeholder={t("toolbar.searchPlaceholder")}
+          onValueChange={(query) => props.onChange({ ...props.filters, query })}
+        />
         <Show when={props.canPush}>
           <div class="sw-toolbar__actions">{buttons()}</div>
         </Show>
@@ -66,10 +55,10 @@ export function Toolbar(props: {
           </select>
           <IconChevronDown size={14} class="sw-selectwrap__icon" />
         </label>
-        <FilterChip pressed={props.filters.onInProd} label={t("toolbar.onInProd")} onClick={() => props.onChange({ ...props.filters, onInProd: !props.filters.onInProd })} />
-        <FilterChip pressed={props.filters.partial} label={t("toolbar.partial")} onClick={() => props.onChange({ ...props.filters, partial: !props.filters.partial })} />
-        <FilterChip pressed={props.filters.expired} label={t("toolbar.expired")} onClick={() => props.onChange({ ...props.filters, expired: !props.filters.expired })} />
-        <FilterChip pressed={props.filters.readyToRemove} label={t("toolbar.readyToRemove")} onClick={() => props.onChange({ ...props.filters, readyToRemove: !props.filters.readyToRemove })} />
+        <Chip selected={props.filters.onInProd} onSelectedChange={(on) => props.onChange({ ...props.filters, onInProd: on })}>{t("toolbar.onInProd")}</Chip>
+        <Chip selected={props.filters.partial} onSelectedChange={(on) => props.onChange({ ...props.filters, partial: on })}>{t("toolbar.partial")}</Chip>
+        <Chip selected={props.filters.expired} onSelectedChange={(on) => props.onChange({ ...props.filters, expired: on })}>{t("toolbar.expired")}</Chip>
+        <Chip selected={props.filters.readyToRemove} onSelectedChange={(on) => props.onChange({ ...props.filters, readyToRemove: on })}>{t("toolbar.readyToRemove")}</Chip>
         <p class="sw-toolbar__count" aria-live="polite">{flagsCount(props.count)}</p>
       </div>
     </div>

@@ -1,36 +1,36 @@
 import { For, Show } from "solid-js";
-import { Button } from "@plunz/storybook";
-import { Notice } from "./components.js";
+import { Alert, Button } from "@plunz/storybook";
 import { t } from "./i18n/index.js";
-import { IconFile, IconLock, IconPlus, IconRefresh, IconWifiOff } from "./icons.js";
+import { IconPlus, IconRefresh, IconWifiOff } from "./icons.js";
 export function ReadOnlyNotice() {
   return (
-    <Notice title={t("state.readOnlyTitle")} role="note" icon={<IconLock size={18} />}>
+    <Alert icon="lock" role="note" title={t("state.readOnlyTitle")}>
       {t("state.readOnly")}
-    </Notice>
+    </Alert>
   );
 }
 export function InvalidFilesNotice(props: { items: { file: string; problems: string[] }[] }) {
   return (
-    <Notice tone="danger" title={t("state.invalidTitle")} icon={<IconFile size={18} />}>
+    <Alert tone="error" icon="file" title={t("state.invalidTitle")}>
       <ul class="sw-problems">
         <For each={props.items}>
           {(i) => <li>{t("state.invalidFile", { file: i.file, problems: i.problems.join("; ") })}</li>}
         </For>
       </ul>
-    </Notice>
+    </Alert>
   );
 }
 export function ErrorNotice(props: { text: string; onDismiss: () => void; conflict?: boolean }) {
   return (
-    <Notice
-      tone={props.conflict ? "warning" : "danger"}
+    <Alert
+      tone={props.conflict ? "warning" : "error"}
+      icon
       role="alert"
       title={props.conflict ? t("conflict.title") : t("error.title")}
       action={<Button variant="outline" onClick={props.onDismiss}>{t("status.dismiss")}</Button>}
     >
       {props.text}
-    </Notice>
+    </Alert>
   );
 }
 export function LoadErrorState(props: { text: string | undefined; onRetry: () => void }) {

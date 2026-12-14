@@ -1,5 +1,5 @@
 import { For, Match, Show, Switch, createMemo, createSignal } from "solid-js";
-import { Theme, LinkButton } from "@plunz/storybook";
+import { Badge, Theme, LinkButton } from "@plunz/storybook";
 import { PANEL_LOGIN_PATH, type PanelChange, type PanelState } from "../../contract.js";
 import { IconButton } from "./components.js";
 import {
@@ -47,7 +47,7 @@ function Header(props: { store: Store }) {
                 <span class="sw-header__repotext">{state().repository}</span>
               </a>
               <Show when={!state().canPush}>
-                <span class="sw-readonly-badge">{t("nav.readOnly")}</span>
+                <Badge class="sw-readonly-badge">{t("nav.readOnly")}</Badge>
               </Show>
             </>
           )}
