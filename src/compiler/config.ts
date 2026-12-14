@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import type { SwitchConfig } from "../contract.js";
-import { parseYamlText, schemaProblems } from "./validate.js";
+import { parseYamlText, reservedEnvironmentProblems, schemaProblems } from "./validate.js";
 
 export interface ConfigResult {
   data?: SwitchConfig;
@@ -22,7 +22,12 @@ export function parseConfigText(text: string): ConfigResult {
   const parsed = parseYamlText(text);
   if (parsed.problems.length > 0) return { problems: parsed.problems };
   const data = parsed.value;
-  if (!validateSchema(data)) return { problems: schemaProblems(validateSchema.errors) };
+  if (!validateSchema(data)) {
+    const reserved = reservedEnvironmentProblems((data as { environments?: unknown } | null)?.environments, "/environments");
+    // The schema rejects reserved names too, with a less helpful message; the named one replaces it.
+    const rest = (validateSchema.errors ?? []).filter((e) => !(reserved.length > 0 && (e.keyword === "not" || e.keyword === "propertyNames") && e.instancePath.startsWith("/environments")));
+    return { problems: [...reserved, ...(rest.length > 0 ? schemaProblems(rest) : [])] };
+  }
   return { data, problems: [] };
 }
 

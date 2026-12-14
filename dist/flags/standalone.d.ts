@@ -3,7 +3,7 @@
  * time (scripts/gen-validator.mjs), so it runs where eval and `new Function` are forbidden.
  */
 import { CompileError } from "./errors.js";
-import type { CreateFlagOptions, SetOptions } from "./edit.js";
+import type { CreateFlagOptions, LifecycleOptions, SetOptions } from "./edit.js";
 import { type CheckFile, type ParseResult } from "./parse.js";
 import { type ReplayInput, type ReplayResult } from "./replay.js";
 export { CompileError };
@@ -21,6 +21,7 @@ export declare const describeFlag: (text: string, opts: {
     flag: string;
     description: string;
 }) => string;
+export declare const setLifecycle: (text: string, opts: LifecycleOptions) => string;
 export declare const deleteFlag: (text: string, opts: {
     name: string;
     project: string;

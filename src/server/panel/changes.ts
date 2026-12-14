@@ -1,6 +1,7 @@
 /** The change engine: validates a panel change, edits the flags file, and commits it or opens a pull request. */
 import {
   ENVIRONMENT_RE,
+  EXPIRES_RE,
   FLAG_RE,
   FLAGS_DIR,
   MAIN_BRANCH,
@@ -11,7 +12,7 @@ import {
   type PanelChangeResult,
 } from "../../contract.js";
 import { CompileError } from "../../flags/errors.js";
-import { checkFile, createFlag, deleteFlag, describeFlag, newProjectFile, setFlag } from "../../flags/standalone.js";
+import { checkFile, createFlag, deleteFlag, describeFlag, newProjectFile, setFlag, setLifecycle } from "../../flags/standalone.js";
 import { GithubError, failureOf, isProtectionRejection, type RepoApi } from "./github.js";
 import { PanelFailure } from "./failure.js";
 import { toggleWorkflowWrite, type FileWrite } from "./toggle.js";
@@ -40,6 +41,16 @@ function rolloutOf(value: unknown): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 100) {
     return bad("rollout must be an integer from 0 to 100");
   }
+  return value;
+}
+function lifetimeOf(value: unknown, nullable: boolean): "temporary" | "permanent" | null {
+  if (value === null && nullable) return null;
+  if (value !== "temporary" && value !== "permanent") return bad('lifetime must be "temporary" or "permanent"');
+  return value;
+}
+function expiresOf(value: unknown, nullable: boolean): string | null {
+  if (value === null && nullable) return null;
+  if (typeof value !== "string" || !EXPIRES_RE.test(value)) return bad("expires must be a date written YYYY-MM-DD");
   return value;
 }
 /** Validates the body of `POST /panel/api/changes`. */
@@ -78,7 +89,7 @@ export function parseChange(body: unknown): PanelChange {
       return change;
     }
     case "create_flag": {
-      onlyKeys(body, ["type", "project", "sha", "flag", "description", "states", "route"]);
+      onlyKeys(body, ["type", "project", "sha", "flag", "description", "lifetime", "expires", "states", "route"]);
       const change: PanelChange = {
         type: "create_flag",
         project,
@@ -88,6 +99,8 @@ export function parseChange(body: unknown): PanelChange {
       };
       const route2 = pullRequestOnly();
       if (route2) change.route = route2;
+      if (body["lifetime"] !== undefined) change.lifetime = lifetimeOf(body["lifetime"], false) as "temporary" | "permanent";
+      if (body["expires"] !== undefined) change.expires = expiresOf(body["expires"], false) as string;
       const states = body["states"];
       if (states !== undefined) {
         if (!isRecord(states)) return bad("states must be an object");
@@ -105,7 +118,7 @@ export function parseChange(body: unknown): PanelChange {
       return change;
     }
     case "describe_flag": {
-      onlyKeys(body, ["type", "project", "sha", "flag", "description", "route"]);
+      onlyKeys(body, ["type", "project", "sha", "flag", "description", "lifetime", "expires", "route"]);
       const change: PanelChange = {
         type: "describe_flag",
         project,
@@ -115,6 +128,8 @@ export function parseChange(body: unknown): PanelChange {
       };
       const route2 = pullRequestOnly();
       if (route2) change.route = route2;
+      if (body["lifetime"] !== undefined) change.lifetime = lifetimeOf(body["lifetime"], true);
+      if (body["expires"] !== undefined) change.expires = expiresOf(body["expires"], true);
       return change;
     }
     case "delete_flag": {
@@ -219,6 +234,8 @@ export async function applyChange(ctx: ChangeContext, change: PanelChange): Prom
               project: change.project,
               flag: change.flag,
               description: change.description,
+              lifetime: change.lifetime,
+              expires: change.expires,
               states: change.states,
             });
             message = `flags: create ${change.project}/${change.flag}`;
@@ -231,6 +248,15 @@ export async function applyChange(ctx: ChangeContext, change: PanelChange): Prom
               flag: change.flag,
               description: change.description,
             });
+            if (change.lifetime !== undefined || change.expires !== undefined) {
+              text = setLifecycle(text, {
+                name,
+                project: change.project,
+                flag: change.flag,
+                lifetime: change.lifetime,
+                expires: change.expires,
+              });
+            }
             message = `flags: describe ${change.project}/${change.flag}`;
             route = forced || anyPullRequest ? "pull_request" : "direct";
             break;

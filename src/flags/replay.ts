@@ -5,7 +5,7 @@
  * the merge base and at the pull request head) and applies them to the current `main` text with the
  * comment-preserving editors. Nothing is stored in the pull request. Runtime-neutral; the validator is injected.
  */
-import { createFlagWith, deleteFlagWith, describeFlagWith, setFlagWith } from "./edit.js";
+import { createFlagWith, deleteFlagWith, describeFlagWith, setFlagWith, setLifecycleWith } from "./edit.js";
 import { CompileError } from "./errors.js";
 import type { CheckFile, FlagsFile } from "./parse.js";
 
@@ -14,6 +14,7 @@ export type FlagOp =
   | { type: "add"; flag: string }
   | { type: "delete"; flag: string }
   | { type: "describe"; flag: string; description: string }
+  | { type: "lifecycle"; flag: string; lifetime: "temporary" | "permanent" | null; expires: string | null }
   | { type: "set"; flag: string; environment: string; enabled?: boolean; rollout?: number };
 
 /** `main` changed what the pull request changes, to something else: nothing can be merged by guessing. */
@@ -44,6 +45,14 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 function describeOf(file: FlagsFile, flag: string): string {
   return String(file.flags[flag]?.["description"]);
 }
+type Lifecycle = { lifetime: "temporary" | "permanent" | null; expires: string | null };
+function lifecycleOf(file: FlagsFile, flag: string): Lifecycle {
+  const body = file.flags[flag];
+  return {
+    lifetime: (body?.["lifetime"] as "temporary" | "permanent" | undefined) ?? null,
+    expires: (body?.["expires"] as string | undefined) ?? null,
+  };
+}
 function stateOf(file: FlagsFile, flag: string, env: string): NormState {
   return norm(file.flags[flag]?.[env]);
 }
@@ -51,6 +60,7 @@ function stateOf(file: FlagsFile, flag: string, env: string): NormState {
 function definition(file: FlagsFile, flag: string): unknown {
   return {
     description: describeOf(file, flag),
+    lifecycle: lifecycleOf(file, flag),
     states: file.environments.map((env) => [env, stateOf(file, flag, env)]),
   };
 }
@@ -64,6 +74,8 @@ export function diffOps(base: FlagsFile, head: FlagsFile): FlagOp[] {
   if (base.project !== head.project || !same(base.environments, head.environments)) {
     throw unsupported("The pull request changes the project or its environments");
   }
+  // Segment definitions are edited in YAML only; a pull request that changes them is resolved by hand.
+  if (!same(base.segments ?? {}, head.segments ?? {})) throw unsupported("The pull request edits segments");
   const ops: FlagOp[] = [];
   for (const flag of Object.keys(head.flags)) {
     if (!Object.hasOwn(base.flags, flag)) {
@@ -75,6 +87,9 @@ export function diffOps(base: FlagsFile, head: FlagsFile): FlagOp[] {
     }
     if (describeOf(base, flag) !== describeOf(head, flag)) {
       ops.push({ type: "describe", flag, description: describeOf(head, flag) });
+    }
+    if (!same(lifecycleOf(base, flag), lifecycleOf(head, flag))) {
+      ops.push({ type: "lifecycle", flag, ...lifecycleOf(head, flag) });
     }
     for (const environment of head.environments) {
       const a = stateOf(base, flag, environment);
@@ -159,7 +174,16 @@ export function replayWith(check: CheckFile, input: ReplayInput): ReplayResult {
           const s = stateOf(head, flag, env);
           states[env] = { enabled: s.enabled, rollout: s.rollout };
         }
-        text = createFlagWith(check, text, { name, project, flag, description: describeOf(head, flag), states });
+        const { lifetime, expires } = lifecycleOf(head, flag);
+        text = createFlagWith(check, text, {
+          name,
+          project,
+          flag,
+          description: describeOf(head, flag),
+          lifetime: lifetime ?? undefined,
+          expires: expires ?? undefined,
+          states,
+        });
         break;
       }
       case "delete": {
@@ -178,6 +202,17 @@ export function replayWith(check: CheckFile, input: ReplayInput): ReplayResult {
           throw new ReplayConflict(flag, undefined, `The description of "${flag}" changed on main`);
         }
         text = describeFlagWith(check, text, { name, project, flag, description: op.description });
+        break;
+      }
+      case "lifecycle": {
+        if (!Object.hasOwn(cur.flags, flag)) throw new ReplayConflict(flag, undefined, `The flag "${flag}" was deleted on main`);
+        const now = lifecycleOf(cur, flag);
+        const want = { lifetime: op.lifetime, expires: op.expires };
+        if (same(now, want)) break;
+        if (!same(now, lifecycleOf(base, flag))) {
+          throw new ReplayConflict(flag, undefined, `The lifetime or expiry of "${flag}" changed on main`);
+        }
+        text = setLifecycleWith(check, text, { name, project, flag, ...want });
         break;
       }
       case "set": {

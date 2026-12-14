@@ -16,8 +16,21 @@ export declare const LIST_KEY_RE: RegExp;
 export declare const MAX_LIST_KEYS = 500;
 /** Revision: a 40-hex commit, or "local". */
 export declare const REVISION_RE: RegExp;
-/** Environment names that cannot be used because they clash with flag fields. */
+/**
+ * Environment names that cannot be used because they clash with flag-level keys. `description`,
+ * `lifetime` and `expires` are flag fields since 0.8; `type`, `variants` and `off` are reserved for
+ * multivariate flags (a later version), so that adding them is not a second breaking change.
+ */
 export declare const RESERVED_ENVIRONMENTS: readonly string[];
+/** Flag-level keys that are reserved but not accepted yet: using one is an error. */
+export declare const RESERVED_FLAG_KEYS: readonly string[];
+/** Segment names follow the flag pattern. */
+export declare const SEGMENT_RE: RegExp;
+/** A segment reference in `allow` or `deny`: `@` plus a segment name. */
+export declare const SEGMENT_REF_RE: RegExp;
+export declare const FLAG_LIFETIMES: readonly string[];
+/** `expires`: a calendar date, checked for existence by the compiler. */
+export declare const EXPIRES_RE: RegExp;
 export declare const MAX_FLAGS_PER_PROJECT = 200;
 export declare const MAX_DESCRIPTION_LENGTH = 300;
 /** Written by the compiler. Version 2 adds the optional `allow` and `deny` key lists to a state. */
@@ -230,21 +243,43 @@ export interface PanelSession {
 export interface PanelFlagState {
     enabled: boolean;
     rollout: number;
-    /** Number of keys in `allow`; absent when the list is empty. */
+    /** Number of distinct keys in `allow` after expanding segments; absent when the list is empty. */
     allow?: number;
-    /** Number of keys in `deny`; absent when the list is empty. */
+    /** Number of distinct keys in `deny` after expanding segments; absent when the list is empty. */
     deny?: number;
+    /** Names of the segments referenced in `allow` (sorted, without `@`); absent when there are none. */
+    allowSegments?: string[];
+    /** Names of the segments referenced in `deny` (sorted, without `@`); absent when there are none. */
+    denySegments?: string[];
 }
+/** A lifecycle finding of a flag, computed from the files on main and the current UTC date. */
+export type PanelFinding = "expired" | "ready_to_remove";
 export interface PanelFlag {
     description: string;
+    /** Absent when the flag is unclassified. */
+    lifetime?: "temporary" | "permanent";
+    /** `YYYY-MM-DD`; only with `lifetime: temporary`. */
+    expires?: string;
+    /** Always present; empty when there is nothing to report. */
+    findings: PanelFinding[];
     /** Environment to state. */
     states: Record<string, PanelFlagState>;
+}
+/** A segment as the panel shows it: the keys are counted, never sent. Segments are edited in YAML. */
+export interface PanelSegment {
+    description: string;
+    /** Number of keys. */
+    keys: number;
+    /** Whether any `allow` or `deny` references it. */
+    used: boolean;
 }
 export interface PanelProject {
     /** Blob SHA of `flags/<project>.yaml` on main; send it back with every change to that file. */
     sha: string;
     environments: string[];
     flags: Record<string, PanelFlag>;
+    /** The project's named segments; absent when the file has none. */
+    segments?: Record<string, PanelSegment>;
 }
 export interface PanelPullRequest {
     number: number;
@@ -326,6 +361,9 @@ export type PanelChange = (PanelFileChange & {
     type: "create_flag";
     flag: string;
     description: string;
+    lifetime?: "temporary" | "permanent";
+    /** `YYYY-MM-DD`; only with `lifetime: "temporary"`. */
+    expires?: string;
     states?: Record<string, {
         enabled: boolean;
         rollout?: number;
@@ -335,6 +373,10 @@ export type PanelChange = (PanelFileChange & {
     type: "describe_flag";
     flag: string;
     description: string;
+    /** Absent leaves `lifetime` as it is; `null` removes it (and `expires` must go with it). */
+    lifetime?: "temporary" | "permanent" | null;
+    /** Absent leaves `expires` as it is; `null` removes it. */
+    expires?: string | null;
     route?: "pull_request";
 }) | (PanelFileChange & {
     type: "delete_flag";

@@ -20,9 +20,10 @@ export function makeState(over: Partial<PanelState> = {}): PanelState {
         flags: {
           checkout: {
             description: "New checkout",
+            findings: [],
             states: { staging: { enabled: true, rollout: 100 }, production: { enabled: false, rollout: 100 } },
           },
-          banner: { description: "Banner", states: { staging: { enabled: false, rollout: 100 }, production: { enabled: false, rollout: 100 } } },
+          banner: { description: "Banner", findings: [], states: { staging: { enabled: false, rollout: 100 }, production: { enabled: false, rollout: 100 } } },
         },
       },
     },

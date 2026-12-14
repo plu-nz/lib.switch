@@ -7,12 +7,14 @@ Version 0.4. Code mirror: [../src/contract.ts](../src/contract.ts) and [../src/r
 | Thing | Rule |
 | --- | --- |
 | project | `^[a-z][a-z0-9]{0,30}$` |
-| environment | same as project; `description` is reserved |
+| environment | same as project; `description`, `lifetime`, `expires`, `type`, `variants` and `off` are reserved |
+| segment | same as flag |
 | flag | `^[a-z][a-z0-9_]{0,62}$` |
 | rollout key | 1 to 128 characters from `[\x21-\x7E]` |
 | token | `^swt_[A-Za-z0-9_-]{43}$` (32 random bytes, base64url) |
 | server token | `^sws_[A-Za-z0-9_-]{43}$` (32 random bytes, base64url) |
 | list key | 1 to 128 characters from `[\x21-\x7E]` except `@` |
+| segment reference | `@` plus a segment name, e.g. `@beta_testers`; only in `allow`, `deny` |
 
 ## YAML flags file
 
@@ -33,7 +35,39 @@ flags:
 
 The structure is validated by [../schema/flags.schema.json](../schema/flags.schema.json) (JSON Schema draft 2020-12, `$id` `https://github.com/plu-nz/lib.switch/schema/flags.schema.json`): an object with no extra properties and required `project`, `environments` (non-empty, unique), and `flags` (at most 200, names match the flag pattern). Each flag requires `description` (string, 1 to 300 characters) and holds one state per environment. A state has a required boolean `enabled` and an integer `rollout` from 0 to 100 (default 100), and no other keys.
 
-Because a flag object holds both `description` and environment states, `description` cannot be an environment name. The schema enforces this with `not: {const: "description"}` on `environments` items and a negative lookahead in the flag-level environment pattern.
+Because a flag object holds both its fields and environment states, the flag-level keys cannot be environment names: `description`, `lifetime`, `expires` (0.8), and `type`, `variants`, `off` (reserved for multivariate flags, a later version). The same list is `RESERVED_ENVIRONMENTS` in [../src/contract.ts](../src/contract.ts). The schema enforces it with `not: {enum: [...]}` on `environments` items (and on the config's environment names) and a negative lookahead in the flag-level environment pattern; the compiler reports the offending environment by name. An instance that already has an environment with one of these names fails `switch check` until it is renamed. Using `type`, `variants` or `off` as a flag key is an error ("reserved for a later version").
+
+### Lifecycle (0.8)
+```yaml
+flags:
+  new_checkout:
+    description: New checkout flow.
+    lifetime: temporary        # temporary | permanent; optional
+    expires: 2027-02-28        # optional, only with temporary
+    dev:  { enabled: true }
+    prod: { enabled: true, rollout: 30 }
+```
+- `lifetime` is optional; absent means unclassified. `expires` is a calendar date `YYYY-MM-DD`, plain or quoted, allowed only with `lifetime: temporary`, and it must exist (`2027-02-30` is an error).
+- Neither field reaches the snapshot or the rules document. `switch set`, the toggle workflow and the panel preserve them.
+- Findings, from the current files and today's UTC date only: **expired** (`temporary` and `expires` before today); **ready to remove** (not `permanent`, and every environment is all `enabled: true` with `rollout: 100` and no lists, or all `enabled: false`); **unclassified** (no `lifetime`, reported as a count). Permanent flags never have findings. `switch check` prints them (and unused segments) on stderr as `warning:` lines after the `ok:` line and still exits 0; the panel shows them as badges and filters.
+
+### Segments (0.8)
+```yaml
+project: pallet
+environments: [dev, prod]
+segments:
+  beta_testers:
+    description: Pilot stores.
+    keys: [k_9f2a, k_77c1]
+flags:
+  beta_search:
+    description: New search.
+    dev:  { enabled: true }
+    prod: { enabled: true, rollout: 0, allow: ["@beta_testers", k_aa01] }
+```
+- `segments` is an optional top-level map of one project file, because rollout keys are per app. Each segment has a `description` (1 to 300 characters) and `keys` (unique list keys, at most 500).
+- In `allow` and `deny` an item starting with `@` is a reference to a segment of the same file. It must be quoted in YAML (`"@beta_testers"`). A segment cannot reference another segment, and an unknown segment is an error. An unused segment is a `switch check` warning.
+- The compiler expands references in place before the key list rules apply: at most 500 distinct keys per list after expansion, a key reached twice is merged, and a key in both lists is an error that names the segment it came through. The snapshot holds only expanded, sorted keys, so snapshots, `/v1/flags`, `/v1/rules` and every SDK are unchanged, and a file that uses neither feature compiles to a byte-identical snapshot.
 
 ### Compiler cross-checks (implemented in the compiler front)
 
@@ -44,7 +78,8 @@ Because a flag object holds both `description` and environment states, `descript
 - No YAML anchors or aliases (including merge keys): every state is written out.
 - Files named `*.yml` in the flags directory are an error (use `.yaml`); other non-`.yaml` files are ignored.
 - A missing `rollout` becomes 100.
-- `allow` and `deny` (see [Key lists](#key-lists)): at most 500 keys each, no duplicates within a list, no key in both lists, every key valid for lists, and a list needs a rollout key to matter (a request without a key ignores the lists).
+- `expires` needs `lifetime: temporary` and a real date; a segment cannot reference a segment; every `@name` in `allow` and `deny` names a segment of the file (see [Segments](#segments-08)).
+- `allow` and `deny` (see [Key lists](#key-lists)), after expanding segment references: at most 500 keys each, no duplicates within a list, no key in both lists, every key valid for lists, and a list needs a rollout key to matter (a request without a key ignores the lists).
 
 ## Snapshot
 
@@ -185,8 +220,8 @@ Requests that change state (`POST /panel/api/changes`, `POST /panel/api/pulls/<n
 ### Panel API
 All bodies are JSON. Errors are `{ "error": <code>, "problems"?: string[], "fallback"?: "pull_request" }`: `bad_request` 400, `unauthorized` 401, `forbidden` 403, `not_found` 404, `method_not_allowed` 405, `conflict` 409, `branch_protected` 409 (with `fallback`), `invalid` 422 (with `problems`), `upstream` 502, `not_configured` 503, `internal` 500. Types are in [../src/contract.ts](../src/contract.ts) (`Panel*`).
 - `GET /panel/api/session`: `{ login, avatarUrl }`.
-- `GET /panel/api/state`: reads `main` live from GitHub (not the snapshot): `{ repository, revision, canPush, environments, projects, invalid, pullRequests }`. Each project has the blob `sha` of `flags/<project>.yaml`, its `environments`, and its `flags` (`description` and `states` per environment, `rollout` always present). `invalid` lists files that fail validation. `pullRequests` are the open pull requests labelled `switch`, each with `number`, `title`, `url`, `author`, `createdAt`, the head commit `sha`, and `conflicting` (true when GitHub reports a conflict with `main`; looked up for the first 20, unknown counts as false).
-- `POST /panel/api/changes`: one change per request, `type` one of `set` (`environment`, `flag`, `enabled` and/or `rollout`), `create_flag` (`flag`, `description`, optional `states`), `describe_flag`, `delete_flag`, or `create_project`. Every type except `create_project` carries `project` and the blob `sha` it was based on; a mismatch is `409 conflict` and the client reloads the state. Unknown fields are `400`. The user must have push access (`403` otherwise). The result is `{ route, file, sha, commit: { sha, url }, pullRequest?: { number, url, branch } }`.
+- `GET /panel/api/state`: reads `main` live from GitHub (not the snapshot): `{ repository, revision, canPush, environments, projects, invalid, pullRequests }`. Each project has the blob `sha` of `flags/<project>.yaml`, its `environments`, its `flags` and, when the file has segments, `segments` (name to `{ description, keys, used }`: the key count and whether a list references it, never the keys). A flag has `description`, `findings` (always present: `expired` and/or `ready_to_remove`, computed at the Worker's UTC date), `lifetime` and `expires` when set, and `states` per environment (`rollout` always present; `allow` and `deny` are the counts of distinct keys after expanding segments, `allowSegments` and `denySegments` the sorted names referenced). `invalid` lists files that fail validation. `pullRequests` are the open pull requests labelled `switch`, each with `number`, `title`, `url`, `author`, `createdAt`, the head commit `sha`, and `conflicting` (true when GitHub reports a conflict with `main`; looked up for the first 20, unknown counts as false).
+- `POST /panel/api/changes`: one change per request, `type` one of `set` (`environment`, `flag`, `enabled` and/or `rollout`), `create_flag` (`flag`, `description`, optional `lifetime`, `expires`, `states`), `describe_flag` (`flag`, `description`, optional `lifetime` and `expires`: absent leaves the field, `null` removes it), `delete_flag`, or `create_project`. Every type except `create_project` carries `project` and the blob `sha` it was based on; a mismatch is `409 conflict` and the client reloads the state. Unknown fields are `400`. The user must have push access (`403` otherwise). The result is `{ route, file, sha, commit: { sha, url }, pullRequest?: { number, url, branch } }`.
 - `GET /panel/api/pulls/<number>`: what accepting a pull request would change: `{ number, title, url, sha, files, environments, mergeable }`. `environments` are those in which a flag state changes between the merge base and the head (a new flag counts every environment), in the order of the config; `mergeable` is GitHub's answer (`null` while it computes). Subject to the guards below.
 - `POST /panel/api/pulls/<number>/merge`, `.../close`, `.../update`: accept (merge), discard (close), or rewrite on top of `main` a pull request the panel opened. The body is exactly `{ sha }`, the head commit the client showed; the answer is `{ action: "merged" | "closed" | "updated", number, commit?, sha?, updated? }` (`commit` is the merge commit on `main`, `sha` the new head after an update, `updated` is true when a merge first updated a conflicting branch). See [Pull requests from the panel](#pull-requests-from-the-panel).
 - `GET /panel/api/deploys?sha=<40 hex>`: `{ sha, live, run }`: the latest `deploy.yml` run for that commit (or `null`), and `live`, true when this Worker's snapshot was compiled from that commit.
@@ -195,7 +230,7 @@ All bodies are JSON. Errors are `{ "error": <code>, "problems"?: string[], "fall
 Everything here acts with the signed-in user's token, so GitHub's permissions, required reviews, and branch protection apply. The panel adds no GitHub App permission (Contents and Pull requests write already cover it).
 - **Guards**, for preview, merge, close, and update: the user has push access (`403`); the pull request exists (`404`) and is open (`409 conflict`); it has the label `switch`, targets `main`, comes from the instance repository (no forks), has a head branch starting with `switch/`, and changes only `flags/<name>.yaml` files, none removed (`422 invalid` with a problem); and its head commit equals the `sha` sent (`409 conflict`, the client reloads).
 - **Merge.** Before merging, every flags file at the head is validated like `switch check` (`422` with the problems). A pull request GitHub reports as conflicting is updated first (below). The merge sends the head `sha` and tries squash (the pull request title is the commit title), then merge commit, then rebase, moving on only when the repository refuses a method (`405`). A head that moved (`409`) is `conflict`. A rejection by branch protection, a ruleset, or a required review is `409 branch_protected` without `fallback`: approval has to happen on GitHub. While GitHub still computes `mergeable`, the panel retries up to four times a second apart, then answers `422` asking to try again. After a merge or a close the `switch/...` branch is deleted; a failure (including 404 or 422, already deleted) is ignored.
-- **Update.** The change is replayed on the current `main`, not merged: for each changed flags file, the panel reads it at the merge base of `main` and the head, at the head, and on `main` now, and turns base to head into flag operations (add a flag, delete one, change a description, change `enabled` or `rollout` in an environment), then applies them to the text on `main` with the comment-preserving editors and validates the result. Nothing is stored in the pull request, so older pull requests work. An operation is skipped when `main` already holds its result. A real conflict, where `main` changed the same flag, environment, and field to another value, or created the flag with another definition, or deleted the flag, is `409 conflict` with a problem naming it; nothing is written. A change to `allow`/`deny` keys, to the project, or to the environments is `422` (resolve it on GitHub). When `main` already holds the whole change the answer is `422` ("discard the pull request"). The branch is then replaced by one commit, authored by the user's token, whose parent is the head of `main` and whose tree is that of `main` plus the replayed files: blob, tree, and commit through the git data API, then one forced update of the `switch/...` ref (never `update-branch`, and never two-step pushes). The branch must still be at the `sha` sent.
+- **Update.** (Lifecycle edits are replayed like descriptions, and a pull request that edits `segments` is refused: resolve it by hand.) The change is replayed on the current `main`, not merged: for each changed flags file, the panel reads it at the merge base of `main` and the head, at the head, and on `main` now, and turns base to head into flag operations (add a flag, delete one, change a description, change `enabled` or `rollout` in an environment), then applies them to the text on `main` with the comment-preserving editors and validates the result. Nothing is stored in the pull request, so older pull requests work. An operation is skipped when `main` already holds its result. A real conflict, where `main` changed the same flag, environment, and field to another value, or created the flag with another definition, or deleted the flag, is `409 conflict` with a problem naming it; nothing is written. A change to `allow`/`deny` keys, to the project, or to the environments is `422` (resolve it on GitHub). When `main` already holds the whole change the answer is `422` ("discard the pull request"). The branch is then replaced by one commit, authored by the user's token, whose parent is the head of `main` and whose tree is that of `main` plus the replayed files: blob, tree, and commit through the git data API, then one forced update of the `switch/...` ref (never `update-branch`, and never two-step pushes). The branch must still be at the `sha` sent.
 - The merge, close, and update calls are refused when the pull request is not one of the panel's, so the panel cannot be used to merge arbitrary pull requests.
 
 ### Routing of a change
@@ -240,7 +275,7 @@ environments:
 | `snapshot_branch` | optional, `^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`, not `main` |
 | `cloudflare.worker_name` | `^[a-z0-9][a-z0-9-]{0,62}$` |
 | `cloudflare.account_id_var` | `^[A-Za-z_][A-Za-z0-9_]{0,99}$` |
-| `environments` | at least one; names follow the environment rule (`description` is reserved); each needs `change` (`direct` or `pull_request`) and `emergency_off` (boolean) |
+| `environments` | at least one; names follow the environment rule (the reserved names above are not allowed); each needs `change` (`direct` or `pull_request`) and `emergency_off` (boolean) |
 
 With `node` or `none`, `instance-deploy` does nothing. With `none` there is no panel; with `node` the panel is optional (`switch serve --panel`). The snapshot branch and `/v1/rules` still serve backends. `change` and `emergency_off` are validated in 0.2 and enforced by the panel in 0.3. `switch check` cross-checks the config against the flags files: every environment used by any flags file must be listed in `environments`, and every listed environment must be used by at least one flags file. Both errors are prefixed `switch.config.yaml:`. No other fields are accepted. The patterns above are `REPOSITORY_RE`, `WORKER_NAME_RE`, and `VARIABLE_NAME_RE` in [../src/contract.ts](../src/contract.ts); a test keeps them equal to the schema.
 
@@ -266,10 +301,10 @@ switch serve (--snapshot <file> | --github <owner/name> [--branch <name>]) [--po
 ```
 
 - `<dir>` holds the `<project>.yaml` flags files (non-`.yaml` files are ignored, except `*.yml`, which is an error).
-- `check` validates every file and the cross-checks, and writes nothing. It also validates the instance configuration: `--config <file>` names it (a missing file is an error); without the option it checks `switch.config.yaml` in the parent directory of `<dir>` (so `flags/` next to `switch.config.yaml`) when that file exists, and skips it otherwise. Problems from the config are prefixed `switch.config.yaml:`.
+- `check` validates every file and the cross-checks, and writes nothing. It also validates the instance configuration: `--config <file>` names it (a missing file is an error); without the option it checks `switch.config.yaml` in the parent directory of `<dir>` (so `flags/` next to `switch.config.yaml`) when that file exists, and skips it otherwise. Problems from the config are prefixed `switch.config.yaml:`. When everything is valid it also prints lifecycle and segment warnings on stderr after the `ok:` line (see [Lifecycle](#lifecycle-08)); they never change the exit code. The date comes from the system clock in UTC.
 - `compile` writes the snapshot (plus a trailing newline) to `<file>`, creating parent directories, and `instance.json` next to it when a config is found (see [Instance data](#instance-data-switchinstancejson)). `--revision` takes a 40-hex commit or `local`; anything else is a usage error.
 - `token` prints the token, its hash and the secret name; it writes nothing.
-- `set` changes `enabled` and/or `rollout` of one flag in `<dir>/<project>.yaml`, keeping comments and formatting, and re-validates. At least one of `--enabled` and `--rollout` is required. `--project`, `--env` and `--flag` must match the name rules above (and `--env` may not be `description`) before any path is built; otherwise it is a usage error.
+- `set` changes `enabled` and/or `rollout` of one flag in `<dir>/<project>.yaml`, keeping comments and formatting, and re-validates. At least one of `--enabled` and `--rollout` is required. `--project`, `--env` and `--flag` must match the name rules above (and `--env` may not be a reserved name) before any path is built; otherwise it is a usage error.
 - `config get <key>` prints one value of `switch.config.yaml` (default `./switch.config.yaml`, or `--config`) and a newline, after validating the file. Keys: `repository`, `address`, `panel_address`, `runtime`, `worker_name`, `account_id_var`, and `environments` (one name per line). An unset key (`panel_address`) or an invalid file is exit 1; an unknown key is a usage error. The reusable workflows read the config through it.
 - `init <dir>` scaffolds an instance for the Cloudflare runtime and refuses, writing nothing, when any target file exists. It writes `switch.config.yaml`, `flags/<project>.yaml`, `src/index.ts`, `wrangler.jsonc` (custom domain from the address host, `workers_dev` and `preview_urls` off, observability off), `package.json` (pins `@plunz/switch` to the release tarball `https://github.com/plu-nz/lib.switch/releases/download/v<version>/plunz-switch-<version>.tgz`, where `<version>` is the CLI's own), `pnpm-workspace.yaml`, `tsconfig.json`, `.gitignore`, `.github/CODEOWNERS`, four caller workflows (`integration.yml`, `deploy.yml`, `toggle.yml`, `cleanup.yml`, calling the reusable workflows pinned at `@v<version>`), `README.md`, and `AGENTS.md`. Every answer is a flag; a missing one is prompted for when a terminal is present, and otherwise defaults (`--worker-name switch`, `--project example`, `--environments dev,prod`, `--account-id-var CLOUDFLARE_ACCOUNT_ID`, `--owner @<repository owner>`) apply. `--repository` and `--address` have no default. In the generated config `prod` is `pull_request` with `emergency_off: true`; every other environment is `direct` with `emergency_off: false`. The templates are bundled in the CLI. It writes no lockfile: run `pnpm install` and commit it.
 - The panel App registered by `github-app` asks for `workflows: write` (the backend App does not). It is used only to rewrite `.github/workflows/toggle.yml`; see the panel section.

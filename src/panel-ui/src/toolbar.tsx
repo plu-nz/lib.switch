@@ -68,6 +68,8 @@ export function Toolbar(props: {
         </label>
         <FilterChip pressed={props.filters.onInProd} label={t("toolbar.onInProd")} onClick={() => props.onChange({ ...props.filters, onInProd: !props.filters.onInProd })} />
         <FilterChip pressed={props.filters.partial} label={t("toolbar.partial")} onClick={() => props.onChange({ ...props.filters, partial: !props.filters.partial })} />
+        <FilterChip pressed={props.filters.expired} label={t("toolbar.expired")} onClick={() => props.onChange({ ...props.filters, expired: !props.filters.expired })} />
+        <FilterChip pressed={props.filters.readyToRemove} label={t("toolbar.readyToRemove")} onClick={() => props.onChange({ ...props.filters, readyToRemove: !props.filters.readyToRemove })} />
         <p class="sw-toolbar__count" aria-live="polite">{flagsCount(props.count)}</p>
       </div>
     </div>

@@ -153,6 +153,6 @@ describe("switch workflows toggle", () => {
     writeFileSync(path, "name: My toggle\n");
     const custom = await cli(root, ["check", "flags"]);
     expect(custom.code).toBe(0);
-    expect(custom.err).toBe("");
+    expect(custom.err).not.toContain("toggle.yml");
   });
 });

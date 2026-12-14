@@ -3,13 +3,14 @@ import { readFileSync } from "node:fs";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import {
   parseFlagsTextWith,
+  reservedEnvironmentProblems,
   parseYamlText,
   schemaProblems,
   type FlagsFile,
   type ParseResult,
 } from "../flags/parse.js";
 
-export { parseYamlText, schemaProblems };
+export { parseYamlText, reservedEnvironmentProblems, schemaProblems };
 export type { FlagsFile, ParseResult };
 
 const schema: object = JSON.parse(

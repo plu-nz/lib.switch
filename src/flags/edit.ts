@@ -126,6 +126,9 @@ export interface CreateFlagOptions {
   project: string;
   flag: string;
   description: string;
+  /** Written after the description when given. `expires` needs `temporary`. */
+  lifetime?: "temporary" | "permanent" | undefined;
+  expires?: string | undefined;
   /** Initial state per environment; missing environments are off. */
   states?: Record<string, FlagState> | undefined;
 }
@@ -179,6 +182,8 @@ export function createFlagWith(check: CheckFile, text: string, opts: CreateFlagO
   const lines = [
     `${indent}${opts.flag}:`,
     `${indent}  description: ${JSON.stringify(opts.description)}`,
+    ...(opts.lifetime === undefined ? [] : [`${indent}  lifetime: ${opts.lifetime}`]),
+    ...(opts.expires === undefined ? [] : [`${indent}  expires: ${opts.expires}`]),
     ...before.environments.map((env) => `${indent}  ${env}: ${stateText(opts.states?.[env] ?? { enabled: false })}`),
   ];
   const block = lines.join(eol);
@@ -216,6 +221,76 @@ export function describeFlagWith(
   const after = validated(check, opts.name, next);
   if (after.flags[opts.flag]?.["description"] !== opts.description) {
     throw new CompileError([`${opts.name}: cannot edit ${opts.flag}.description`]);
+  }
+  return next;
+}
+
+export interface LifecycleOptions {
+  name: string;
+  project: string;
+  flag: string;
+  /** Absent leaves the field alone; `null` removes it. */
+  lifetime?: "temporary" | "permanent" | null | undefined;
+  expires?: string | null | undefined;
+}
+
+/**
+ * Sets or removes `lifetime` and `expires` of a flag. New fields go right after `description`
+ * (`lifetime` before `expires`); existing ones are replaced in place, so comments around them stay.
+ */
+export function setLifecycleWith(check: CheckFile, text: string, opts: LifecycleOptions): string {
+  const before = load(check, opts.name, text, opts.project);
+  if (!Object.hasOwn(before.flags, opts.flag)) {
+    throw new CompileError([`${opts.name}: unknown flag "${opts.flag}"`]);
+  }
+  const doc = parseDocument(text, { uniqueKeys: true });
+  const body = doc.getIn(["flags", opts.flag], true);
+  if (!isMap(body) || body.flow) throw new CompileError([`${opts.name}: cannot edit ${opts.flag}`]);
+  const pairOf = (key: string) => body.items.find((i) => isScalar(i.key) && i.key.value === key);
+  const description = pairOf("description");
+  const descriptionKey = description && isScalar(description.key) ? description.key.range : undefined;
+  const descriptionValue = description && isScalar(description.value) ? description.value.range : undefined;
+  if (!descriptionKey || !descriptionValue) throw new CompileError([`${opts.name}: cannot edit ${opts.flag}`]);
+  const indent = text.slice(lineStartOf(text, descriptionKey[0]), descriptionKey[0]);
+  const eol = eolOf(text);
+  const edits: Edit[] = [];
+  /** Lines to insert after a given position (end of a line), merged so two inserts never share a position. */
+  const inserts = new Map<number, string[]>();
+  const insertAfter = (at: number, line: string): void => void inserts.set(at, [...(inserts.get(at) ?? []), line]);
+  const afterDescription = nodeEndOf(text, descriptionValue[1]);
+  const wanted: [string, string | null | undefined][] = [
+    ["lifetime", opts.lifetime],
+    ["expires", opts.expires],
+  ];
+  for (const [key, value] of wanted) {
+    if (value === undefined) continue;
+    const pair = pairOf(key);
+    const keyRange = pair && isScalar(pair.key) ? pair.key.range : undefined;
+    const valueRange = pair && isScalar(pair.value) ? pair.value.range : undefined;
+    if (pair && keyRange && valueRange) {
+      if (value === null) {
+        // Remove the whole line of the pair.
+        let end = lineEndOf(text, valueRange[1] > 0 ? valueRange[1] - 1 : 0);
+        if (text[end] === "\r") end++;
+        if (text[end] === "\n") end++;
+        edits.push({ at: lineStartOf(text, keyRange[0]), end, text: "" });
+      } else {
+        edits.push({ at: valueRange[0], end: valueRange[1], text: value });
+      }
+    } else if (value !== null) {
+      // After lifetime when that line exists, otherwise after the description.
+      const lifetimePair = key === "expires" ? pairOf("lifetime") : undefined;
+      const lifetimeValue = lifetimePair && isScalar(lifetimePair.value) ? lifetimePair.value.range : undefined;
+      insertAfter(lifetimeValue ? lineEndOf(text, lifetimeValue[1] > 0 ? lifetimeValue[1] - 1 : 0) : afterDescription, `${indent}${key}: ${value}`);
+    }
+  }
+  for (const [at, lines] of inserts) edits.push({ at, end: at, text: lines.map((l) => eol + l).join("") });
+  const next = applyEdits(text, edits);
+  const after = validated(check, opts.name, next);
+  const flag = after.flags[opts.flag] ?? {};
+  for (const [key, value] of wanted) {
+    if (value === undefined) continue;
+    if ((value === null ? undefined : value) !== flag[key]) throw new CompileError([`${opts.name}: cannot edit ${opts.flag}.${key}`]);
   }
   return next;
 }

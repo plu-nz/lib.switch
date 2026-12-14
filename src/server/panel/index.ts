@@ -214,7 +214,7 @@ export function createPanel(snapshot: Snapshot, options: PanelOptions): Panel {
           return async (s) => jsonResponse(200, { login: s.login, avatarUrl: s.avatarUrl } satisfies PanelSession);
         case PANEL_STATE_PATH:
           return async (s) =>
-            jsonResponse(200, await loadState(repoApi(createGithub(fetchImpl, s.accessToken, api), instance.repository), instance));
+            jsonResponse(200, await loadState(repoApi(createGithub(fetchImpl, s.accessToken, api), instance.repository), instance, () => new Date(now())));
         case PANEL_DEPLOYS_PATH:
           return async (s) =>
             jsonResponse(

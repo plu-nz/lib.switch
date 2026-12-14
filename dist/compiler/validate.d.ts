@@ -1,5 +1,5 @@
-import { parseYamlText, schemaProblems, type FlagsFile, type ParseResult } from "../flags/parse.js";
-export { parseYamlText, schemaProblems };
+import { reservedEnvironmentProblems, parseYamlText, schemaProblems, type FlagsFile, type ParseResult } from "../flags/parse.js";
+export { parseYamlText, reservedEnvironmentProblems, schemaProblems };
 export type { FlagsFile, ParseResult };
 export declare const validateSchema: import("ajv/dist/2020.js").ValidateFunction<FlagsFile>;
 /**

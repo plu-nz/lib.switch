@@ -1,8 +1,15 @@
 /** Runtime-neutral parsing and validation of flags files. The schema validator is injected. */
 import type { ErrorObject } from "ajv";
+import { type Segments } from "./segments.js";
 export interface FlagsFile {
     project: string;
     environments: string[];
+    /** Named segments of rollout keys (0.8). Absent when the file has none. */
+    segments?: Segments;
+    /**
+     * Flag name to its body: `description`, optional `lifetime` and `expires`, and one state per
+     * environment. `allow` and `deny` still hold segment references; see `expandState`.
+     */
     flags: Record<string, Record<string, unknown>>;
 }
 export interface ParseResult {
@@ -25,10 +32,13 @@ export declare function parseYamlText(text: string): {
 };
 /** Formats Ajv errors as `<path>: <message>` lines. */
 export declare function schemaProblems(errors: readonly ErrorObject[] | null | undefined): string[];
+/** One problem per reserved name used as an environment name (`path` is the JSON pointer of the list or map). */
+export declare function reservedEnvironmentProblems(names: unknown, path: string): string[];
 /**
  * Parses YAML text (duplicate keys, anchors and aliases are errors), validates it with `validate`,
  * and runs the cross-checks that a schema cannot express: every flag defines exactly the listed
- * environments. Filename and uniqueness checks live in `checkFileWith` and `compile.ts`.
+ * environments, dates exist, and segment references resolve. Filename and uniqueness checks live in
+ * `checkFileWith` and `compile.ts`.
  */
 export declare function parseFlagsTextWith(validate: SchemaValidator, text: string): ParseResult;
 export type CheckFile = (file: SourceFile) => {

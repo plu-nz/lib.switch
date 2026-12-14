@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import {
   FLAG_RE,
@@ -13,6 +13,7 @@ import {
 import { DialogActions, Field, Modal, Notice, PolicyBadge, SwitchButton } from "./components.js";
 import { t } from "./i18n/index.js";
 import { isSerious } from "./filters.js";
+import { isRealDate } from "../../flags/lifecycle.js";
 import { IconAlert, IconCommit, IconPower, IconPullRequest } from "./icons.js";
 type Env = PanelState["environments"][string];
 export interface DialogProps {
@@ -41,6 +42,51 @@ function RouteOption(props: {
     </label>
   );
 }
+type Lifetime = "" | "temporary" | "permanent";
+/** `lifetime` and `expires` of a flag. `expires` only applies to a temporary flag. */
+function LifecycleFields(props: {
+  lifetime: Lifetime;
+  onLifetime: (v: Lifetime) => void;
+  expires: string;
+  onExpires: (v: string) => void;
+  error?: string | undefined;
+}) {
+  const selectId = createUniqueId();
+  const dateId = createUniqueId();
+  return (
+    <>
+      <div class="sw-field">
+        <label for={selectId} class="sw-field__label">{t("lifetime.label")}</label>
+        <select id={selectId} class="sw-select" value={props.lifetime} onChange={(e) => props.onLifetime(e.currentTarget.value as Lifetime)}>
+          <option value="" selected={props.lifetime === ""}>{t("lifetime.none")}</option>
+          <option value="temporary" selected={props.lifetime === "temporary"}>{t("lifetime.temporary")}</option>
+          <option value="permanent" selected={props.lifetime === "permanent"}>{t("lifetime.permanent")}</option>
+        </select>
+      </div>
+      <Show when={props.lifetime === "temporary"}>
+        <div class="sw-field">
+          <label for={dateId} class="sw-field__label">{t("lifetime.expires")}</label>
+          <div class="sw-field__control">
+            <input
+              id={dateId}
+              type="date"
+              class="sw-input"
+              value={props.expires}
+              aria-invalid={props.error ? "true" : undefined}
+              aria-describedby={`${dateId}-note`}
+              onInput={(e) => props.onExpires(e.currentTarget.value)}
+            />
+          </div>
+          <Show when={props.error} fallback={<p id={`${dateId}-note`} class="sw-field__hint">{t("lifetime.expiresHint")}</p>}>
+            <p id={`${dateId}-note`} class="sw-field__error"><IconAlert size={16} />{props.error}</p>
+          </Show>
+        </div>
+      </Show>
+    </>
+  );
+}
+/** An empty date is fine (no expiry); anything else must be a real calendar date. */
+const expiresOk = (lifetime: Lifetime, expires: string): boolean => lifetime !== "temporary" || expires === "" || isRealDate(expires);
 export function ChangeDialog(
   props: DialogProps & { project: string; data: PanelProject; flag: string; environment: string; policy: Env; enabled: boolean },
 ) {
@@ -198,13 +244,15 @@ export function CreateFlagDialog(props: DialogProps & { project: string; project
   const [description, setDescription] = createSignal("");
   const [touched, setTouched] = createSignal(false);
   const [states, setStates] = createSignal<Record<string, boolean>>({});
+  const [lifetime, setLifetime] = createSignal<Lifetime>("");
+  const [expires, setExpires] = createSignal("");
   const names = () => Object.keys(props.projects).sort();
   const nameOk = () => FLAG_RE.test(name()) && !(name() in data().flags);
   const descOk = () => description().trim().length >= 1 && description().length <= MAX_DESCRIPTION_LENGTH;
   const submit = async (e: Event) => {
     e.preventDefault();
     setTouched(true);
-    if (!nameOk() || !descOk() || props.busy) return;
+    if (!nameOk() || !descOk() || !expiresOk(lifetime(), expires()) || props.busy) return;
     const initial = Object.fromEntries(
       data().environments.filter((env) => states()[env]).map((env) => [env, { enabled: true }]),
     );
@@ -214,6 +262,8 @@ export function CreateFlagDialog(props: DialogProps & { project: string; project
       sha: data().sha,
       flag: name(),
       description: description().trim(),
+      ...(lifetime() === "" ? {} : { lifetime: lifetime() as "temporary" | "permanent" }),
+      ...(lifetime() === "temporary" && expires() !== "" ? { expires: expires() } : {}),
       ...(Object.keys(initial).length ? { states: initial } : {}),
     });
     if (ok) props.onClose();
@@ -244,6 +294,13 @@ export function CreateFlagDialog(props: DialogProps & { project: string; project
           onInput={setDescription}
           error={touched() && !descOk() ? t("create.descriptionInvalid") : undefined}
         />
+        <LifecycleFields
+          lifetime={lifetime()}
+          onLifetime={setLifetime}
+          expires={expires()}
+          onExpires={setExpires}
+          error={touched() && !expiresOk(lifetime(), expires()) ? t("lifetime.expiresInvalid") : undefined}
+        />
         <fieldset class="sw-fieldset">
           <legend>{t("create.initial")}</legend>
           <div class="sw-initial">
@@ -267,9 +324,17 @@ export function CreateFlagDialog(props: DialogProps & { project: string; project
   );
 }
 export function DescribeDialog(props: DialogProps & { project: string; data: PanelProject; flag: string }) {
-  const [description, setDescription] = createSignal(props.data.flags[props.flag]!.description);
-  const ok = () => description().trim().length >= 1 && description().length <= MAX_DESCRIPTION_LENGTH;
-  const same = () => description().trim() === props.data.flags[props.flag]!.description;
+  const current = () => props.data.flags[props.flag]!;
+  const [description, setDescription] = createSignal(current().description);
+  const [lifetime, setLifetime] = createSignal<Lifetime>(current().lifetime ?? "");
+  const [expires, setExpires] = createSignal(current().expires ?? "");
+  const ok = () => description().trim().length >= 1 && description().length <= MAX_DESCRIPTION_LENGTH && expiresOk(lifetime(), expires());
+  // What would be sent for lifetime and expires: undefined leaves the field alone, null removes it.
+  const nextLifetime = (): "temporary" | "permanent" | null => (lifetime() === "" ? null : lifetime() === "temporary" ? "temporary" : "permanent");
+  const nextExpires = () => (lifetime() === "temporary" && expires() !== "" ? expires() : null);
+  const lifetimeChanged = () => nextLifetime() !== (current().lifetime ?? null);
+  const expiresChanged = () => nextExpires() !== (current().expires ?? null);
+  const same = () => description().trim() === current().description && !lifetimeChanged() && !expiresChanged();
   const submit = async (e: Event) => {
     e.preventDefault();
     if (!ok() || same() || props.busy) return;
@@ -279,6 +344,8 @@ export function DescribeDialog(props: DialogProps & { project: string; data: Pan
       sha: props.data.sha,
       flag: props.flag,
       description: description().trim(),
+      ...(lifetimeChanged() ? { lifetime: nextLifetime() } : {}),
+      ...(expiresChanged() ? { expires: nextExpires() } : {}),
     });
     if (done) props.onClose();
   };
@@ -294,7 +361,14 @@ export function DescribeDialog(props: DialogProps & { project: string; data: Pan
           value={description()}
           maxlength={MAX_DESCRIPTION_LENGTH}
           onInput={setDescription}
-          error={ok() ? undefined : t("create.descriptionInvalid")}
+          error={description().trim().length >= 1 && description().length <= MAX_DESCRIPTION_LENGTH ? undefined : t("create.descriptionInvalid")}
+        />
+        <LifecycleFields
+          lifetime={lifetime()}
+          onLifetime={setLifetime}
+          expires={expires()}
+          onExpires={setExpires}
+          error={expiresOk(lifetime(), expires()) ? undefined : t("lifetime.expiresInvalid")}
         />
         <DialogActions confirm={t("describe.submit")} onCancel={props.onClose} disabled={!ok() || same() || props.busy} />
       </form>

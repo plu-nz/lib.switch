@@ -294,10 +294,12 @@ describe("state", () => {
       flags: {
         opening_csv: {
           description: "Export the opening stock as CSV",
+          findings: ["ready_to_remove"],
           states: { dev: { enabled: true, rollout: 100 }, prod: { enabled: true, rollout: 100 } },
         },
         new_scanner: {
           description: "Scanner v2",
+          findings: ["ready_to_remove"],
           states: { dev: { enabled: false, rollout: 100 }, prod: { enabled: false, rollout: 100 } },
         },
       },
@@ -647,5 +649,110 @@ flags:
     const pr3 = gh.branches[gh.pulls[2]?.head as string]?.["flags/stock.yaml"] as string;
     expect(pr3).toContain("allow: [alice, carol]");
     expect(pr3).not.toContain("new_scanner");
+  });
+});
+
+describe("lifecycle and segments in the panel", () => {
+  const SEGMENTED = `# Stock flags
+project: stock
+environments: [dev, prod]
+segments:
+  # Pilot stores.
+  beta_testers:
+    description: Pilot stores.
+    keys: [k_9f2a, k_77c1]
+  idle:
+    description: Not used.
+    keys: [k_1]
+flags:
+  opening_csv:
+    description: "Export CSV"
+    lifetime: temporary
+    expires: 2026-03-03   # review
+    dev: { enabled: true, rollout: 50 }
+    prod: { enabled: true, rollout: 0, allow: ["@beta_testers", k_aa01], deny: [k_zz] }
+  kill_switch:
+    description: "Kill switch"
+    lifetime: permanent
+    dev: { enabled: true }
+    prod: { enabled: true }
+  plain:
+    description: "Plain"
+    dev: { enabled: true, rollout: 10 }
+    prod: { enabled: true, rollout: 10 }
+`;
+  const file = () => gh.branches["main"]?.["flags/stock.yaml"] as string;
+  // Both environments commit directly here, so each change lands on main and the next one builds on it.
+  beforeEach(async () => {
+    await boot({}, { ...INSTANCE, environments: { dev: { change: "direct", emergency_off: false }, prod: { change: "direct", emergency_off: false } } });
+    gh.branches["main"] = { "flags/stock.yaml": SEGMENTED };
+  });
+
+  it("reports lifetime, expiry, findings, segment names and counts (UTC clock), never the keys", async () => {
+    await signIn();
+    const state = (await (await call("/panel/api/state")).json()) as PanelState;
+    const flags = state.projects["stock"]?.flags;
+    expect(flags?.["opening_csv"]).toMatchObject({ lifetime: "temporary", expires: "2026-03-03", findings: ["expired"] });
+    expect(flags?.["kill_switch"]).toEqual({ description: "Kill switch", lifetime: "permanent", findings: [], states: { dev: { enabled: true, rollout: 100 }, prod: { enabled: true, rollout: 100 } } });
+    expect(flags?.["plain"]?.lifetime).toBeUndefined();
+    expect(flags?.["plain"]?.findings).toEqual([]);
+    expect(flags?.["opening_csv"]?.states["prod"]).toEqual({ enabled: true, rollout: 0, allow: 3, deny: 1, allowSegments: ["beta_testers"] });
+    expect(state.projects["stock"]?.segments).toEqual({
+      beta_testers: { description: "Pilot stores.", keys: 2, used: true },
+      idle: { description: "Not used.", keys: 1, used: false },
+    });
+    expect(JSON.stringify(state)).not.toMatch(/k_9f2a|k_aa01|k_zz/);
+    // One day earlier the same flag is not expired yet.
+    clock = Date.parse("2026-03-03T23:59:59Z");
+    const earlier = (await (await call("/panel/api/state")).json()) as PanelState;
+    expect(earlier.projects["stock"]?.flags["opening_csv"]?.findings).toEqual([]);
+  });
+
+  it("leaves segments and references byte for byte after a toggle and a rollout change", async () => {
+    await signIn();
+    expect((await change({ type: "set", environment: "dev", flag: "opening_csv", enabled: false })).status).toBe(200);
+    expect(file()).toBe(SEGMENTED.replace("dev: { enabled: true, rollout: 50 }", "dev: { enabled: false, rollout: 50 }"));
+    expect((await change({ type: "set", environment: "dev", flag: "opening_csv", rollout: 60 })).status).toBe(200);
+    expect(file()).toContain("dev: { enabled: false, rollout: 60 }");
+    expect(file()).toContain('prod: { enabled: true, rollout: 0, allow: ["@beta_testers", k_aa01], deny: [k_zz] }');
+    expect(file()).toContain("  # Pilot stores.\n  beta_testers:\n    description: Pilot stores.\n    keys: [k_9f2a, k_77c1]\n");
+    expect(file()).toContain("expires: 2026-03-03   # review");
+  });
+
+  it("creates a flag with lifetime and expires", async () => {
+    await signIn();
+    const res = await change({ type: "create_flag", flag: "fresh", description: "Fresh", lifetime: "temporary", expires: "2027-05-01" });
+    expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
+    const text = file();
+    expect(text).toContain('  fresh:\n    description: "Fresh"\n    lifetime: temporary\n    expires: 2027-05-01\n');
+    expect(text).toContain("@beta_testers");
+  });
+
+  it("edits lifetime and expires through describe_flag, in place, and removes them with null", async () => {
+    await signIn();
+    expect((await change({ type: "describe_flag", flag: "opening_csv", description: "Export CSV", expires: "2027-01-01" })).status).toBe(200);
+    expect(file()).toContain("expires: 2027-01-01   # review");
+    expect(file()).toContain("lifetime: temporary");
+    // plain has none: lifetime then expires are inserted after the description.
+    const added = await change({ type: "describe_flag", flag: "plain", description: "Plain", lifetime: "temporary", expires: "2027-02-03" });
+    expect(added.status, JSON.stringify(await added.clone().json())).toBe(200);
+    expect(file()).toContain('  plain:\n    description: "Plain"\n    lifetime: temporary\n    expires: 2027-02-03\n    dev:');
+    const removed = await change({ type: "describe_flag", flag: "plain", description: "Plain", lifetime: null, expires: null });
+    expect(removed.status).toBe(200);
+    expect(file()).toContain('  plain:\n    description: "Plain"\n    dev:');
+    expect(file()).toContain("@beta_testers");
+  });
+
+  it("refuses an invalid lifecycle: expires without temporary, an impossible date, a bad value", async () => {
+    await signIn();
+    const a = await change({ type: "describe_flag", flag: "kill_switch", description: "Kill switch", expires: "2027-01-01" });
+    expect(a.status).toBe(422);
+    expect(((await a.json()) as { problems: string[] }).problems.join()).toContain("only with lifetime: temporary");
+    const b = await change({ type: "describe_flag", flag: "opening_csv", description: "Export CSV", expires: "2027-02-30" });
+    expect(b.status).toBe(422);
+    expect((await change({ type: "describe_flag", flag: "plain", description: "Plain", lifetime: "forever" })).status).toBe(400);
+    expect((await change({ type: "create_flag", flag: "bad", description: "x", lifetime: null })).status).toBe(400);
+    expect((await change({ type: "create_flag", flag: "bad", description: "x", expires: "tomorrow" })).status).toBe(400);
+    expect(file()).toBe(SEGMENTED);
   });
 });

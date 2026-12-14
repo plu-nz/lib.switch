@@ -11,6 +11,11 @@ export type FlagOp = {
     flag: string;
     description: string;
 } | {
+    type: "lifecycle";
+    flag: string;
+    lifetime: "temporary" | "permanent" | null;
+    expires: string | null;
+} | {
     type: "set";
     flag: string;
     environment: string;

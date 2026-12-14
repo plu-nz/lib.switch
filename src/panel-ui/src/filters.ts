@@ -9,9 +9,14 @@ export interface Filters {
   onInProd: boolean;
   /** Only flags with a partial rollout in some environment. */
   partial: boolean;
+  /** Only flags past their `expires` date. */
+  expired: boolean;
+  /** Only flags every environment serves the same way (all on at 100% without lists, or all off). */
+  readyToRemove: boolean;
 }
-export const NO_FILTERS: Filters = { query: "", project: "", onInProd: false, partial: false };
-export const isFiltering = (f: Filters): boolean => f.query.trim() !== "" || f.project !== "" || f.onInProd || f.partial;
+export const NO_FILTERS: Filters = { query: "", project: "", onInProd: false, partial: false, expired: false, readyToRemove: false };
+export const isFiltering = (f: Filters): boolean =>
+  f.query.trim() !== "" || f.project !== "" || f.onInProd || f.partial || f.expired || f.readyToRemove;
 /**
  * A serious environment is one where changes go through review (`change: pull_request`), which is how
  * an instance marks production, or one named `prod` or `production`. A missing configuration entry counts
@@ -33,6 +38,8 @@ export function matchesFlag(name: string, flag: PanelFlag, environments: PanelSt
   if (q && !name.toLowerCase().includes(q) && !flag.description.toLowerCase().includes(q)) return false;
   if (f.onInProd && !onInProd(flag, environments)) return false;
   if (f.partial && !partialRollout(flag)) return false;
+  if (f.expired && !flag.findings.includes("expired")) return false;
+  if (f.readyToRemove && !flag.findings.includes("ready_to_remove")) return false;
   return true;
 }
 export interface ProjectView {
