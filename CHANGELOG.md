@@ -2,7 +2,7 @@
 
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
-## Unreleased
+## 0.8.0 - 2026-12-14
 **Upgrading an instance.** Breaking change, the only one: the environment names `lifetime`, `expires`, `type`, `variants` and `off` are now reserved (`description` already was). Run `pnpm exec switch check flags`; if it names an environment, rename it in `environments`, in every flags file, and in `switch.config.yaml` (and re-provision its token secrets, whose names derive from it). Then pin `@v0.8.0` in every caller workflow and the tarball. Apps keep their SDKs: the snapshot format (`schemaVersion` 2), `/v1/flags`, `/v1/rules` and the Python and TypeScript SDKs are unchanged, and a flags file that uses none of the new fields compiles to a byte-identical snapshot.
 ### Added
 - Flag lifecycle: optional `lifetime: temporary | permanent` and, for temporary flags, `expires: YYYY-MM-DD` (a real date; plain or quoted). `switch check` prints warnings (exit code stays 0) for expired flags, flags ready to remove (every environment fully on with no lists, and not permanent; a flag that is off everywhere is not reported, as it cannot be told apart from a new one), unused segments, and a count of flags with no lifetime. The date is the UTC date of the system clock. Neither field reaches the snapshot or the rules document.
