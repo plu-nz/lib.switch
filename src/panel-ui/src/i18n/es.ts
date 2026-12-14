@@ -101,6 +101,7 @@ export const es: Catalog = {
   "project.flagsOf": "{count} de {total} flags",
   "toolbar.search": "Buscar flags",
   "toolbar.searchPlaceholder": "Buscar por nombre o descripción",
+  "toolbar.clearSearch": "Borrar búsqueda",
   "toolbar.project": "Proyecto",
   "toolbar.allProjects": "Todos los proyectos",
   "toolbar.onInProd": "Activas en prod",

@@ -1,4 +1,5 @@
-import { For, Show } from "solid-js";
+import { Show } from "solid-js";
+import { Steps } from "@plunz/storybook";
 import { t } from "./i18n/index.js";
 import { IconAlert, IconCheck, IconExternal, IconPullRequest, IconX } from "./icons.js";
 import { IconButton } from "./components.js";
@@ -21,31 +22,19 @@ const stepKey: Record<StepKey, "status.stepCommit" | "status.stepDeploy" | "stat
   deploy: "status.stepDeploy",
   live: "status.stepLive",
 };
+const stateText = { done: "status.done", current: "status.inProgress", failed: "status.failedStep" } as const;
 function Stepper(props: { status: ChangeStatus }) {
   return (
     <Show when={stepper(props.status)}>
       {(steps) => (
-        <ol class="sw-steps" aria-label={t("status.stepsLabel")}>
-          <For each={steps()}>
-            {(step) => (
-              <li class="sw-step" data-state={step.state}>
-                <span class="sw-step__bar">
-                  <Show when={step.state === "current"}>
-                    <span class="sw-step__run" />
-                  </Show>
-                </span>
-                <span class="sw-step__label">
-                  <Show when={step.state === "done"}><IconCheck size={12} /></Show>
-                  <Show when={step.state === "failed"}><IconX size={12} /></Show>
-                  {t(stepKey[step.key])}
-                  <span class="sw-sr">
-                    {step.state === "done" ? ` ${t("status.done")}` : step.state === "current" ? ` ${t("status.inProgress")}` : step.state === "failed" ? ` ${t("status.failedStep")}` : ""}
-                  </span>
-                </span>
-              </li>
-            )}
-          </For>
-        </ol>
+        <Steps
+          label={t("status.stepsLabel")}
+          steps={steps().map((step) => ({
+            label: t(stepKey[step.key]),
+            state: step.state === "current" ? "running" : step.state === "todo" ? "pending" : step.state,
+            stateLabel: step.state === "todo" ? undefined : ` ${t(stateText[step.state])}`,
+          }))}
+        />
       )}
     </Show>
   );

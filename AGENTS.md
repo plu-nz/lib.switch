@@ -57,7 +57,7 @@ Zero runtime dependencies. Everything below is a devDependency, exact-pinned (no
 | esbuild | 0.28.2 | Bundles the entry points into `dist/`. Needs `allowBuilds` in `pnpm-workspace.yaml`. |
 | typescript | 7.0.2 | Typecheck and declaration emit. |
 | vitest | 5.1.2 | Test runner. |
-| @plunz/storybook | github:plu-nz/lib.storybook#577a0d1f23abc40eb838082e818f54d9c51d6519 | PLUNZ design system (Tinta Theme, Button, TextField, Card) for the panel UI; pinned by commit because it is not published to a registry. Bundled into the panel assets. |
+| @plunz/storybook | github:plu-nz/lib.storybook#220cb55bb61683d729466961637eb60a7b40661d | PLUNZ design system (Tinta Theme, Button, TextField, Card) for the panel UI; pinned by commit because it is not published to a registry. Bundled into the panel assets. |
 | solid-js | 2.0.3 | UI runtime of the panel (and the peer of `@plunz/storybook`, version within its `^2.0.0` range). Bundled into the panel assets. |
 | @solidjs/web | 2.0.3 | Solid 2.0 DOM renderer and JSX types; peer of `@plunz/storybook`. |
 | @solidjs/vite-plugin | 3.0.1 | Compiles Solid JSX in the panel UI build and in the component tests. |

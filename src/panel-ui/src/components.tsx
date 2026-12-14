@@ -1,8 +1,8 @@
 import { Show, createUniqueId, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { Button } from "@plunz/storybook";
+import { Badge, Button } from "@plunz/storybook";
 import { t } from "./i18n/index.js";
-import { IconAlert, IconCommit, IconInfo, IconPullRequest, IconX } from "./icons.js";
+import { IconAlert, IconCommit, IconPullRequest, IconX } from "./icons.js";
 /** A modal dialog on the native `<dialog>` element: focus trap, Escape, and inertness come from the browser. */
 export function Modal(props: {
   title: string;
@@ -64,50 +64,6 @@ export function IconButton(props: { label: string; onClick?: () => void; disable
     </button>
   );
 }
-/** An on/off control that opens a confirmation instead of changing state itself. */
-export function SwitchButton(props: { on: boolean; label: string; disabled?: boolean; onToggle: () => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={props.on ? "true" : "false"}
-      aria-label={props.label}
-      class="sw-switch"
-      disabled={props.disabled}
-      onClick={() => props.onToggle()}
-    >
-      <span class="sw-switch__track" aria-hidden="true">
-        <span class="sw-switch__thumb" />
-      </span>
-      <span class="sw-switch__text" aria-hidden="true">{props.on ? t("flag.on") : t("flag.off")}</span>
-    </button>
-  );
-}
-/** An inline message: `role="alert"` for danger, `status` otherwise unless a role is given. */
-export function Notice(props: {
-  tone?: "info" | "warning" | "danger";
-  title: string;
-  role?: "note" | "status" | "alert";
-  icon?: JSX.Element;
-  action?: JSX.Element;
-  children?: JSX.Element;
-}) {
-  const tone = () => props.tone ?? "info";
-  return (
-    <div class="sw-notice" data-tone={tone()} role={props.role ?? (tone() === "danger" ? "alert" : "status")}>
-      <span class="sw-notice__icon">{props.icon ?? (tone() === "info" ? <IconInfo size={18} /> : <IconAlert size={18} />)}</span>
-      <div class="sw-notice__body">
-        <p class="sw-notice__title">{props.title}</p>
-        <Show when={props.children}>
-          <div class="sw-notice__text">{props.children}</div>
-        </Show>
-      </div>
-      <Show when={props.action}>
-        <div class="sw-notice__action">{props.action}</div>
-      </Show>
-    </div>
-  );
-}
 /** A labelled text input with hint, error and an optional suffix such as `%`. */
 export function Field(props: {
   label: string;
@@ -159,9 +115,9 @@ export function Field(props: {
 /** How changes reach main in an environment. */
 export function PolicyBadge(props: { policy: "direct" | "pull_request" }) {
   return (
-    <span class="sw-badge" data-policy={props.policy}>
+    <Badge tone={props.policy === "direct" ? "neutral" : "warning"} data-policy={props.policy}>
       {props.policy === "direct" ? <IconCommit size={12} /> : <IconPullRequest size={12} />}
       {props.policy === "direct" ? t("env.direct") : t("env.pullRequest")}
-    </span>
+    </Badge>
   );
 }

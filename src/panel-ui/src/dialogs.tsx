@@ -10,7 +10,8 @@ import {
   type PanelProject,
   type PanelState,
 } from "../../contract.js";
-import { DialogActions, Field, Modal, Notice, PolicyBadge, SwitchButton } from "./components.js";
+import { Alert, Toggle } from "@plunz/storybook";
+import { DialogActions, Field, Modal, PolicyBadge } from "./components.js";
 import { t } from "./i18n/index.js";
 import { isSerious } from "./filters.js";
 import { isRealDate } from "../../flags/lifecycle.js";
@@ -215,7 +216,7 @@ export function ChangeDialog(
         <Show
           when={changed()}
           fallback={
-            <Notice title={t("change.noChange")}>{t("change.noChangeDetail")}</Notice>
+            <Alert icon title={t("change.noChange")}>{t("change.noChangeDetail")}</Alert>
           }
         >
           <fieldset class="sw-fieldset">
@@ -374,10 +375,11 @@ export function CreateFlagDialog(props: DialogProps & { project: string; project
               {(env) => (
                 <div class="sw-row">
                   <span class="sw-mono">{env}</span>
-                  <SwitchButton
-                    on={!!states()[env]}
+                  <Toggle
+                    checked={!!states()[env]}
                     label={`${env}: ${onOff(!!states()[env])}`}
-                    onToggle={() => setStates({ ...states(), [env]: !states()[env] })}
+                    stateLabel={onOff(!!states()[env])}
+                    onChange={() => setStates({ ...states(), [env]: !states()[env] })}
                   />
                 </div>
               )}
@@ -483,7 +485,7 @@ export function CreateProjectDialog(props: DialogProps & { existing: string[] })
   return (
     <Modal title={t("create.projectTitle")} onClose={props.onClose}>
       <form class="sw-form" onSubmit={submit}>
-        <Notice title={t("create.projectNotice")} icon={<IconPullRequest size={18} />} />
+        <Alert icon="pull-request" title={t("create.projectNotice")} />
         <Field
           label={t("create.projectName")}
           hint={t("create.projectHint")}
@@ -557,9 +559,9 @@ export function PullDialog(
           )}
         </Show>
         <Show when={props.action !== "discard" && serious().length > 0}>
-          <Notice tone="warning" title={t("pull.productionTitle")} icon={<IconAlert size={18} />}>
+          <Alert tone="warning" icon title={t("pull.productionTitle")}>
             {t("pull.productionBody", { environments: serious().join(", ") })}
-          </Notice>
+          </Alert>
         </Show>
         <Show when={props.action === "accept" && (preview()?.mergeable === false || props.pr.conflicting)}>
           <p class="sw-hint">{t("pull.willUpdate")}</p>

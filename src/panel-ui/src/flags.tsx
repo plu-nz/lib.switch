@@ -1,21 +1,16 @@
 import { For, Show, createSignal, createUniqueId } from "solid-js";
 import type { PanelFlag, PanelFlagState, PanelProject, PanelState } from "../../contract.js";
-import { SwitchButton } from "./components.js";
 import type { Dialog } from "./dialog-types.js";
 import { t } from "./i18n/index.js";
 import { IconMore, IconPencil, IconPlus, IconShield, IconTrash } from "./icons.js";
 import { isSerious, type ProjectView } from "./filters.js";
-import { Button } from "@plunz/storybook";
+import { Badge, Button, Chip, Meter, Toggle } from "@plunz/storybook";
 import { flagsCount, keysCount } from "./format.js";
 import type { Store } from "./store.js";
 import { VariantSummary, ruleText, targetsCount } from "./variants.js";
-export function RolloutMeter(props: { value: number }) {
-  return (
-    <svg class="sw-meter" aria-hidden="true" viewBox="0 0 100 4" preserveAspectRatio="none">
-      <rect class="sw-meter__track" width="100" height="4" />
-      <rect class="sw-meter__fill" width={props.value} height="4" />
-    </svg>
-  );
+/** The rollout bar beside its percentage text, so it is hidden from assistive technology. */
+function RolloutMeter(props: { value: number }) {
+  return <Meter class="sw-meter" aria-hidden="true" label={t("flag.rollout", { percent: props.value })} value={props.value} />;
 }
 function EnvCell(props: {
   flag: string;
@@ -69,32 +64,33 @@ function EnvCell(props: {
               <span class="sw-pct__value">{props.state.rollout}%</span>
             </Show>
           </button>
-          <SwitchButton
-            on={props.state.enabled}
+          <Toggle
+            checked={props.state.enabled}
             label={`${props.flag} / ${props.env}: ${props.state.enabled ? t("flag.on") : t("flag.off")}`}
+            stateLabel={props.state.enabled ? t("flag.on") : t("flag.off")}
             disabled={!props.enabledActions}
-            onToggle={() => props.open(target(!props.state.enabled))}
+            onChange={() => props.open(target(!props.state.enabled))}
           />
         </Show>
       </div>
       <Show when={targetsCount(props.state) > 0}>
         <div class="sw-env__meta">
-          <span class="sw-chip" title={t("flag.targets", { count: targetsCount(props.state) })}>{t("chip.targets", { count: targetsCount(props.state) })}</span>
+          <Chip mono title={t("flag.targets", { count: targetsCount(props.state) })}>{t("chip.targets", { count: targetsCount(props.state) })}</Chip>
         </div>
       </Show>
       <Show when={props.state.allow || props.state.deny || props.state.allowSegments || props.state.denySegments}>
         <div class="sw-env__meta">
           <Show when={props.state.allow}>
-            <span class="sw-chip" title={t("flag.allow", { count: props.state.allow! })}>{t("chip.allow", { count: props.state.allow! })}</span>
+            <Chip mono title={t("flag.allow", { count: props.state.allow! })}>{t("chip.allow", { count: props.state.allow! })}</Chip>
           </Show>
           <Show when={props.state.deny}>
-            <span class="sw-chip" title={t("flag.deny", { count: props.state.deny! })}>{t("chip.deny", { count: props.state.deny! })}</span>
+            <Chip mono title={t("flag.deny", { count: props.state.deny! })}>{t("chip.deny", { count: props.state.deny! })}</Chip>
           </Show>
           <For each={props.state.allowSegments ?? []}>
-            {(name) => <span class="sw-chip" title={t("flag.segmentAllow", { name })}>{`@${name}`}</span>}
+            {(name) => <Chip mono title={t("flag.segmentAllow", { name })}>{`@${name}`}</Chip>}
           </For>
           <For each={props.state.denySegments ?? []}>
-            {(name) => <span class="sw-chip" title={t("flag.segmentDeny", { name })}>{`@${name}`}</span>}
+            {(name) => <Chip mono title={t("flag.segmentDeny", { name })}>{`@${name}`}</Chip>}
           </For>
         </div>
       </Show>
@@ -176,19 +172,19 @@ export function LifecycleBadges(props: { flag: PanelFlag }) {
     <Show when={props.flag.lifetime || props.flag.findings.length > 0}>
       <p class="sw-flag__badges">
         <Show when={props.flag.lifetime}>
-          <span class="sw-badge" data-lifetime={props.flag.lifetime}>
+          <Badge data-lifetime={props.flag.lifetime}>
             {props.flag.lifetime === "permanent"
               ? t("badge.permanent")
               : props.flag.expires
                 ? t("badge.temporaryUntil", { date: props.flag.expires })
                 : t("badge.temporary")}
-          </span>
+          </Badge>
         </Show>
         <Show when={props.flag.findings.includes("expired")}>
-          <span class="sw-badge" data-finding="expired">{t("badge.expired")}</span>
+          <Badge tone="warning" data-finding="expired">{t("badge.expired")}</Badge>
         </Show>
         <Show when={props.flag.findings.includes("ready_to_remove")}>
-          <span class="sw-badge" data-finding="ready_to_remove">{t("badge.readyToRemove")}</span>
+          <Badge tone="warning" data-finding="ready_to_remove">{t("badge.readyToRemove")}</Badge>
         </Show>
       </p>
     </Show>
@@ -203,7 +199,7 @@ export function SegmentsList(props: { segments: NonNullable<PanelProject["segmen
         <For each={Object.keys(props.segments).sort()}>
           {(name) => (
             <li class="sw-segments__item" title={props.segments[name]!.description}>
-              <span class="sw-chip">{`@${name}`}</span>
+              <Chip mono>{`@${name}`}</Chip>
               <span class="sw-hint">{keysCount(props.segments[name]!.keys)}</span>
               <Show when={!props.segments[name]!.used}>
                 <span class="sw-hint">{t("segments.unused")}</span>

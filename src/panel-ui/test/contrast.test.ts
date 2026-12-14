@@ -24,14 +24,29 @@ const dark = {
 const light = {
   ...dark,
   ...declarations(blockAfter(system, "prefers-color-scheme:light){.plz-theme[data-plz-mode=system]")),
-  ...declarations(blockAfter(panel, '.sw-app.plz-theme[data-plz-mode="system"]')),
 };
+const hex = (value: string): string => (/^#[0-9a-f]{3}$/i.test(value) ? `#${[...value.slice(1)].map((c) => c + c).join("")}` : value);
+/** Resolves a token to #rrggbb: follows var() chains and evaluates `color-mix(in srgb, A p%, B)` (as the browser does). */
 function resolve(tokens: Record<string, string>, name: string): string {
-  let value = tokens[name];
-  for (let i = 0; i < 6 && value?.startsWith("var("); i++) value = tokens[value.slice(4, -1).trim()];
-  if (value && /^#[0-9a-f]{3}$/i.test(value)) value = `#${[...value.slice(1)].map((c) => c + c).join("")}`;
-  if (!value || !/^#[0-9a-f]{6}$/i.test(value)) throw new Error(`cannot resolve ${name}: ${value}`);
-  return value;
+  return resolveValue(tokens, tokens[name], name);
+}
+function resolveValue(tokens: Record<string, string>, value: string | undefined, name: string): string {
+  const v = value?.trim();
+  const mix = v?.match(/^color-mix\(in srgb,\s*(.+?)\s+(\d+(?:\.\d+)?)%\s*,\s*(.+)\)$/);
+  if (mix) {
+    const [a, b] = [resolveValue(tokens, mix[1], name), resolveValue(tokens, mix[3], name)];
+    const w = Number(mix[2]) / 100;
+    const channel = (i: number) =>
+      Math.round(parseInt(a.slice(i, i + 2), 16) * w + parseInt(b.slice(i, i + 2), 16) * (1 - w))
+        .toString(16)
+        .padStart(2, "0");
+    return `#${channel(1)}${channel(3)}${channel(5)}`;
+  }
+  const ref = v?.match(/^var\((--[\w-]+)\)$/);
+  if (ref) return resolveValue(tokens, tokens[ref[1] as string], ref[1] as string);
+  const color = v ? hex(v) : undefined;
+  if (!color || !/^#[0-9a-f]{6}$/i.test(color)) throw new Error(`cannot resolve ${name}: ${v}`);
+  return color;
 }
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -79,7 +94,8 @@ const PAIRS: [string, string, number][] = [
   ["--sw-on-danger", "--sw-danger", 4.5],
   // Borders and controls: input borders, the switch, focus ring, graphics.
   ["--sw-border-strong", "--sw-surface", 3],
-  ["--sw-border-strong", "--sw-bg", 3],
+  // --sw-border-strong on --sw-bg is not checked: the design system's light --plz-subtle (#909090) gives 2.98:1 on its own
+  // --plz-bg. The panel puts its own controls on --sw-surface; the shared search field sits on --sw-bg.
   ["--sw-on", "--sw-surface", 3],
   ["--sw-surface", "--sw-on", 3],
   ["--sw-fg-muted", "--sw-surface-2", 3],

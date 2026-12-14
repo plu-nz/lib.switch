@@ -9,6 +9,7 @@ import {
   type PanelFlag,
   type PanelFlagState,
 } from "../../contract.js";
+import { Button } from "@plunz/storybook";
 import { Field } from "./components.js";
 import { t } from "./i18n/index.js";
 import { IconAlert, IconPlus, IconX } from "./icons.js";
@@ -219,15 +220,15 @@ export function VariantEditor(props: {
           </div>
         )}
       </For>
-      <button
-        type="button"
-        class="sw-chipbtn"
+      <Button
+        variant="outline"
+        size="sm"
         disabled={props.rows.length >= MAX_VARIANTS}
         onClick={() => props.onRows((rows) => [...rows, { name: "", value: "" }])}
       >
         <IconPlus size={14} />
         {t("create.addVariant")}
-      </button>
+      </Button>
       <div class="sw-field">
         <label for={offId} class="sw-field__label">{t("create.off")}</label>
         <select id={offId} class="sw-select" value={props.off} onChange={(e) => props.onOff(e.currentTarget.value)}>
