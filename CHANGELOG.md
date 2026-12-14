@@ -2,7 +2,7 @@
 
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
-## Unreleased
+## 0.9.0 - 2026-12-14
 **Upgrading an instance.** Pin `@v0.9.0` and the tarball as usual; nothing in an existing instance changes. **Upgrade every Node server or image before adding the first multivariate flag**: it makes the snapshot `schemaVersion` 3, which a 0.8 Node server refuses (it keeps its last good snapshot). See [docs/adopting.md](docs/adopting.md#upgrading-to-09).
 ### Added
 - Multivariate flags: `type: string | number | json` with 2 to 20 named `variants`, `off`, and per environment `serve`, `split` (weights summing to 100) and `targets` (keys and segment references). Evaluation: disabled serves `off`, then `targets`, then `split` (no key serves `off`; variants in ascending name order), then `serve`. Limits: strings 1,000 characters, JSON 4,096 bytes, 256 KiB of variant values per project, finite numbers. Cases in `test/vectors.json` under `multivariate`, passed by the server, the TypeScript SDKs and the Python SDK.
