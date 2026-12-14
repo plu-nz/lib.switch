@@ -159,7 +159,7 @@ Polling is every 60 s by default (minimum 15 s) with conditional requests; the c
 ```toml
 # pyproject.toml (uv)
 [project]
-dependencies = ["plunz-switch[github-app]==0.8.0"]
+dependencies = ["plunz-switch[github-app]==0.9.0"]
 
 [[tool.uv.index]]
 name = "plunz-switch"
@@ -178,12 +178,12 @@ url = "https://plu-nz.github.io/lib.switch/simple/"
 priority = "explicit"
 
 [tool.poetry.dependencies]
-plunz-switch = { version = "0.8.0", source = "plunz-switch", extras = ["github-app"] }
+plunz-switch = { version = "0.9.0", source = "plunz-switch", extras = ["github-app"] }
 ```
 
 ```text
 # requirements.txt (pip); the hash is the content of the release's .sha256 file
-plunz-switch[github-app] @ https://github.com/plu-nz/lib.switch/releases/download/v0.8.0/plunz_switch-0.8.0-py3-none-any.whl \
+plunz-switch[github-app] @ https://github.com/plu-nz/lib.switch/releases/download/v0.9.0/plunz_switch-0.9.0-py3-none-any.whl \
     --hash=sha256:<sha256 of the wheel>
 ```
 
@@ -279,6 +279,7 @@ Change the tarball URL in `package.json` and the tag in the three `uses:` lines 
 Parent: [../README.md](../README.md)
 
 ## Upgrading to 0.9
+- Pin `@v0.9.0` in every caller workflow and the tarball.
 - Nothing is required: an instance without multivariate flags compiles to the same snapshot (`schemaVersion` 2) and answers the same `/v1/flags` and `/v1/rules` bodies as 0.8. `type`, `variants` and `off` are now accepted as flag keys (0.8 refused them as "reserved for a later version"); the environment names stay reserved.
 - **Upgrade every Node server before adding the first multivariate flag.** A flag of another type than boolean makes the snapshot `schemaVersion` 3. A 0.8 Node server or image refuses that version and keeps serving its last good snapshot (it never goes down, but it also never sees the change). Cloudflare Workers are redeployed with the instance, so they pick the new engine with it. Order: pin `@v0.9.0` in the callers and the tarball, redeploy, upgrade every Node server and image to 0.9, and only then add the first string, number or JSON flag.
 - Apps do not need to change: a 0.8 client or backend (TypeScript or Python) against a 0.9 instance keeps serving booleans and the defaults of multivariate flags. Upgrade the SDK of an app to read their values with `get`.
