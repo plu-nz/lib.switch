@@ -8,6 +8,7 @@ import {
   FLAG_RE,
   INSTANCE_PATH,
   PROJECT_RE,
+  VARIANT_RE,
   SECRET_GITHUB_CLIENT_ID,
   SECRET_GITHUB_CLIENT_SECRET,
   SECRET_SESSION_KEY,
@@ -70,7 +71,8 @@ const USAGE = `Usage:
   switch serve (--snapshot <file> | --github <owner/name> [--branch <name>]) [--port <n>] [--host <addr>]
                [--poll <seconds>] [--panel [--instance <file>]]
   switch workflows toggle [<root>] [--write | --check]
-  switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
+  switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false]
+             [--rollout N | --serve <variant> | --split <variant>:<weight>,...]
 `;
 
 class UsageError extends Error {}
@@ -619,7 +621,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         return 0;
       }
       case "set": {
-        const parsed = parseArgs(rest, ["project", "env", "flag", "enabled", "rollout"]);
+        const parsed = parseArgs(rest, ["project", "env", "flag", "enabled", "rollout", "serve", "split"]);
         const [dir] = exactPositional(parsed, 1) as [string];
         const project = need(parsed, "project");
         const envName = need(parsed, "env");
@@ -635,6 +637,20 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
         if (rolloutText !== undefined && !/^\d{1,3}$/.test(rolloutText)) {
           throw new UsageError("--rollout must be an integer from 0 to 100");
         }
+        const serveText = parsed.options.get("serve");
+        const splitText = parsed.options.get("split");
+        if (serveText !== undefined && !VARIANT_RE.test(serveText)) throw new UsageError(`invalid variant "${serveText}"`);
+        let split: Record<string, number> | undefined;
+        if (splitText !== undefined) {
+          split = {};
+          for (const part of splitText.split(",")) {
+            const [variant, weight, ...extra] = part.split(":");
+            if (variant === undefined || weight === undefined || extra.length > 0 || !VARIANT_RE.test(variant) || !/^\d{1,3}$/.test(weight) || Object.hasOwn(split, variant)) {
+              throw new UsageError("--split must be <variant>:<weight>,... with integer weights");
+            }
+            split[variant] = Number(weight);
+          }
+        }
         const name = `${project}.yaml`;
         const path = join(resolve(io.cwd, dir), name);
         const next = setFlag(readFileSync(path, "utf8"), {
@@ -644,6 +660,8 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
           flag: flagName,
           enabled: enabledText === undefined ? undefined : enabledText === "true",
           rollout: rolloutText === undefined ? undefined : Number(rolloutText),
+          serve: serveText,
+          split,
         });
         writeFileSync(path, next);
         io.stdout(`updated ${path}\n`);

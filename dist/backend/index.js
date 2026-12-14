@@ -683,12 +683,12 @@ function createSwitchBackend(options) {
       return isEnabledSync(flag, state, key);
     },
     get(flag, key) {
-      const fallback = defaults[flag];
+      const fallback = Object.hasOwn(defaults, flag) ? defaults[flag] : false;
       const bool = rules?.flags[flag];
       const variant = rules?.multivariate?.[flag];
       const value = bool !== void 0 ? isEnabledSync(flag, bool, key) : variant !== void 0 ? variantValueSync(flag, variant, key) : void 0;
       if (value === void 0) return fallback;
-      return fallback === void 0 || kindOf(value) === kindOf(fallback) ? value : fallback;
+      return kindOf(value) === kindOf(fallback) ? value : fallback;
     },
     revision: () => rules?.revision,
     subscribe(fn) {

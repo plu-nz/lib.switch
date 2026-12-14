@@ -5,7 +5,9 @@ name: Instance toggle
 # `permissions: contents: write` on the calling job. Name the flag with `target`
 # (`<project>/<flag>`), or, as older callers do, with `project` and `flag`; give exactly one form.
 # `rollout` is a string: a number input of the caller arrives as text, and empty keeps the current
-# rollout. It edits a flag, validates the result,
+# rollout. Rollout applies to boolean flags only: for a string, number or JSON flag a non-empty
+# `rollout` fails the run with the message of `switch set`. `enabled` works on every flag type; the
+# variant served is edited in the panel or with `switch set --serve`. It edits a flag, validates the result,
 # and commits and pushes to `main` as the dispatching user. It does not deploy: a push made
 # with GITHUB_TOKEN triggers no workflow, so the caller runs `instance-deploy.yml` next,
 # with `ref` set to this workflow's `sha` output.
@@ -37,7 +39,7 @@ on:
         required: false
         default: unchanged
       rollout:
-        description: Rollout percentage, 0 to 100. Empty keeps the current rollout.
+        description: Rollout percentage, 0 to 100, for boolean flags only. Empty keeps the current rollout.
         type: string
         required: false
         default: ''

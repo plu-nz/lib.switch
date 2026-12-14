@@ -7,6 +7,9 @@ import {
   MAIN_BRANCH,
   PR_LABEL,
   PROJECT_RE,
+  MAX_STRING_VARIANT_LENGTH,
+  MAX_VARIANTS,
+  VARIANT_RE,
   type InstanceData,
   type PanelChange,
   type PanelChangeResult,
@@ -43,6 +46,43 @@ function rolloutOf(value: unknown): number {
   }
   return value;
 }
+function variantOf(value: unknown): string {
+  if (typeof value !== "string" || !VARIANT_RE.test(value)) return bad("invalid variant name");
+  return value;
+}
+function splitOf(value: unknown): Record<string, number> {
+  if (!isRecord(value) || Object.keys(value).length === 0 || Object.keys(value).length > MAX_VARIANTS) return bad("split must be an object of weights");
+  const split: Record<string, number> = {};
+  for (const [name, weight] of Object.entries(value)) {
+    variantOf(name);
+    if (typeof weight !== "number" || !Number.isInteger(weight) || weight < 0 || weight > 100) return bad("split weights must be integers from 0 to 100");
+    split[name] = weight;
+  }
+  return split;
+}
+function targetsOf(value: unknown): Record<string, string[]> {
+  if (!isRecord(value) || Object.keys(value).length > MAX_VARIANTS) return bad("targets must be an object of lists");
+  const targets: Record<string, string[]> = {};
+  for (const [name, list] of Object.entries(value)) {
+    variantOf(name);
+    if (!Array.isArray(list) || list.length > 500 || list.some((k) => typeof k !== "string" || k.length > 129)) {
+      return bad("targets hold lists of up to 500 keys or @segment references");
+    }
+    targets[name] = list as string[];
+  }
+  return targets;
+}
+function variantsOf(value: unknown): Record<string, string | number> {
+  if (!isRecord(value) || Object.keys(value).length > MAX_VARIANTS) return bad("variants must be an object of strings or numbers");
+  const variants: Record<string, string | number> = {};
+  for (const [name, v] of Object.entries(value)) {
+    variantOf(name);
+    const stringOk = typeof v === "string" && v.length <= MAX_STRING_VARIANT_LENGTH;
+    if (!stringOk && !(typeof v === "number" && Number.isFinite(v))) return bad("variant values must be strings or finite numbers");
+    variants[name] = v as string | number;
+  }
+  return variants;
+}
 function lifetimeOf(value: unknown, nullable: boolean): "temporary" | "permanent" | null {
   if (value === null && nullable) return null;
   if (value !== "temporary" && value !== "permanent") return bad('lifetime must be "temporary" or "permanent"');
@@ -68,7 +108,7 @@ export function parseChange(body: unknown): PanelChange {
       onlyKeys(body, ["type", "project"]);
       return { type: "create_project", project };
     case "set": {
-      onlyKeys(body, ["type", "project", "sha", "environment", "flag", "enabled", "rollout", "route"]);
+      onlyKeys(body, ["type", "project", "sha", "environment", "flag", "enabled", "rollout", "serve", "split", "targets", "route"]);
       const change: PanelChange = {
         type: "set",
         project,
@@ -81,7 +121,22 @@ export function parseChange(body: unknown): PanelChange {
         change.enabled = body["enabled"] as boolean;
       }
       if (body["rollout"] !== undefined) change.rollout = rolloutOf(body["rollout"]);
-      if (change.enabled === undefined && change.rollout === undefined) bad("set needs enabled or rollout");
+      if (body["serve"] !== undefined) change.serve = variantOf(body["serve"]);
+      if (body["split"] !== undefined) change.split = splitOf(body["split"]);
+      if (body["targets"] !== undefined) change.targets = targetsOf(body["targets"]);
+      if (change.serve !== undefined && change.split !== undefined) bad("a change sets serve or split, not both");
+      if (change.rollout !== undefined && (change.serve !== undefined || change.split !== undefined || change.targets !== undefined)) {
+        bad("rollout applies to boolean flags; serve, split and targets to multivariate ones");
+      }
+      if (
+        change.enabled === undefined &&
+        change.rollout === undefined &&
+        change.serve === undefined &&
+        change.split === undefined &&
+        change.targets === undefined
+      ) {
+        bad("set needs enabled, rollout, serve, split or targets");
+      }
       if (route !== undefined) {
         if (route !== "pull_request" && route !== "emergency_off") bad("invalid route");
         change.route = route as "pull_request" | "emergency_off";
@@ -89,7 +144,7 @@ export function parseChange(body: unknown): PanelChange {
       return change;
     }
     case "create_flag": {
-      onlyKeys(body, ["type", "project", "sha", "flag", "description", "lifetime", "expires", "states", "route"]);
+      onlyKeys(body, ["type", "project", "sha", "flag", "description", "lifetime", "expires", "flagType", "variants", "off", "states", "route"]);
       const change: PanelChange = {
         type: "create_flag",
         project,
@@ -101,18 +156,27 @@ export function parseChange(body: unknown): PanelChange {
       if (route2) change.route = route2;
       if (body["lifetime"] !== undefined) change.lifetime = lifetimeOf(body["lifetime"], false) as "temporary" | "permanent";
       if (body["expires"] !== undefined) change.expires = expiresOf(body["expires"], false) as string;
+      if (body["flagType"] !== undefined) {
+        if (body["flagType"] !== "string" && body["flagType"] !== "number") bad('flagType must be "string" or "number"');
+        change.flagType = body["flagType"] as "string" | "number";
+        change.variants = variantsOf(body["variants"]);
+        change.off = variantOf(body["off"]);
+      } else if (body["variants"] !== undefined || body["off"] !== undefined) {
+        bad("variants and off need a flagType");
+      }
       const states = body["states"];
       if (states !== undefined) {
         if (!isRecord(states)) return bad("states must be an object");
         change.states = {};
         for (const [env, s] of Object.entries(states)) {
           if (!ENVIRONMENT_RE.test(env) || !isRecord(s)) return bad(`invalid state for "${env}"`);
-          onlyKeys(s, ["enabled", "rollout"]);
+          onlyKeys(s, ["enabled", "rollout", "serve"]);
           if (typeof s["enabled"] !== "boolean") return bad(`invalid state for "${env}"`);
           change.states[env] =
             s["rollout"] === undefined
               ? { enabled: s["enabled"] }
               : { enabled: s["enabled"], rollout: rolloutOf(s["rollout"]) };
+          if (s["serve"] !== undefined) change.states[env].serve = variantOf(s["serve"]);
         }
       }
       return change;
@@ -210,13 +274,24 @@ export async function applyChange(ctx: ChangeContext, change: PanelChange): Prom
               flag: change.flag,
               enabled: change.enabled,
               rollout: change.rollout,
+              serve: change.serve,
+              split: change.split,
+              targets: change.targets,
             });
             const summary =
               (change.enabled === undefined ? "" : ` enabled=${change.enabled}`) +
-              (change.rollout === undefined ? "" : ` rollout=${change.rollout}`);
+              (change.rollout === undefined ? "" : ` rollout=${change.rollout}`) +
+              (change.serve === undefined ? "" : ` serve=${change.serve}`) +
+              (change.split === undefined ? "" : ` split=${Object.entries(change.split).map(([n, w]) => `${n}:${w}`).join(",")}`) +
+              (change.targets === undefined ? "" : ` targets=${Object.values(change.targets).reduce((n, l) => n + l.length, 0)}`);
             message = `flags: set ${change.project}/${change.environment}/${change.flag}${summary}`;
             if (change.route === "emergency_off") {
-              const onlyOff = change.enabled === false && change.rollout === undefined;
+              const onlyOff =
+                change.enabled === false &&
+                change.rollout === undefined &&
+                change.serve === undefined &&
+                change.split === undefined &&
+                change.targets === undefined;
               if (!instance.environments[change.environment]?.emergency_off || !onlyOff) {
                 throw new PanelFailure("invalid", [
                   "emergency_off is not enabled for this environment, or the change is not a plain turn-off",
@@ -236,6 +311,9 @@ export async function applyChange(ctx: ChangeContext, change: PanelChange): Prom
               description: change.description,
               lifetime: change.lifetime,
               expires: change.expires,
+              type: change.flagType,
+              variants: change.variants,
+              off: change.off,
               states: change.states,
             });
             message = `flags: create ${change.project}/${change.flag}`;

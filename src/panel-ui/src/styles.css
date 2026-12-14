@@ -330,3 +330,6 @@ a.sw-rev__sha:hover{text-decoration:underline}
 @media(prefers-reduced-motion:reduce){
   .sw-app *,.sw-app *::before,.sw-app *::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
 }
+.sw-variant-row{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:var(--sw-space-2)}
+.sw-pct[data-variant="true"] .sw-pct__value{font-family:var(--sw-mono);font-size:.8125rem}
+.sw-badge[data-type]{font-family:var(--sw-mono)}

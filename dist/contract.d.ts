@@ -295,11 +295,23 @@ export interface PanelFlagState {
     allowSegments?: string[];
     /** Names of the segments referenced in `deny` (sorted, without `@`); absent when there are none. */
     denySegments?: string[];
+    /** Multivariate flags: the variant served. Exactly one of `serve` and `split` is present on an enabled state; `rollout` is 100 and unused. */
+    serve?: string;
+    /** Multivariate flags: weights per variant, summing to 100. */
+    split?: Record<string, number>;
+    /** Multivariate flags: variant to the keys and `@segment` references written in the file; absent when empty. */
+    targets?: Record<string, string[]>;
 }
 /** A lifecycle finding of a flag, computed from the files on main and the current UTC date. */
 export type PanelFinding = "expired" | "ready_to_remove";
 export interface PanelFlag {
     description: string;
+    /** `string`, `number` or `json`; absent for a boolean flag. */
+    type?: "string" | "number" | "json";
+    /** Multivariate flags: variant name to value, as written in the file. JSON values are shown read only. */
+    variants?: Record<string, JsonValue>;
+    /** Multivariate flags: the variant served when the flag is off. */
+    off?: string;
     /** Absent when the flag is unclassified. */
     lifetime?: "temporary" | "permanent";
     /** `YYYY-MM-DD`; only with `lifetime: temporary`. */
@@ -399,6 +411,10 @@ export type PanelChange = (PanelFileChange & {
     flag: string;
     enabled?: boolean;
     rollout?: number;
+    /** Multivariate flags: the variant served (replaces a split), or the weights (replaces a serve), and the whole targets map (`{}` removes it). */
+    serve?: string;
+    split?: Record<string, number>;
+    targets?: Record<string, string[]>;
     /** "pull_request" forces a pull request on a direct environment; "emergency_off" commits a turn-off directly. */
     route?: "pull_request" | "emergency_off";
 }) | (PanelFileChange & {
@@ -408,9 +424,14 @@ export type PanelChange = (PanelFileChange & {
     lifetime?: "temporary" | "permanent";
     /** `YYYY-MM-DD`; only with `lifetime: "temporary"`. */
     expires?: string;
+    /** A string or number flag; needs `variants` and `off`. Absent creates a boolean flag. JSON flags are written in YAML. */
+    flagType?: "string" | "number";
+    variants?: Record<string, string | number>;
+    off?: string;
     states?: Record<string, {
         enabled: boolean;
         rollout?: number;
+        serve?: string;
     }>;
     route?: "pull_request";
 }) | (PanelFileChange & {

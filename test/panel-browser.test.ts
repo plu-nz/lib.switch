@@ -550,3 +550,112 @@ describe.skipIf(!browser)("panel row layout", () => {
     await context.close();
   });
 });
+
+const MULTIVARIATE = `project: stock
+environments: [dev, prod]
+flags:
+  checkout_layout:
+    description: "Layout of the checkout"
+    type: string
+    variants:
+      compact: "v2"
+      control: "v1"
+    off: control
+    dev: { enabled: true, serve: compact }
+    prod: { enabled: false, serve: control }
+  scanner_settings:
+    description: "Scanner settings"
+    type: json
+    variants:
+      basic: { retries: 1 }
+      full: [1, 2]
+    off: basic
+    dev: { enabled: true, serve: full }
+    prod: { enabled: false, serve: basic }
+`;
+
+describe.skipIf(!browser)("panel with multivariate flags", () => {
+  async function open(scheme: "light" | "dark" = "light", viewport = { width: 1280, height: 900 }) {
+    freshWorker();
+    gh.branches["main"] = { "flags/stock.yaml": MULTIVARIATE };
+    const context = await newContext(browser as Browser, { colorScheme: scheme, viewport });
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    await signIn(page);
+    return { context, page };
+  }
+
+  it("lists the variants, switches a serve to a split and back, and edits the targets", async () => {
+    const { context, page } = await open();
+    await page.getByText('compact = "v2"').first().waitFor();
+    expect(await page.getByText("JSON (read only)").count()).toBe(1);
+    await page.getByRole("button", { name: /Change checkout_layout \/ dev/ }).click();
+    await dialog(page).waitFor();
+    await dialog(page).getByRole("radio", { name: "Split by percentage" }).check();
+    await dialog(page).getByLabel("Share of compact").fill("25");
+    await dialog(page).getByLabel("Share of control").fill("70");
+    await dialog(page).getByText(/\(now 95\)/).waitFor();
+    expect(await dialog(page).getByRole("button", { name: "Commit to main" }).isDisabled()).toBe(true);
+    await dialog(page).getByLabel("Share of control").fill("75");
+    await dialog(page).getByLabel("Keys that always get compact").fill("u1 u2");
+    await dialog(page).getByRole("button", { name: "Commit to main" }).click();
+    await dialog(page).waitFor({ state: "detached" });
+    await page.getByText("compact 25% · control 75%").waitFor();
+    expect(main()).toContain('dev: { enabled: true, split: { compact: 25, control: 75 }, targets: { compact: ["u1", "u2"] } }');
+    expect(await page.getByText("2 targeted").count()).toBe(1);
+    // Back to a serve; the targets stay.
+    await page.getByRole("button", { name: /Change checkout_layout \/ dev/ }).click();
+    await dialog(page).getByRole("radio", { name: "One variant" }).check();
+    await dialog(page).getByLabel("Variant served").selectOption("control");
+    await dialog(page).getByRole("button", { name: "Commit to main" }).click();
+    await dialog(page).waitFor({ state: "detached" });
+    await page.getByRole("button", { name: /Change checkout_layout \/ dev \(control\)/ }).waitFor();
+    expect(main()).toContain('dev: { enabled: true, serve: control, targets: { compact: ["u1", "u2"] } }');
+    // The JSON flag keeps its values untouched.
+    expect(main()).toContain("basic: { retries: 1 }");
+    await context.close();
+  });
+
+  it("creates a string flag", async () => {
+    const { context, page } = await open();
+    await page.getByRole("button", { name: "New flag" }).first().click();
+    await dialog(page).getByLabel("Name").fill("banner_text");
+    await dialog(page).getByLabel("Description").fill("Banner text");
+    await dialog(page).getByLabel("Type").selectOption("string");
+    await dialog(page).getByLabel("Variant 1: name").fill("hello");
+    await dialog(page).getByLabel("Variant 1: value").fill("Hello!");
+    await dialog(page).getByLabel("Variant 2: name").fill("bye");
+    await dialog(page).getByLabel("Variant 2: value").fill("Bye!");
+    await dialog(page).getByRole("button", { name: "Create flag" }).click();
+    await dialog(page).waitFor({ state: "detached" });
+    await page.getByText("Pull request #1 opened.").waitFor();
+    const branch = Object.keys(gh.branches).find((b) => b !== "main") as string;
+    const text = gh.branches[branch]?.["flags/stock.yaml"] as string;
+    expect(text).toContain('banner_text:\n    description: "Banner text"\n    type: string\n    variants:\n      hello: "Hello!"\n      bye: "Bye!"\n    off: hello');
+    expect(text).toContain("dev: { enabled: false, serve: hello }");
+    await context.close();
+  });
+
+  for (const scheme of SCHEMES) {
+    it(`has no WCAG A/AA violations in the ${scheme} theme (list, change dialog, create dialog)`, async () => {
+      const { context, page } = await open(scheme, { width: 390, height: 844 });
+      await page.getByText('compact = "v2"').first().waitFor();
+      expect(await axeViolations(page)).toEqual([]);
+      await page.getByRole("button", { name: /Change checkout_layout \/ dev/ }).click();
+      await dialog(page).waitFor();
+      expect(await axeViolations(page)).toEqual([]);
+      await dialog(page).getByRole("radio", { name: "Split by percentage" }).check();
+      await dialog(page).getByLabel("Share of compact").fill("10");
+      await dialog(page).getByText(/\(now/).waitFor();
+      expect(await axeViolations(page)).toEqual([]);
+      await dialog(page).getByRole("button", { name: "Cancel" }).click();
+      await page.getByRole("button", { name: "New flag" }).first().click();
+      await dialog(page).getByLabel("Type").selectOption("number");
+      await dialog(page).getByLabel("Name", { exact: true }).fill("x");
+      await dialog(page).getByRole("button", { name: "Create flag" }).click();
+      await dialog(page).getByText(/Give 2 to 20 variants/).waitFor();
+      expect(await axeViolations(page)).toEqual([]);
+      await context.close();
+    });
+  }
+});

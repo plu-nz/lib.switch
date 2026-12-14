@@ -5,7 +5,7 @@
  * the merge base and at the pull request head) and applies them to the current `main` text with the
  * comment-preserving editors. Nothing is stored in the pull request. Runtime-neutral; the validator is injected.
  */
-import { createFlagWith, deleteFlagWith, describeFlagWith, setFlagWith, setLifecycleWith } from "./edit.js";
+import { createFlagWith, deleteFlagWith, describeFlagWith, setFlagWith, setLifecycleWith, type FlagState } from "./edit.js";
 import { CompileError } from "./errors.js";
 import type { CheckFile, FlagsFile } from "./parse.js";
 
@@ -15,7 +15,17 @@ export type FlagOp =
   | { type: "delete"; flag: string }
   | { type: "describe"; flag: string; description: string }
   | { type: "lifecycle"; flag: string; lifetime: "temporary" | "permanent" | null; expires: string | null }
-  | { type: "set"; flag: string; environment: string; enabled?: boolean; rollout?: number };
+  | {
+      type: "set";
+      flag: string;
+      environment: string;
+      enabled?: boolean;
+      rollout?: number;
+      /** Multivariate flags: the variant served, or the weights (one of the two), and the whole `targets` map. */
+      serve?: string;
+      split?: Record<string, number>;
+      targets?: Record<string, string[]>;
+    };
 
 /** `main` changed what the pull request changes, to something else: nothing can be merged by guessing. */
 export class ReplayConflict extends Error {
@@ -34,13 +44,38 @@ interface NormState {
   rollout: number;
   allow: string[];
   deny: string[];
+  /** The rule of a multivariate state: `{ serve }` or `{ split }` (maps sorted), or `{}`. */
+  rule: { serve?: string; split?: [string, number][] };
+  /** Entries sorted by variant name; references stay as written. */
+  targets: [string, string[]][];
 }
 
+const sortedEntries = <T>(map: Record<string, T> | undefined): [string, T][] =>
+  Object.entries(map ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
 function norm(state: unknown): NormState {
-  const s = state as { enabled: boolean; rollout?: number; allow?: string[]; deny?: string[] };
-  return { enabled: s.enabled, rollout: s.rollout ?? 100, allow: s.allow ?? [], deny: s.deny ?? [] };
+  const s = state as {
+    enabled: boolean;
+    rollout?: number;
+    allow?: string[];
+    deny?: string[];
+    serve?: string;
+    split?: Record<string, number>;
+    targets?: Record<string, string[]>;
+  };
+  const rule: NormState["rule"] = {};
+  if (s.serve !== undefined) rule.serve = s.serve;
+  if (s.split !== undefined) rule.split = sortedEntries(s.split);
+  return { enabled: s.enabled, rollout: s.rollout ?? 100, allow: s.allow ?? [], deny: s.deny ?? [], rule, targets: sortedEntries(s.targets) };
 }
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** `type`, `variants` and `off` of a flag; `null` for a boolean flag. Only edited in YAML. */
+function typed(file: FlagsFile, flag: string): unknown {
+  const body = file.flags[flag];
+  if (body?.["type"] === undefined) return null;
+  return { type: body["type"], variants: sortedEntries(body["variants"] as Record<string, unknown>), off: body["off"] };
+}
 
 function describeOf(file: FlagsFile, flag: string): string {
   return String(file.flags[flag]?.["description"]);
@@ -61,6 +96,7 @@ function definition(file: FlagsFile, flag: string): unknown {
   return {
     description: describeOf(file, flag),
     lifecycle: lifecycleOf(file, flag),
+    typed: typed(file, flag),
     states: file.environments.map((env) => [env, stateOf(file, flag, env)]),
   };
 }
@@ -82,8 +118,12 @@ export function diffOps(base: FlagsFile, head: FlagsFile): FlagOp[] {
       if (head.environments.some((env) => lists(stateOf(head, flag, env)))) {
         throw unsupported(`The new flag "${flag}" has allow or deny keys`);
       }
+      if (head.flags[flag]?.["type"] === "json") throw unsupported(`The new flag "${flag}" has JSON values`);
       ops.push({ type: "add", flag });
       continue;
+    }
+    if (!same(typed(base, flag), typed(head, flag))) {
+      throw unsupported(`The pull request edits the type or variants of "${flag}"`);
     }
     if (describeOf(base, flag) !== describeOf(head, flag)) {
       ops.push({ type: "describe", flag, description: describeOf(head, flag) });
@@ -100,7 +140,14 @@ export function diffOps(base: FlagsFile, head: FlagsFile): FlagOp[] {
       const op: FlagOp = { type: "set", flag, environment };
       if (a.enabled !== b.enabled) op.enabled = b.enabled;
       if (a.rollout !== b.rollout) op.rollout = b.rollout;
-      if (op.enabled !== undefined || op.rollout !== undefined) ops.push(op);
+      if (!same(a.rule, b.rule)) {
+        const bs = head.flags[flag]?.[environment] as { serve?: string; split?: Record<string, number> };
+        if (bs.serve !== undefined) op.serve = bs.serve;
+        else if (bs.split !== undefined) op.split = bs.split;
+        else throw unsupported(`The pull request removes serve or split of "${flag}" in "${environment}"`);
+      }
+      if (!same(a.targets, b.targets)) op.targets = (head.flags[flag]?.[environment] as { targets?: Record<string, string[]> }).targets ?? {};
+      if (op.enabled !== undefined || op.rollout !== undefined || op.serve !== undefined || op.split !== undefined || op.targets !== undefined) ops.push(op);
     }
   }
   for (const flag of Object.keys(base.flags)) if (!Object.hasOwn(head.flags, flag)) ops.push({ type: "delete", flag });
@@ -169,10 +216,12 @@ export function replayWith(check: CheckFile, input: ReplayInput): ReplayResult {
           if (same(definition(cur, flag), definition(head, flag))) break;
           throw new ReplayConflict(flag, undefined, `The flag "${flag}" already exists on main with a different definition`);
         }
-        const states: Record<string, { enabled: boolean; rollout?: number }> = {};
+        const headBody = head.flags[flag] ?? {};
+        const multivariate = headBody["type"] !== undefined;
+        const states: Record<string, FlagState> = {};
         for (const env of head.environments) {
-          const s = stateOf(head, flag, env);
-          states[env] = { enabled: s.enabled, rollout: s.rollout };
+          const s = headBody[env] as FlagState;
+          states[env] = multivariate ? { enabled: s.enabled, serve: s.serve, split: s.split, targets: s.targets } : { enabled: s.enabled, rollout: s.rollout ?? 100 };
         }
         const { lifetime, expires } = lifecycleOf(head, flag);
         text = createFlagWith(check, text, {
@@ -182,6 +231,13 @@ export function replayWith(check: CheckFile, input: ReplayInput): ReplayResult {
           description: describeOf(head, flag),
           lifetime: lifetime ?? undefined,
           expires: expires ?? undefined,
+          ...(multivariate
+            ? {
+                type: headBody["type"] as "string" | "number",
+                variants: headBody["variants"] as Record<string, string | number>,
+                off: headBody["off"] as string,
+              }
+            : {}),
           states,
         });
         break;
@@ -220,7 +276,7 @@ export function replayWith(check: CheckFile, input: ReplayInput): ReplayResult {
         if (!Object.hasOwn(cur.flags, flag)) throw new ReplayConflict(flag, environment, `The flag "${flag}" was deleted on main`);
         const now = stateOf(cur, flag, environment);
         const was = stateOf(base, flag, environment);
-        const pending: { enabled?: boolean; rollout?: number } = {};
+        const pending: { enabled?: boolean; rollout?: number; serve?: string; split?: Record<string, number>; targets?: Record<string, string[]> } = {};
         for (const key of ["enabled", "rollout"] as const) {
           const want = op[key];
           if (want === undefined || now[key] === want) continue;
@@ -229,7 +285,22 @@ export function replayWith(check: CheckFile, input: ReplayInput): ReplayResult {
           }
           (pending as Record<string, unknown>)[key] = want;
         }
-        if (pending.enabled !== undefined || pending.rollout !== undefined) {
+        if (op.serve !== undefined || op.split !== undefined) {
+          const want = norm({ enabled: true, ...(op.serve !== undefined ? { serve: op.serve } : { split: op.split }) }).rule;
+          if (!same(now.rule, want)) {
+            if (!same(now.rule, was.rule)) throw new ReplayConflict(flag, environment, `"${flag}" in ${environment} changed on main (serve or split)`);
+            if (op.serve !== undefined) pending.serve = op.serve;
+            else if (op.split !== undefined) pending.split = op.split;
+          }
+        }
+        if (op.targets !== undefined) {
+          const want = sortedEntries(op.targets);
+          if (!same(now.targets, want)) {
+            if (!same(now.targets, was.targets)) throw new ReplayConflict(flag, environment, `"${flag}" in ${environment} changed on main (targets)`);
+            pending.targets = op.targets;
+          }
+        }
+        if (Object.keys(pending).length > 0) {
           text = setFlagWith(check, text, { name, project, env: environment, flag, ...pending });
         }
         break;
