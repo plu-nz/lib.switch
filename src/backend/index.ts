@@ -182,13 +182,13 @@ export function createSwitchBackend<D extends Record<string, FlagValue>>(
       return isEnabledSync(flag, state, key);
     },
     get(flag, key) {
-      const fallback = defaults[flag] as D[typeof flag];
+      const fallback = (Object.hasOwn(defaults, flag) ? defaults[flag] : false) as D[typeof flag];
       const bool = rules?.flags[flag];
       const variant = rules?.multivariate?.[flag];
       const value: FlagValue | undefined =
         bool !== undefined ? isEnabledSync(flag, bool, key) : variant !== undefined ? variantValueSync(flag, variant, key) : undefined;
       if (value === undefined) return fallback;
-      return (fallback === undefined || kindOf(value) === kindOf(fallback) ? value : fallback) as D[typeof flag];
+      return (kindOf(value) === kindOf(fallback) ? value : fallback) as D[typeof flag];
     },
     revision: () => rules?.revision,
     subscribe(fn) {
