@@ -304,6 +304,49 @@ describe("conflicts between panel pull requests", () => {
     expect(gh.calls.some((c) => c.path.includes("update-branch"))).toBe(false);
   });
 
+  it("keeps lifetime, expires, segments and @ references of main and of the pull request across an update", async () => {
+    const LC = `# Stock flags
+project: stock
+environments: [dev, prod]
+segments:
+  # Beta group.
+  beta:
+    description: Beta testers
+    keys: [u1, u2]
+flags:
+  old_flag:
+    description: Old
+    lifetime: temporary
+    expires: 2027-01-31
+    dev: { enabled: true, allow: ["@beta"] }
+    prod: { enabled: true, rollout: 10, deny: ["@beta"] }
+  kill:
+    description: Kill switch
+    lifetime: permanent
+    dev: { enabled: true }
+    prod: { enabled: true }
+`;
+    gh.branches["main"]!["flags/stock.yaml"] = LC;
+    const a = await open("stock", { type: "create_flag", flag: "newer", description: "Newer", lifetime: "temporary", expires: "2027-03-01" });
+    const b = await open("stock", { type: "set", environment: "prod", flag: "kill", enabled: false });
+    expect((await merge(b)).status).toBe(200);
+    const merged = mainFile("stock");
+    expect(merged).toContain("lifetime: permanent");
+    expect(merged).toContain("# Beta group.");
+    const res = await post(`/panel/api/pulls/${a.number}/update`, { sha: a.sha });
+    expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
+    expect(((await res.json()) as PanelPullResult).action).toBe("updated");
+    const branch = gh.branches[a.branch]?.["flags/stock.yaml"] as string;
+    // Everything on main is untouched, byte for byte; the pull request only appends its flag.
+    expect(branch.startsWith(merged.trimEnd())).toBe(true);
+    const added = branch.slice(merged.trimEnd().length);
+    expect(added).toMatch(/newer:\n\s+description: "Newer"\n\s+lifetime: temporary\n\s+expires: 2027-03-01\n/);
+    expect(branch).toContain('allow: ["@beta"]');
+    expect(branch).toContain('deny: ["@beta"]');
+    expect(branch).toContain("expires: 2027-01-31");
+    expect(branch).toContain("keys: [u1, u2]");
+  });
+
   it("replays a creation on top of an existing map and keeps comments", async () => {
     const a = await create("stock", "alpha");
     const b = await create("stock", "beta");
