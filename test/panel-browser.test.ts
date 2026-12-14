@@ -527,3 +527,26 @@ describe.skipIf(!browser)("panel lifecycle and segments", () => {
     });
   }
 });
+
+describe.skipIf(!browser)("panel row layout", () => {
+  it("centres the flag actions button on the environment cells at desktop width, with and without chips", async () => {
+    freshWorker();
+    gh.branches["main"] = { "flags/stock.yaml": LIFECYCLE };
+    const context = await newContext(browser as Browser, { viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await signIn(page);
+    await page.getByText("@beta_testers").first().waitFor();
+    const rows = page.locator(".sw-flag");
+    expect(await rows.count()).toBe(3);
+    let withChips = 0;
+    for (let i = 0; i < 3; i++) {
+      const row = rows.nth(i);
+      if ((await row.locator(".sw-env__meta").count()) > 0) withChips++;
+      const menu = (await row.locator(".sw-flag__menu .sw-iconbtn").boundingBox())!;
+      const cell = (await row.locator(".sw-env").first().boundingBox())!;
+      expect(Math.abs(menu.y + menu.height / 2 - (cell.y + cell.height / 2))).toBeLessThanOrEqual(1);
+    }
+    expect(withChips).toBe(1);
+    await context.close();
+  });
+});

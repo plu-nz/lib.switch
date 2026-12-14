@@ -321,7 +321,7 @@ a.sw-rev__sha:hover{text-decoration:underline}
   .sw-col-menu,.sw-flag__menu{flex:0 0 var(--sw-target)}
   .sw-flag{display:flex;align-items:flex-start;padding:var(--sw-space-3) var(--sw-space-4)}
   .sw-flag__main{padding-top:6px}
-  .sw-flag__menu{margin:0}
+  .sw-flag__menu{margin:0;align-self:center}
   .sw-envs{display:contents}
   .sw-env{flex:1 1 0;min-width:0;align-self:stretch}
   .sw-env__name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
