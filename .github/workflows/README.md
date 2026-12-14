@@ -10,4 +10,4 @@ The `python` job of `integration.yml` installs `python/requirements-dev.txt` and
 
 When bumping the pinned SHA, review the changes to `pnpm-ci.yml` in `plu-nz/ops.workflows` first.
 
-Parent: [../README.md](../README.md)
+Parent: [../../README.md](../../README.md)

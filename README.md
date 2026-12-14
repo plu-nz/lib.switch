@@ -423,7 +423,7 @@ To upgrade an instance, change the tarball URL and the `@vX.Y.Z` tag of every wo
 - [test/](test/README.md): tests and shared vectors.
 - [scripts/](scripts/README.md): build tooling.
 - [dist/](dist/README.md): committed build output.
-- [.github/](.github/README.md): CI and the reusable instance workflows.
+- .github/: [workflows/](.github/workflows/README.md): CI and the reusable instance workflows.
 - [AGENTS.md](AGENTS.md): agent and contributor instructions, commands, dependency policy.
 - [CHANGELOG.md](CHANGELOG.md)
 - [LICENSE](LICENSE): MIT.
