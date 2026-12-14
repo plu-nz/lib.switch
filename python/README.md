@@ -108,6 +108,10 @@ client.is_enabled("opening_csv")
 
 Never put a server token (`sws_`) or a read token in a browser or a mobile app. Use a client token there.
 
+## String, number and JSON flags (0.9)
+
+`get(flag)` on `Client`, `AsyncClient`, `Backend` and `AsyncBackend` returns the value of a multivariate flag (str, int/float, or a JSON value). It returns the default when the flag is unknown, the rules are missing, or the kind of the default (str, number, JSON, bool) does not match the value. `backend.get("plan", key=user_hash)` takes a key; `client.get("plan")` does not. `is_enabled` keeps answering booleans only.
+
 ## Evaluation helpers
 
 `plunz_switch.bucket(flag, key)`, `is_enabled(flag, state, key=None)` and `evaluate(flags, key=None)` are the shared rollout evaluation; the tests run `../test/vectors.json` through them directly. `parse_rules` and `parse_rules_text` validate a rules document.

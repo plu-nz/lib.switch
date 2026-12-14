@@ -16,7 +16,7 @@ Status: 0.8.0, the kit, the panel and the backends (key lists, the TypeScript an
   switch provision [<dir>] [--panel]
   switch github-app (--org <org> | --user) [--address <https-origin>]
   switch token <project> <env>
-  switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N]
+  switch set <dir> --project <p> --env <e> --flag <f> [--enabled true|false] [--rollout N | --serve <variant> | --split a:50,b:50]
   ```
 
 - **Server** (`@plunz/switch/server`): `createSwitchApp(snapshot, { secret })` returns a runtime-neutral Hono app serving the HTTP API with token auth and ETag. `parseSnapshot` is exported too.

@@ -2,6 +2,18 @@
 
 All notable changes are recorded here. Versions follow the policy in [docs/contract.md](docs/contract.md#packaging-and-versioning): in 0.x, a minor bump may be breaking.
 
+## Unreleased
+**Upgrading an instance.** Pin `@v0.9.0` and the tarball as usual; nothing in an existing instance changes. **Upgrade every Node server or image before adding the first multivariate flag**: it makes the snapshot `schemaVersion` 3, which a 0.8 Node server refuses (it keeps its last good snapshot). See [docs/adopting.md](docs/adopting.md#upgrading-to-09).
+### Added
+- Multivariate flags: `type: string | number | json` with 2 to 20 named `variants`, `off`, and per environment `serve`, `split` (weights summing to 100) and `targets` (keys and segment references). Evaluation: disabled serves `off`, then `targets`, then `split` (no key serves `off`; variants in ascending name order), then `serve`. Limits: strings 1,000 characters, JSON 4,096 bytes, 256 KiB of variant values per project, finite numbers. Cases in `test/vectors.json` under `multivariate`, passed by the server, the TypeScript SDKs and the Python SDK.
+- Snapshot `schemaVersion` 3, written only when a multivariate flag exists (an instance without them keeps version 2 byte for byte). The rules document gains an optional top-level `multivariate` member after `flags` (`schemaVersion` stays 1; 0.8 readers ignore it). `/v1/flags` values may now be strings, numbers, arrays or objects.
+- Client SDK: `get(flag)` returns the flag's value typed by its default and matches the kind of the default (a different kind reads as the default). Backend SDK: `get(flag, key?)`. Python: `Client.get`, `Backend.get`, `AsyncClient.get`, `AsyncBackend.get`; `defaults` accept `bool`, `str`, `int`, `float`, `dict` and `list`. `isEnabled` and `is_enabled` read boolean flags only.
+- Panel: string and number flags can be created (variants and `off`), an environment can be switched between `serve` and `split`, and targets edited; JSON values are shown read only. Pull request replay handles the new fields. `GET /panel/api/state` gains per flag `type`, `variants` and `off` and per state `serve`, `split` and `targets`; the `set` change gains `serve`, `split` and `targets`, and `create_flag` gains `flagType`, `variants` and `off`.
+- `switch set --serve <variant>` and `--split <variant>:<weight>,...`. The Toggle workflow lists multivariate flags; a non-empty `rollout` on one fails with the message of `switch set`.
+### Changed
+- `type`, `variants` and `off` are accepted as flag keys (0.8 refused them as "reserved for a later version"). The reserved environment names are unchanged.
+- The `schemaVersion` 3 rejection in 0.8 servers is the compatibility boundary: a version above the supported ones is still refused, now 4 and up.
+
 ## 0.8.0 - 2026-12-14
 **Upgrading an instance.** Breaking change, the only one: the environment names `lifetime`, `expires`, `type`, `variants` and `off` are now reserved (`description` already was). Run `pnpm exec switch check flags`; if it names an environment, rename it in `environments`, in every flags file, and in `switch.config.yaml` (and re-provision its token secrets, whose names derive from it). Then pin `@v0.8.0` in every caller workflow and the tarball. Apps keep their SDKs: the snapshot format (`schemaVersion` 2), `/v1/flags`, `/v1/rules` and the Python and TypeScript SDKs are unchanged, and a flags file that uses none of the new fields compiles to a byte-identical snapshot.
 ### Added
