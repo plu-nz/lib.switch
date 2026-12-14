@@ -207,7 +207,7 @@ export async function run(argv: readonly string[], io: CliIo): Promise<number> {
             io.stderr(`warning: ${file.project}/${e.flag} expired on ${e.expires}; remove the flag or move its expiry date\n`);
           }
           for (const flag of report.readyToRemove) {
-            io.stderr(`warning: ${file.project}/${flag} is ready to remove: every environment has the same final state\n`);
+            io.stderr(`warning: ${file.project}/${flag} is ready to remove: every environment is fully on\n`);
           }
           for (const name of report.unusedSegments) {
             io.stderr(`warning: ${file.project}: segment "${name}" is not referenced by any allow or deny\n`);

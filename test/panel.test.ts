@@ -299,7 +299,7 @@ describe("state", () => {
         },
         new_scanner: {
           description: "Scanner v2",
-          findings: ["ready_to_remove"],
+          findings: [],
           states: { dev: { enabled: false, rollout: 100 }, prod: { enabled: false, rollout: 100 } },
         },
       },

@@ -49,7 +49,7 @@ flags:
 ```
 - `lifetime` is optional; absent means unclassified. `expires` is a calendar date `YYYY-MM-DD`, plain or quoted, allowed only with `lifetime: temporary`, and it must exist (`2027-02-30` is an error).
 - Neither field reaches the snapshot or the rules document. `switch set`, the toggle workflow and the panel preserve them.
-- Findings, from the current files and today's UTC date only: **expired** (`temporary` and `expires` before today); **ready to remove** (not `permanent`, and every environment is all `enabled: true` with `rollout: 100` and no lists, or all `enabled: false`); **unclassified** (no `lifetime`, reported as a count). Permanent flags never have findings. `switch check` prints them (and unused segments) on stderr as `warning:` lines after the `ok:` line and still exits 0; the panel shows them as badges and filters.
+- Findings, from the current files and today's UTC date only: **expired** (`temporary` and `expires` before today); **ready to remove** (not `permanent`, and every environment is all `enabled: true` with `rollout: 100` and no lists; a flag disabled everywhere is not a finding, since without history it looks like a new flag); **unclassified** (no `lifetime`, reported as a count). Permanent flags never have findings. `switch check` prints them (and unused segments) on stderr as `warning:` lines after the `ok:` line and still exits 0; the panel shows them as badges and filters.
 
 ### Segments (0.8)
 ```yaml

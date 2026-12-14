@@ -241,7 +241,7 @@ flags:
     dev: { enabled: true }
     prod: { enabled: true, rollout: 100 }
   dead_flag:
-    description: Off everywhere, no lifetime.
+    description: Off everywhere, no lifetime (never a finding, it looks like a new flag).
     dev: { enabled: false }
     prod: { enabled: false }
   kill_switch:
@@ -264,13 +264,19 @@ flags:
     expect(err).toContain("warning: pallet/expired_flag expired on 2026-12-12");
     expect(err).not.toContain("due_today");
     expect(err).toContain("warning: pallet/finished_rollout is ready to remove");
-    expect(err).toContain("warning: pallet/dead_flag is ready to remove");
+    expect(err).not.toContain("dead_flag is ready");
     expect(err).not.toContain("kill_switch");
     expect(err).not.toContain("with_list");
     expect(err).not.toContain("expired_flag is ready");
     expect(err).toContain('warning: pallet: segment "unused_one" is not referenced');
     expect(err).not.toContain('segment "beta_testers"');
     expect(err).toContain("warning: pallet: 1 flag has no lifetime; set lifetime: temporary or permanent");
+  });
+  it("does not flag a temporary flag that is off in every environment", async () => {
+    const c = capture();
+    const off = "project: pallet\nenvironments: [dev, prod]\nflags:\n  fresh:\n    description: x\n    lifetime: temporary\n    dev: { enabled: false }\n    prod: { enabled: false }\n";
+    expect(await run(["check", "flags"], c.io(instanceWith(off), clock))).toBe(0);
+    expect(c.err).toEqual([]);
   });
   it("uses UTC: one second into the next day, the flag due today is expired", async () => {
     const c = capture();

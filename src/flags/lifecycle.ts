@@ -37,8 +37,7 @@ export function flagFindings(file: FlagsFile, flag: string, today: string): Pane
   if (lifetime === "temporary" && typeof expires === "string" && expires < today) findings.push("expired");
   const states = file.environments.map((env) => body[env] as RawState);
   const allOn = states.every((s) => s.enabled && (s.rollout ?? 100) === 100 && !s.allow?.length && !s.deny?.length);
-  const allOff = states.every((s) => !s.enabled);
-  if (allOn || allOff) findings.push("ready_to_remove");
+  if (allOn) findings.push("ready_to_remove");
   return findings;
 }
 
@@ -59,7 +58,7 @@ export function unusedSegments(file: FlagsFile): string[] {
 export interface LifecycleReport {
   /** Expired flags with their date, sorted by flag name. */
   expired: { flag: string; expires: string }[];
-  /** Flags that every environment serves the same way, sorted. */
+  /** Temporary or unclassified flags that are fully on everywhere, sorted. */
   readyToRemove: string[];
   /** Flags with no `lifetime`. */
   unclassified: number;

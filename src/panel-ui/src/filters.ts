@@ -11,7 +11,7 @@ export interface Filters {
   partial: boolean;
   /** Only flags past their `expires` date. */
   expired: boolean;
-  /** Only flags every environment serves the same way (all on at 100% without lists, or all off). */
+  /** Only flags every environment serves the same way (all on at 100% without lists). */
   readyToRemove: boolean;
 }
 export const NO_FILTERS: Filters = { query: "", project: "", onInProd: false, partial: false, expired: false, readyToRemove: false };

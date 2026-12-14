@@ -8736,8 +8736,7 @@ function flagFindings(file, flag, today) {
   if (lifetime === "temporary" && typeof expires === "string" && expires < today) findings.push("expired");
   const states = file.environments.map((env) => body[env]);
   const allOn = states.every((s) => s.enabled && (s.rollout ?? 100) === 100 && !s.allow?.length && !s.deny?.length);
-  const allOff = states.every((s) => !s.enabled);
-  if (allOn || allOff) findings.push("ready_to_remove");
+  if (allOn) findings.push("ready_to_remove");
   return findings;
 }
 function unusedSegments(file) {

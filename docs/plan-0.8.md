@@ -31,7 +31,7 @@ flags:
 - Neither field reaches the snapshot or the rules document, like `description`.
 - Findings, computed from the current files only (no history):
   - **Expired:** `lifetime: temporary` and `expires` before today in UTC.
-  - **Ready to remove:** not `permanent`, and every environment has the same final state: all `enabled: true` with `rollout: 100` and no lists, or all `enabled: false`.
+  - **Ready to remove:** not `permanent`, and every environment is `enabled: true` with `rollout: 100` and no lists. A flag that is disabled everywhere is not a finding: without history it cannot be told apart from a flag that was just created.
   - **Unclassified:** no `lifetime`. Reported only as a count, so old instances are not flooded.
   - Permanent flags (kill switches, entitlements) never produce a finding.
 - `switch check` prints the findings as warnings, never failures, after the existing output (the same policy as the stale `toggle.yml` warning in 0.7). The date comes from an injectable clock, so tests are fixed.

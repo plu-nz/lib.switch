@@ -33,7 +33,7 @@ flags:
   - When `enabled: true`, exactly one of `serve` (a variant name) or `split` is required. A disabled state may keep either, valid, for the next time it is enabled.
   - `split` maps variant names to integer weights from 0 to 100 that sum to 100. An omitted variant weighs 0.
   - `targets` (optional) maps variant names to lists of list keys and segment references (0.8). After expansion a state holds at most 500 distinct keys across its targets, and a key in two variants is an error that names both.
-- `lifetime` and `expires` (0.8) apply as they do to boolean flags. A multivariate flag is "ready to remove" when every environment is disabled, or every environment is enabled, serves the same variant, and has no split or targets.
+- `lifetime` and `expires` (0.8) apply as they do to boolean flags. A multivariate flag is "ready to remove" when every environment is enabled, serves the same variant, and has no split or targets.
 
 ### Evaluation
 

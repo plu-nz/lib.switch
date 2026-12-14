@@ -222,7 +222,7 @@ if backend.is_enabled("opening_csv", user_id):
 
 ## Lifecycle and segments
 
-Flags can say how long they should live. Add `lifetime: temporary` (optionally with `expires: 2027-02-28`, a real date, allowed only with `temporary`) or `lifetime: permanent` under the flag's `description`, or set them in the panel when creating or editing a flag. `switch check` then warns, never fails, about flags that are expired (past `expires` in UTC), ready to remove (every environment is fully on with no lists, or every environment is off, and the flag is not `permanent`), and, as a count, flags with no `lifetime`. Permanent flags (kill switches, entitlements) never produce a warning. The panel shows the same as badges and the filters "Expired" and "Ready to remove". Neither field reaches the snapshot, `/v1/flags` or `/v1/rules`.
+Flags can say how long they should live. Add `lifetime: temporary` (optionally with `expires: 2027-02-28`, a real date, allowed only with `temporary`) or `lifetime: permanent` under the flag's `description`, or set them in the panel when creating or editing a flag. `switch check` then warns, never fails, about flags that are expired (past `expires` in UTC), ready to remove (every environment is fully on with no lists, and the flag is not `permanent`; a flag that is off everywhere is not reported, because it cannot be told apart from a new one), and, as a count, flags with no `lifetime`. Permanent flags (kill switches, entitlements) never produce a warning. The panel shows the same as badges and the filters "Expired" and "Ready to remove". Neither field reaches the snapshot, `/v1/flags` or `/v1/rules`.
 
 Segments name a list of rollout keys once per project file and reference it from `allow` and `deny`:
 

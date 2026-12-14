@@ -18,7 +18,7 @@ export interface LifecycleReport {
         flag: string;
         expires: string;
     }[];
-    /** Flags that every environment serves the same way, sorted. */
+    /** Temporary or unclassified flags that are fully on everywhere, sorted. */
     readyToRemove: string[];
     /** Flags with no `lifetime`. */
     unclassified: number;
